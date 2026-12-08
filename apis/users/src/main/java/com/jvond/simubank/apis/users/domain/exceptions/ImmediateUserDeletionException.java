@@ -1,6 +1,12 @@
 package com.jvond.simubank.apis.users.domain.exceptions;
 
-/** A user must be deactivated or scheduled for deletion instead of deleted directly. */
+/**
+ * <p><strong>en-US:</strong> A user must be deactivated or scheduled for deletion instead of deleted
+ *     directly.</p>
+ *
+ * <p><strong>pt-BR:</strong> Um usuário deve ser desativado ou ter a exclusão agendada, em vez de ser
+ *     excluído diretamente.</p>
+ */
 public class ImmediateUserDeletionException extends IllegalStateException {
 
     private static final long serialVersionUID = 1L;
