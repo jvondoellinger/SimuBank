@@ -1,5 +1,7 @@
 # Convenções de idioma
 
+**Português (Brasil)** | [English (US)](en-us/language-conventions.md)
+
 ## Padrão do projeto
 
 A aplicação SimuBank será desenvolvida em **inglês americano (`en-US`)**. Os termos, a grafia e as convenções de nomenclatura devem seguir esse padrão de forma consistente.
@@ -14,8 +16,11 @@ A aplicação SimuBank será desenvolvida em **inglês americano (`en-US`)**. Os
 | Nomes de branches | Inglês americano (`en-US`) |
 | Mensagens de commit, incluindo título e corpo | Inglês americano (`en-US`) |
 | Títulos e descrições dos pull requests | Português brasileiro (`pt-BR`) |
+| Documentação e templates de documentação | Versões equivalentes em `pt-BR` e `en-US` |
 
-Os documentos de arquitetura e as discussões de revisão podem continuar em português brasileiro. Nomes de arquivos e pastas da documentação seguem o padrão em inglês, como `docs/language-conventions.md`.
+Toda documentação deve ter uma versão em português brasileiro e outra em inglês americano, com o mesmo conteúdo e links para alternar entre elas. Os documentos em português permanecem em `docs/`; as versões em inglês ficam em `docs/en-us/`. O README possui as versões `README.md` e `README.en-US.md`. Templates também seguem esse padrão. Ao alterar uma regra, contrato ou exemplo, atualize ambas as versões no mesmo PR de documentação.
+
+As discussões de revisão podem continuar em português brasileiro. Nomes de arquivos e pastas da documentação seguem o padrão em inglês, como `docs/language-conventions.md`.
 
 ## Terminologia e nomes
 
