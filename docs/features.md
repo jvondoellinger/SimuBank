@@ -2,7 +2,7 @@
 
 ## Responsabilidade
 
-Uma feature representa uma funcionalidade da API e mantém juntos endpoint, request, response, comando, handler e mappers. O handler coordena o caso de uso; agregados e demais componentes do domínio aplicam as regras de negócio.
+Uma feature representa uma funcionalidade da API e mantém juntos endpoint, request, response, comando ou query, handler e mappers. O handler coordena o caso de uso; agregados e demais componentes do domínio aplicam as regras de negócio.
 
 ## Fluxo HTTP e comandos
 
@@ -35,17 +35,31 @@ O diagrama mostra o encadeamento lógico. Em Reactor, o trabalho reativo ocorre 
 | --- | --- |
 | Request | Contrato de entrada próprio do endpoint, com validações de formato. |
 | Command<T> | Intenção a executar e associação ao tipo de resultado `T`, sem detalhes HTTP. |
-| CommandHandler | Fachada de despacho capaz de encaminhar qualquer implementação registrada de `Command<T>`. |
+| CommandHandler<T> | Contrato `Mono<T> handle(Command<T> command)`; a implementação do despacho será definida depois. |
+| Query<T> | Consulta associada ao tipo de resultado `T`, sem alteração do estado de negócio. |
+| QueryHandler<T> | Contrato `Mono<T> handle(Query<T> query)`; a implementação do despacho será definida depois. |
 | Handler da feature | Implementação específica que trata um tipo de comando e coordena o caso de uso. |
-| Resultado do comando | Saída do caso de uso, anterior ao mapeamento para o contrato HTTP. |
+| Resultado do comando ou query | Saída do caso de uso, anterior ao mapeamento para o contrato HTTP. |
 | Response | Contrato de saída próprio do endpoint. |
 | Mappers | Conversões explícitas entre request, comando, resultado e response. |
 
-Aqui, `CommandHandler` nomeia o despachante central descrito na proposta. Ele não contém o tratamento de todos os casos de uso: cada handler específico permanece no pacote da sua feature. A nomenclatura da interface desses handlers será definida na implementação.
+As interfaces `CommandHandler<T>` e `QueryHandler<T>` ficam no módulo `shared`. A proposta mantém o despacho para handlers específicos dentro das features. As interfaces definem a entrada e a saída dessa operação, mas não implementam descoberta, registro ou roteamento. Nenhum contrato adicional de despacho é introduzido nesta etapa.
 
-O parâmetro `T` representa o resultado lógico de um comando. A assinatura concreta do despacho ainda precisa definir como preservar esse tipo ao retornar `Mono` ou `Flux`. Não se presume que uma única assinatura `Mono<T>` também represente, sem adaptação, um fluxo `Flux<T>`.
+O parâmetro `T` representa o resultado lógico de um comando ou query. Os handlers retornam `Mono<T>`, conforme a decisão inicial. Suporte direto a `Flux<T>` nos handlers será definido depois; não se deve tratar `Mono<T>` como equivalente a um fluxo com vários resultados.
 
-Cada comando deve ter exatamente um handler responsável registrado. Comando sem handler ou com registro ambíguo deve resultar em falha explícita de configuração ou despacho, e não em seleção arbitrária de implementação.
+Na implementação futura do registro, cada comando ou query deve ter exatamente um handler responsável. Operação sem handler ou com registro ambíguo deve resultar em falha explícita de configuração ou despacho, e não em seleção arbitrária de implementação. Os tipos de exceptions para essas situações ainda não foram definidos.
+
+## Queries
+
+Uma query representa uma consulta e não altera o estado de negócio. O fluxo mantém os contratos próprios do endpoint:
+
+```text
+Request → mapper → Query<T> → QueryHandler<T>
+        → handler específico da feature → domínio/portas
+        → Mono<T> → map para Response → Mono<Response>
+```
+
+O endpoint não transforma uma consulta em comando apenas para reutilizar o fluxo de escrita. Request e response continuam sendo próprios da operação, e os mappers permanecem no pacote da feature.
 
 ## Organização de exemplo
 
@@ -60,16 +74,18 @@ features/
     └── OpenAccountMapper
 ```
 
-Os nomes são ilustrativos. Um resultado de aplicação separado pode ser adicionado quando necessário. A localização das abstrações compartilhadas de comando será definida posteriormente, sem duplicá-las em todas as features.
+Os nomes são ilustrativos. Uma feature de consulta terá sua própria implementação de `Query<T>` no lugar do comando. Um resultado de aplicação separado pode ser adicionado quando necessário. As abstrações comuns ficam no módulo `shared`, sem duplicá-las em todas as features.
 
 ## Reatividade com WebFlux
 
-O fluxo de execução dos comandos é reativo. Requests, responses e comandos podem ser objetos comuns; a reatividade é expressa pelo pipeline e pelos publishers `Mono` e `Flux`, não pela obrigação de envolver cada campo desses objetos em um publisher.
+O fluxo de execução dos comandos e queries é reativo. Requests, responses, comandos e queries podem ser objetos comuns; a reatividade é expressa pelo pipeline e pelos publishers `Mono` e `Flux`, não pela obrigação de envolver cada campo desses objetos em um publisher.
 
 - `Mono<Response>` representa uma resposta com zero ou um elemento, conforme o contrato da operação.
 - `Flux<Response>` representa uma sequência de elementos, conforme o contrato do endpoint.
 - `map` converte um valor de forma síncrona, por exemplo resultado em response.
 - `flatMap` encadeia uma operação que devolve outro publisher; `flatMapMany` pode transformar um resultado em um fluxo de vários elementos.
+
+Os contratos atuais de handler oferecem apenas `Mono<T>`. `Flux<T>` já é usado por `BaseRepository.findAll()`, mas não há ainda um contrato de handler para consultas em fluxo. O trecho sobre `Flux<Response>` descreve a capacidade do WebFlux, não uma assinatura já disponível nos handlers.
 
 O endpoint devolve o publisher ao WebFlux, que gerencia sua assinatura. Não deve chamar `block()` ou `subscribe()` para obter ou enviar a resposta.
 

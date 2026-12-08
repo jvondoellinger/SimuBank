@@ -15,9 +15,13 @@ Esta é uma primeira proposta para revisão. Não define ainda banco de dados, p
 | Vertical Slice | Reunir endpoint, request, response, comando, handler e mappers de uma funcionalidade no pacote da feature. |
 | Command Pattern | Representar uma intenção em um comando e encaminhá-lo ao handler responsável. |
 
+Comandos representam intenções de alteração; queries representam consultas sem alteração do estado de negócio. Ambos têm contratos e handlers próprios. Essa separação não exige, nesta etapa, bancos diferentes para leitura e escrita.
+
 ## Organização proposta
 
-`apis/` representa uma organização lógica de pacotes. A tradução para diretórios Maven e submódulos físicos será definida em uma etapa posterior.
+O build passa a ser organizado em um POM agregador na raiz, um módulo Maven `shared` para os contratos comuns e um módulo `application` para a aplicação Spring Boot. A aplicação depende de `shared`; `shared` não depende da aplicação nem de módulos de negócio.
+
+`apis/` representa a organização lógica de pacotes proposta para os módulos de negócio. A divisão física desses módulos, além de `shared` e `application`, será definida em uma etapa posterior.
 
 ```text
 apis/
@@ -42,13 +46,21 @@ apis/
     └── configs/
 ```
 
-Os nomes internos ilustram responsabilidades. Não exigem uma classe ou pasta sem uso, nem determinam ainda a localização do mecanismo compartilhado de comandos.
+Os nomes internos ilustram responsabilidades. Não exigem uma classe ou pasta sem uso. As interfaces compartilhadas ficam em `com.jvond.simubank.shared`, organizadas nos pacotes `commands`, `queries` e `repositories`. O mecanismo de registro e despacho ainda não é implementado nesta etapa.
+
+## Shared
+
+O módulo `shared` reúne somente os contratos comuns definidos até aqui: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>` e `BaseRepository<T, Id>`.
+
+Os contratos reativos dependem do Reactor Core, sem depender de Spring WebFlux, Spring Data ou adaptadores concretos. Os domínios podem especializar `BaseRepository` em suas portas, sem expor detalhes do banco de dados.
+
+Exceptions compartilhadas ainda não foram especificadas. Nenhuma exception ou interface adicional será criada por antecipação. Veja as assinaturas e suas responsabilidades em [Contratos do shared](shared.md).
 
 ## Features
 
-Cada feature concentra a implementação de um caso de uso: seu endpoint, seus contratos de entrada e saída, comando, handler e mappers. Os contratos HTTP são próprios de cada operação; entidades de domínio não devem ser expostas como request ou response.
+Cada feature concentra a implementação de um caso de uso: seu endpoint, seus contratos de entrada e saída, comando ou query, handler e mappers. Os contratos HTTP são próprios de cada operação; entidades de domínio não devem ser expostas como request ou response.
 
-O endpoint traduz a entrada em comando e o envia ao `CommandHandler`, responsável pelo despacho. O handler específico da feature coordena o caso de uso, recorrendo ao domínio e às portas necessárias. As regras de negócio permanecem no domínio.
+O endpoint traduz a entrada em comando ou query e aciona o contrato correspondente: `CommandHandler<T>` ou `QueryHandler<T>`. A implementação futura do despacho encaminhará a operação ao handler específico da feature, que coordena o caso de uso recorrendo ao domínio e às portas necessárias. As regras de negócio permanecem no domínio.
 
 O detalhamento está em [Fluxo de uma feature](features.md).
 
@@ -66,7 +78,7 @@ A diretriz inicial deste projeto é organizar um módulo de negócio por raiz de
 
 Cada módulo é dono de seu modelo e de suas regras. Um módulo não acessa diretamente repositórios, entidades internas ou adaptadores de outro. A interação ocorre por contratos públicos explícitos e eventos.
 
-A proposta é usar **Spring Modulith** para organizar e verificar limites dos módulos e apoiar a comunicação por eventos. Módulos lógicos do Modulith não são automaticamente submódulos Maven: essa divisão física ainda será definida.
+A proposta é usar **Spring Modulith** para organizar e verificar limites dos módulos e apoiar a comunicação por eventos. Módulos lógicos do Modulith não são automaticamente submódulos Maven: a divisão física dos módulos de negócio ainda será definida. `shared` é um módulo Maven de contratos; ele não representa um agregado ou uma funcionalidade de negócio.
 
 Eventos publicados entre módulos precisam de contratos próprios. Publicar um evento não significa, por si só, entrega durável ou processamento garantido. Persistência de eventos, transações, reprocessamento, idempotência e tratamento de falhas serão detalhados posteriormente, considerando o fluxo reativo.
 
@@ -103,20 +115,24 @@ Uma configuração exclusiva de uma feature ou de um adaptador pode permanecer p
 
 ```mermaid
 flowchart LR
-    Endpoint[Endpoint da feature] --> Dispatcher[CommandHandler: despacho]
+    Endpoint[Endpoint da feature] --> Dispatcher[CommandHandler ou QueryHandler: despacho futuro]
     Dispatcher --> Handler[Handler da feature]
     Handler --> Domain[Domínio e portas]
     Adapter[Adaptadores] -. implementam .-> Domain
     Background[Background] --> Dispatcher
     Configs[Configs] -. conecta implementações .-> Adapter
+    Handler --> Shared[Contratos do shared]
+    Domain --> Shared
 ```
 
 Features coordenam os casos de uso. O domínio define as regras e os contratos de integração. Adaptadores implementam esses contratos, e configurações conectam as implementações à aplicação.
 
 ## Pontos para as próximas revisões
 
-- Divisão física em submódulos Maven e correspondência com os módulos de negócio.
-- Localização, registro e validação dos handlers do mecanismo de comandos.
+- Divisão física dos módulos de negócio e correspondência com os agregados.
+- Implementação, registro e validação dos handlers de comandos e queries.
+- Suporte a queries com múltiplos resultados nos handlers; nesta etapa o retorno é `Mono<T>`.
+- Definição das exceptions compartilhadas pelo autor da arquitetura.
 - Contratos públicos e eventos entre módulos.
 - Convenção definitiva para `background/`.
 - Transações reativas, persistência, eventos, falhas e observabilidade.
