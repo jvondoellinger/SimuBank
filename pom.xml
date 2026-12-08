@@ -16,6 +16,7 @@
 	<description>Sistema bancário simulado, mas funcional.</description>
 	<modules>
 		<module>shared</module>
+		<module>apis/users</module>
 		<module>application</module>
 	</modules>
 	<url/>
