@@ -1,0 +1,117 @@
+# Core do módulo de usuários
+
+## Responsabilidade
+
+O usuário representa uma identidade de acesso ao SimuBank. Ele não representa um cliente bancário: CPF, endereço, contas, saldo e dados cadastrais de cliente pertencem aos respectivos módulos de negócio.
+
+Este core contém o agregado `User`, o objeto de valor `Email`, o enum `UserStatus`, exceptions de domínio e a porta `UserRepository`. Autenticação, senha, permissões detalhadas, endpoints, handlers, persistência e processamento em segundo plano ficam para uma próxima etapa, após definição das dependências.
+
+## Organização
+
+```text
+apis/users/
+├── pom.xml
+└── src/
+    ├── main/java/com/jvond/simubank/apis/users/domain/
+    │   ├── aggregates/
+    │   │   ├── User.java
+    │   │   └── UserStatus.java
+    │   ├── valueobjects/
+    │   │   └── Email.java
+    │   ├── ports/
+    │   │   └── UserRepository.java
+    │   └── exceptions/
+    │       ├── InvalidUserDataException.java
+    │       ├── InvalidUserStateException.java
+    │       └── ImmediateUserDeletionException.java
+    └── test/
+```
+
+`simubank-users` depende de `simubank-shared`. A aplicação depende de `simubank-users`. Não há dependência de Spring no domínio, nem adaptador de banco. Os tipos reativos ficam na porta; o agregado aplica suas regras de forma síncrona, sem I/O.
+
+A identificação de módulos e os eventos com Spring Modulith continuam como proposta arquitetural. A integração com essa biblioteca não é introduzida neste core.
+
+## Dados do usuário
+
+| Propriedade | Tipo e significado |
+| --- | --- |
+| `id` | UUID obrigatório, estável e fornecido ao registrar o usuário. |
+| `email` | Objeto de valor obrigatório e normalizado. |
+| `displayName` | Nome de exibição obrigatório, de 1 a 100 caracteres após remover espaços nas extremidades. |
+| `status` | Estado atual do ciclo de vida. |
+| `createdAt` | Instante de criação, imutável. |
+| `updatedAt` | Instante da última alteração. |
+| `deactivatedAt` | Última desativação explícita; permanece disponível após reativar. |
+| `deletionRequestedAt` | Instante da solicitação de exclusão, enquanto houver agendamento. |
+| `deletionScheduledAt` | Instante a partir do qual a exclusão poderá ser processada. |
+
+As datas opcionais são expostas por `Optional<Instant>`. Os estados anteriores ao bloqueio e ao agendamento são preservados internamente para restaurar corretamente o usuário. Não existem setters públicos que permitam alterar o status ou antecipar a exclusão.
+
+## E-mail
+
+`Email` remove espaços nas extremidades e normaliza a caixa com `Locale.ROOT`. Assim, `USER@Example.com` e `user@example.com` representam a mesma identidade de e-mail na aplicação. Não remove pontos ou aliases como `+tag`, pois essas regras dependem do provedor.
+
+A validação aceita o formato convencional ASCII com domínio composto por ao menos dois rótulos, limita o endereço a 254 caracteres e a parte local a 64, e rejeita partes vazias, espaços e rótulos de domínio inválidos. Não é uma verificação de entrega ou de propriedade do endereço; endereços internacionais e formatos especiais não fazem parte desta etapa.
+
+O repositório usa `Email` nas buscas. A unicidade entre usuários deve ser garantida pelo caso de uso e por restrição atômica no futuro adaptador de persistência; uma consulta `existsByEmail` isolada não elimina condições de corrida.
+
+## Status e comportamento
+
+| Status | Acesso | Comportamento do core |
+| --- | --- | --- |
+| `PENDING` | Não | Estado inicial; permite ativar, bloquear, desativar, editar perfil ou agendar exclusão. |
+| `ACTIVE` | Sim | Permite editar perfil, bloquear, desativar ou agendar exclusão. |
+| `BLOCKED` | Não | Permite desbloquear ou agendar exclusão. Não permite contornar o bloqueio por ativação ou desativação. |
+| `INACTIVE` | Não | Permite reativar explicitamente ou agendar exclusão. |
+| `DELETION_SCHEDULED` | Não | Permite cancelar o agendamento; impede ativação, edição de perfil, bloqueio e desativação. |
+
+`canAccess()` só retorna `true` em `ACTIVE`. Isso é uma decisão do domínio, não uma implementação de autenticação ou autorização HTTP. As futuras bordas da aplicação deverão aplicar essa decisão antes de permitir operações que exigem acesso ativo.
+
+`activate` permite `PENDING` ou `INACTIVE` para `ACTIVE`. As condições externas de ativação, como confirmar a posse do e-mail, serão verificadas pelo caso de uso futuro.
+
+`unblock` restaura o status anterior ao bloqueio. Um usuário bloqueado quando ainda estava pendente volta a `PENDING`, sem ganhar acesso automaticamente.
+
+`updateProfile` altera e-mail e nome de exibição apenas em `PENDING` ou `ACTIVE`. Uma alteração inválida não modifica parcialmente o agregado. Verificação de posse de um novo e-mail e efeitos sobre sessões serão definidos junto da autenticação.
+
+## Exclusão e desativação
+
+Não existe operação de exclusão imediata no agregado.
+
+`scheduleDeletion(now)` muda imediatamente o status para `DELETION_SCHEDULED`, remove o acesso e fixa `deletionScheduledAt` em **90 dias completos após a solicitação**, usando `Duration.ofDays(90)` e `Instant`. Isso corresponde a 2.160 horas e independe de horário de verão.
+
+`isDeletionDue(now)` só retorna `true` quando o status ainda é `DELETION_SCHEDULED` e o instante informado é igual ou posterior à data agendada. Um instante sequer anterior ao limite não é elegível.
+
+Um segundo agendamento sem cancelamento é rejeitado. Não há parâmetro para escolher ou antecipar a data. `cancelDeletion` restaura o status exato anterior, incluindo um bloqueio, e limpa as datas do agendamento. Enquanto o usuário existir, o core permite cancelar o agendamento; uma nova solicitação inicia um novo prazo completo de 90 dias.
+
+`deactivate` interrompe o acesso sem remover a identidade ou os dados. Desativação e agendamento são operações distintas.
+
+Os instantes recebidos pelo agregado devem vir do relógio confiável da aplicação, não de campos fornecidos pelo cliente HTTP. Alterações com instante anterior a `updatedAt` são rejeitadas.
+
+### Proteção do delete herdado
+
+Como `UserRepository` estende `BaseRepository<User, UUID>`, ele sobrescreve o método herdado `deleteById` com uma implementação padrão que retorna `Mono.error(new ImmediateUserDeletionException())`, inclusive quando chamado pela referência ao contrato base.
+
+Os futuros adaptadores devem preservar esse bloqueio. Uma interface Java não impede tecnicamente que um adaptador sobrescreva um método padrão; por isso, o contrato proíbe usar essa sobrescrita para excluir usuários e sua conformidade deverá ser verificada na implementação de cada adaptador.
+
+O core não inclui remoção física, job de expurgo ou porta alternativa de exclusão. Mesmo após os 90 dias, `deleteById` permanece proibido. O processamento futuro precisará de um contrato restrito que valide a elegibilidade antes da remoção.
+
+## Porta UserRepository
+
+O repositório estende o contrato compartilhado, mantendo `save`, `findById`, `findAll` e `existsById`, e bloqueando `deleteById`. Acrescenta:
+
+| Método | Retorno | Semântica |
+| --- | --- | --- |
+| `findByEmail(Email)` | `Mono<User>` | Busca pelo e-mail canônico; completa vazio se não houver usuário. |
+| `existsByEmail(Email)` | `Mono<Boolean>` | Indica se o e-mail canônico está em uso. |
+| `findByStatus(UserStatus)` | `Flux<User>` | Busca usuários pelo status; pode completar vazio. |
+| `findDueForDeletion(Instant)` | `Flux<User>` | Busca somente usuários em `DELETION_SCHEDULED` cuja data agendada seja igual ou anterior ao limite. Não remove dados. |
+
+Resultados ausentes não são erro. Falhas técnicas seguem `RepositoryReadException` e `RepositoryWriteException` do shared. `ImmediateUserDeletionException` representa uma violação da regra de domínio, não uma falha técnica de escrita.
+
+Não há implementação de repositório nesta etapa; as semânticas de busca e unicidade são requisitos para os futuros adaptadores.
+
+## Verificação
+
+Na raiz, execute `.\mvnw.cmd clean verify` no Windows ou `./mvnw clean verify` em outros ambientes, com Java 21.
+
+Os testes cobrem a fronteira exata dos 90 dias, perda de acesso por status, preservação do estado ao cancelar exclusão ou desbloquear, proibição do delete herdado, validação e normalização do e-mail e rejeição de alterações inválidas sem mutação parcial.
