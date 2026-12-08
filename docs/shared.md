@@ -4,7 +4,7 @@
 
 `shared` é um módulo Maven de contratos comuns. A aplicação Spring Boot fica em `application` e depende de `shared`. O módulo compartilhado depende apenas do Reactor Core para os tipos reativos; não inclui implementações, beans Spring ou integrações de persistência.
 
-Os contratos incluem cinco interfaces, na ordem definida: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>` e `BaseRepository<T, Id>`, além das exceptions de leitura, gravação e execução de queries.
+Os contratos incluem cinco interfaces, na ordem definida: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>` e `BaseRepository<T, Id>`, além das exceptions de leitura, gravação e execução de comandos e queries.
 
 ## Command e CommandHandler
 
@@ -20,6 +20,8 @@ public interface CommandHandler<T> {
 ```
 
 `T` é o tipo do resultado. O comando representa uma intenção de alteração do estado de negócio. `Command` é um contrato marcador: o conteúdo de cada comando fica na feature que o declara. O handler retorna um resultado reativo e não deve realizar `block()` ou `subscribe()` para executar a operação.
+
+Falhas próprias da execução do comando são sinalizadas com `CommandExecutionException`. Falhas de portas e exceções de domínio podem preservar o tipo original ao atravessar o handler, sem encapsulamento obrigatório.
 
 ## Query e QueryHandler
 
@@ -66,14 +68,15 @@ public interface BaseRepository<T, Id> {
 
 Falhas devem ser propagadas pelo publisher como sinal de erro. As implementações precisam preservar o fluxo reativo; a assinatura não torna automaticamente não bloqueante um acesso bloqueante.
 
-## Exceptions de repositório e query
+## Exceptions de repositório, comando e query
 
-Pacote: `com.jvond.simubank.shared.exceptions`. As três classes estendem `RuntimeException` e oferecem construtores com mensagem e com mensagem mais causa original.
+Pacote: `com.jvond.simubank.shared.exceptions`. As quatro classes estendem `RuntimeException` e oferecem construtores com mensagem e com mensagem mais causa original.
 
 | Exception | Quando usar |
 | --- | --- |
 | `RepositoryReadException` | Falha técnica em `findById`, `findAll` ou `existsById`, como indisponibilidade da persistência durante uma leitura. |
 | `RepositoryWriteException` | Falha técnica em `save` ou `deleteById`, como falha ao gravar ou excluir dados. |
+| `CommandExecutionException` | Falha própria da execução do comando, propagada pelo `Mono` do handler. |
 | `QueryExecutionException` | Falha própria da execução da query; ausência de resultado não se enquadra aqui. |
 
 Adaptadores traduzem falhas técnicas de persistência para a exception de leitura ou gravação correspondente, preservando a causa. Falhas vindas de portas podem atravessar o handler de query com o tipo original; não é necessário encapsular novamente uma `RepositoryReadException` em `QueryExecutionException`.
@@ -87,7 +90,7 @@ Não encontrar dados completa `findById` e o handler de query com `Mono.empty()`
 - Sem implementações de handlers ou repositórios.
 - Sem descoberta, registro ou despacho automático de comandos e queries.
 - Sem interfaces extras de agregados, eventos ou serviços.
-- Exceptions de comandos, registro e despacho de handlers ainda não foram especificadas; nenhuma é adicionada nesta etapa.
+- Exceptions específicas de registro e despacho de handlers ainda não foram especificadas; nenhuma é adicionada nesta etapa.
 
 ## Build
 

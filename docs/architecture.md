@@ -54,7 +54,7 @@ O módulo `shared` reúne somente os contratos comuns definidos até aqui: `Comm
 
 Os contratos reativos dependem do Reactor Core, sem depender de Spring WebFlux, Spring Data ou adaptadores concretos. Os domínios podem especializar `BaseRepository` em suas portas, sem expor detalhes do banco de dados.
 
-As exceptions compartilhadas definidas são `RepositoryReadException`, `RepositoryWriteException` e `QueryExecutionException`, no pacote `shared.exceptions`. Elas representam falhas, propagadas pelo fluxo reativo; ausência de resultado não é erro de repositório ou query. Não são criadas outras exceptions ou interfaces por antecipação. Veja as assinaturas e suas responsabilidades em [Contratos do shared](shared.md).
+As exceptions compartilhadas definidas são `RepositoryReadException`, `RepositoryWriteException`, `CommandExecutionException` e `QueryExecutionException`, no pacote `shared.exceptions`. Elas representam falhas, propagadas pelo fluxo reativo; ausência de resultado não é erro de repositório ou query. Não são criadas outras exceptions ou interfaces por antecipação. Veja as assinaturas e suas responsabilidades em [Contratos do shared](shared.md).
 
 ## Features
 
@@ -132,7 +132,7 @@ Features coordenam os casos de uso. O domínio define as regras e os contratos d
 - Divisão física dos módulos de negócio e correspondência com os agregados.
 - Implementação, registro e validação dos handlers de comandos e queries.
 - Suporte a queries com múltiplos resultados nos handlers; nesta etapa o retorno é `Mono<T>`.
-- Definição futura de exceptions de comandos, registro e despacho, se necessárias.
+- Definição futura de exceptions específicas de registro e despacho, se necessárias.
 - Contratos públicos e eventos entre módulos.
 - Convenção definitiva para `background/`.
 - Transações reativas, persistência, eventos, falhas e observabilidade.
