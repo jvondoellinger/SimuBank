@@ -77,15 +77,17 @@ O repositório usa `Email` nas buscas. A unicidade entre usuários deve ser gara
 
 Não existe operação de exclusão imediata no agregado.
 
-`scheduleDeletion(now)` muda imediatamente o status para `DELETION_SCHEDULED`, remove o acesso e fixa `deletionScheduledAt` em **90 dias completos após a solicitação**, usando `Duration.ofDays(90)` e `Instant`. Isso corresponde a 2.160 horas e independe de horário de verão.
+`scheduleDeletion()` obtém o instante atual internamente, muda imediatamente o status para `DELETION_SCHEDULED`, remove o acesso e fixa `deletionScheduledAt` em **90 dias completos após a solicitação**, usando `Duration.ofDays(90)` e `Instant`. Isso corresponde a 2.160 horas e independe de horário de verão.
 
-`isDeletionDue(now)` só retorna `true` quando o status ainda é `DELETION_SCHEDULED` e o instante informado é igual ou posterior à data agendada. Um instante sequer anterior ao limite não é elegível.
+`isDeletionDue()` consulta o instante atual internamente e só retorna `true` quando o status ainda é `DELETION_SCHEDULED` e a data agendada já chegou. Um instante sequer anterior ao limite não é elegível.
 
 Um segundo agendamento sem cancelamento é rejeitado. Não há parâmetro para escolher ou antecipar a data. `cancelDeletion` restaura o status exato anterior, incluindo um bloqueio, e limpa as datas do agendamento. Enquanto o usuário existir, o core permite cancelar o agendamento; uma nova solicitação inicia um novo prazo completo de 90 dias.
 
 `deactivate` interrompe o acesso sem remover a identidade ou os dados. Desativação e agendamento são operações distintas.
 
-Os instantes recebidos pelo agregado devem vir do relógio confiável da aplicação, não de campos fornecidos pelo cliente HTTP. Alterações com instante anterior a `updatedAt` são rejeitadas.
+Nenhuma operação pública do agregado recebe `now`: `register(id, email, displayName)`, `updateProfile(email, displayName)`, `activate()`, `block()`, `unblock()`, `deactivate()`, `scheduleDeletion()`, `cancelDeletion()` e `isDeletionDue()` obtêm o horário internamente quando necessário.
+
+O relógio padrão é `Clock.systemUTC()`. Uma fábrica de acesso restrito ao pacote permite controlar o relógio nos testes de fronteira, sem expor datas nos métodos públicos ou esperar 90 dias reais. Se o relógio retroceder para antes de `updatedAt`, uma alteração é rejeitada sem modificar parcialmente o agregado.
 
 ### Proteção do delete herdado
 
