@@ -1,5 +1,7 @@
 # Arquitetura inicial
 
+**Português (Brasil)** | [English (US)](en-us/architecture.md)
+
 ## Objetivo
 
 O SimuBank representa um sistema bancário simulado, mas funcional. A organização do código deve permitir desenvolver operações bancárias com regras de negócio explícitas, integrações substituíveis e funcionalidades localizadas em seus próprios pacotes.

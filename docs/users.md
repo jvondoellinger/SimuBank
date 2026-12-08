@@ -1,5 +1,7 @@
 # Core do módulo de usuários
 
+**Português (Brasil)** | [English (US)](en-us/users.md)
+
 ## Responsabilidade
 
 O usuário representa uma identidade de acesso ao SimuBank. Ele não representa um cliente bancário: CPF, endereço, contas, saldo e dados cadastrais de cliente pertencem aos respectivos módulos de negócio.

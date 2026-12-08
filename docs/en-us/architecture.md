@@ -1,0 +1,142 @@
+# Initial architecture
+
+[Português (Brasil)](../architecture.md) | **English (US)**
+
+## Goal
+
+SimuBank represents a simulated but functional banking system. The code organization should support banking operations with explicit business rules, replaceable integrations, and features grouped in their own packages.
+
+This is an initial proposal for review. It does not yet select a database, payment provider, broker, or deployment strategy.
+
+## Development structure
+
+| Approach | Role in the project |
+| --- | --- |
+| DDD | Model the business through aggregates, entities, value objects, ports, and domain exceptions. |
+| Ports and Adapters | Express integration needs through ports and implement them with adapters. |
+| Vertical Slice | Keep a feature's endpoint, request, response, command, handler, and mappers together in its package. |
+| Command Pattern | Represent an intent as a command and route it to the responsible handler. |
+
+Commands represent changes; queries represent reads without changing business state. Both have their own contracts and handlers. This separation does not require separate read and write databases at this stage.
+
+## Proposed organization
+
+The build consists of a root aggregator POM, a Maven `shared` module for common contracts, the `apis/users` business module, and an `application` module for the Spring Boot application. The application depends on `shared` and `users`; `users` depends on `shared`, which does not depend on the application or business modules.
+
+`apis/` organizes business modules into directories and packages. `apis/users` contains the first core, with the user identity aggregate. The remaining modules will be defined later. The proposed internal module structure is:
+
+```text
+apis/
+└── apiExample/
+    ├── features/
+    │   └── featureExample/
+    │       ├── FeatureExampleEndpoint
+    │       ├── FeatureExampleRequest
+    │       ├── FeatureExampleResponse
+    │       ├── FeatureExampleCommand
+    │       ├── FeatureExampleHandler
+    │       └── FeatureExampleMapper
+    ├── domain/
+    │   ├── aggregates/
+    │   ├── entities/       # when needed
+    │   ├── valueobjects/   # when needed
+    │   ├── ports/
+    │   ├── events/
+    │   └── exceptions/
+    ├── adapters/
+    ├── background/         # proposal under evaluation
+    └── configs/
+```
+
+Internal names illustrate responsibilities. They do not require unused classes or directories. Shared interfaces are in `com.jvond.simubank.shared`, organized into `commands`, `queries`, and `repositories`. Handler registration and dispatch are not implemented at this stage.
+
+## Shared
+
+The `shared` module contains the common contracts defined so far: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>`, and `BaseRepository<T, Id>`.
+
+Reactive contracts depend on Reactor Core without depending on Spring WebFlux, Spring Data, or concrete adapters. Domains can specialize `BaseRepository` through their ports without exposing database details.
+
+Shared exceptions are `RepositoryReadException`, `RepositoryWriteException`, `CommandExecutionException`, and `QueryExecutionException`, in `shared.exceptions`. They represent failures propagated through the reactive flow; a missing result is not a repository or query error. Other exceptions or interfaces are not added in advance. See [Shared contracts](shared.md) for signatures and responsibilities.
+
+## Features
+
+Each feature groups a use case's implementation: its endpoint, input and output contracts, command or query, handler, and mappers. Each operation has its own HTTP contracts; domain entities must not be exposed as requests or responses.
+
+The endpoint maps input to a command or query and invokes the corresponding contract: `CommandHandler<T>` or `QueryHandler<T>`. A future dispatch implementation will route the operation to the feature-specific handler, which coordinates the use case through the domain and required ports. Business rules remain in the domain.
+
+See [Feature flow](features.md) for details.
+
+## Domain
+
+The domain contains aggregates and their roots, entities when needed, value objects, exceptions, and business abstractions. The aggregate root protects its invariants and controls changes to entities within the aggregate.
+
+Ports express business needs such as account persistence, user lookup, and payment processing. Their contracts belong in `domain/ports`; database, HTTP protocol, and provider details belong in adapters.
+
+An abstraction should represent a concrete need. Not every class needs an interface.
+
+### Modules by aggregate root
+
+The initial project guideline is to organize one business module per aggregate root, such as user, account, or payment. This is a project choice for evaluation, not a universal DDD requirement.
+
+The first module, `users`, represents access identity, separate from a banking customer. Its lifecycle and 90-day scheduled deletion rule are described in [Users module core](users.md).
+
+Each module owns its model and rules. A module does not directly access another module's repositories, internal entities, or adapters. Interaction uses explicit public contracts and events.
+
+The proposal is to use **Spring Modulith** to organize and verify module boundaries and support event-based communication. Logical Modulith modules are not automatically Maven submodules: the physical organization of business modules will continue to be defined. `shared` is a Maven contract module, not a business aggregate or feature.
+
+Events published between modules need their own contracts. Publishing an event alone does not guarantee durable delivery or processing. Event persistence, transactions, retries, idempotency, and failure handling will be detailed later, considering the reactive flow.
+
+References: [Spring Modulith](https://spring.io/projects/spring-modulith/), [module fundamentals](https://docs.spring.io/spring-modulith/reference/fundamentals.html), and [events](https://docs.spring.io/spring-modulith/reference/events.html).
+
+## Adapters
+
+`adapters/` contains port implementations: database access, payment providers, external services, and other integrations.
+
+An adapter maps external models to internal contracts and translates technical failures when necessary. The domain does not depend on these implementations.
+
+Technical logging can use application infrastructure directly. When the business requires a meaningful record, such as an operation audit, that need can be expressed through a port and implemented by an adapter. Every technical log does not need a domain port.
+
+## Background — proposal under evaluation
+
+The proposal reserves `background/` for entry points running outside HTTP requests: scheduled tasks, message consumers, and event listeners.
+
+These components translate incoming triggers and invoke a use case, potentially dispatching a command. Business rules remain in the domain.
+
+To avoid overlap with `adapters/`, the proposed convention is:
+
+- `background/`: entry points and coordination of background execution.
+- `adapters/`: port implementations and integration details for external systems, including broker publishing when a port exists for it.
+
+A consumer is also conceptually an inbound adapter. The `background/` package is an organizational choice that makes these entry points visible. Whether Modulith listeners and broker consumers should share this package remains under evaluation.
+
+## Configs
+
+`configs/` groups module configuration used by more than one package: bean composition, custom scopes, integration configuration, and caching proxies, for example.
+
+Configuration used only by one feature or adapter can remain next to its consumer. `configs/` does not contain business rules or serve as a generic utility package.
+
+## Dependency direction
+
+```mermaid
+flowchart LR
+    Endpoint[Feature endpoint] --> Dispatcher[CommandHandler or QueryHandler: future dispatch]
+    Dispatcher --> Handler[Feature handler]
+    Handler --> Domain[Domain and ports]
+    Adapter[Adapters] -. implement .-> Domain
+    Background[Background] --> Dispatcher
+    Configs[Configs] -. wires implementations .-> Adapter
+    Handler --> Shared[Shared contracts]
+    Domain --> Shared
+```
+
+Features coordinate use cases. The domain defines rules and integration contracts. Adapters implement those contracts, and configuration connects the implementations to the application.
+
+## Items for future review
+
+- Physical organization of business modules and their mapping to aggregates.
+- Implementation, registration, and validation of command and query handlers.
+- Support for queries with multiple results in handlers; the current return type is `Mono<T>`.
+- Future registration and dispatch exceptions, if needed.
+- Public contracts and events between modules.
+- Final convention for `background/`.
+- Reactive transactions, persistence, events, failures, and observability.

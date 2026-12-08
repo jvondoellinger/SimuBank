@@ -1,5 +1,7 @@
 # Fluxo de uma feature
 
+**Português (Brasil)** | [English (US)](en-us/features.md)
+
 ## Responsabilidade
 
 Uma feature representa uma funcionalidade da API e mantém juntos endpoint, request, response, comando ou query, handler e mappers. O handler coordena o caso de uso; agregados e demais componentes do domínio aplicam as regras de negócio.
