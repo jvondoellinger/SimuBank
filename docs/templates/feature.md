@@ -18,19 +18,21 @@
 - Request própria: [nome e campos].
 - Validações de entrada: [formato, obrigatoriedade e limites].
 
-## Comando e despacho
+## Comando ou query e despacho
 
-- Comando: [implementação de `Command<T>`].
+- Tipo da operação: [comando para alteração ou query para consulta].
+- Contrato: [implementação de `Command<T>` ou `Query<T>`].
 - Resultado lógico `T`: [tipo].
-- Cardinalidade reativa: [`Mono` ou `Flux`, com justificativa].
+- Retorno do handler: `Mono<T>`; suporte direto a `Flux<T>` ainda será definido.
 - Handler específico: [classe dentro da feature].
-- Registro no `CommandHandler`: [como o despachante localiza esse handler; a definir se necessário].
+- Contrato do handler: [`CommandHandler<T>` ou `QueryHandler<T>`].
+- Registro e despacho: [como localizar o handler específico; implementação ainda a definir].
 
 ## Fluxo do caso de uso
 
 1. Receber e validar a request.
-2. Mapear a request para o comando.
-3. Despachar pelo `CommandHandler`.
+2. Mapear a request para o comando ou query.
+3. Acionar `CommandHandler<T>` ou `QueryHandler<T>`, conforme a operação.
 4. Executar o handler específico, aplicando as regras do domínio e usando portas.
 5. Mapear o resultado para a response dentro do pipeline reativo.
 6. Devolver o publisher ao WebFlux.
@@ -53,7 +55,7 @@
 - Status de sucesso: [a definir].
 - Comportamento sem resultado: [a definir].
 - Erros e tradução HTTP: [a definir].
-- Mappers: [request → comando; resultado → response].
+- Mappers: [request → comando/query; resultado → response].
 
 ## Eventos e background
 
