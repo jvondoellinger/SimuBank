@@ -12,7 +12,8 @@ The SimuBank application will be developed in **American English (`en-US`)**. Te
 | Directories, packages, modules, and source files | American English (`en-US`) |
 | API contracts: routes, request/response fields, and error codes | American English (`en-US`) |
 | Application text: UI, error messages, validation, and logs | American English (`en-US`) |
-| Code comments and Javadoc | American English (`en-US`) |
+| Ordinary code comments (`//` and `/* ... */`) | American English (`en-US`) |
+| Javadoc (`/** ... */`), including tag descriptions | American English (`en-US`) and Brazilian Portuguese (`pt-BR`) in the same block |
 | Branch names | American English (`en-US`) |
 | Commit messages, including subject and body | American English (`en-US`) |
 | Pull request titles and descriptions | Brazilian Portuguese (`pt-BR`) |
@@ -48,6 +49,23 @@ PRs must describe the problem, change, and validation in Brazilian Portuguese. C
 Título do PR: feat: adiciona exceptions de repositório ao shared
 Validação: Executado clean verify com Java 21, sem falhas.
 ```
+
+## Bilingual Javadoc
+
+Each Javadoc block must present the en-US description first, followed by an equivalent pt-BR version, with language labels. Descriptions for `@param`, `@return`, and `@throws`, when present, must also include both languages in the same tag without duplicating a tag for the same parameter. Type, method, parameter, and `{@link ...}` reference names remain in English.
+
+```java
+/**
+ * <p><strong>en-US:</strong> Executes the command reactively.</p>
+ *
+ * <p><strong>pt-BR:</strong> Executa o comando de forma reativa.</p>
+ *
+ * @param command en-US: command to execute; pt-BR: comando a executar
+ * @return en-US: reactive result; pt-BR: resultado reativo
+ */
+```
+
+Use Javadoc-compatible HTML to separate languages rather than relying on Markdown rendering. When revising a contract, update both texts together. This rule does not change the en-US convention for identifiers, application messages, ordinary comments, or commits.
 
 ## Applying the convention
 

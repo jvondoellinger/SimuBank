@@ -12,7 +12,8 @@ A aplicação SimuBank será desenvolvida em **inglês americano (`en-US`)**. Os
 | Pastas, pacotes, módulos e arquivos de código | Inglês americano (`en-US`) |
 | Contratos da API: rotas, campos de request/response e códigos de erro | Inglês americano (`en-US`) |
 | Textos da aplicação: interface, mensagens de erro, validação e logs | Inglês americano (`en-US`) |
-| Comentários e Javadoc no código | Inglês americano (`en-US`) |
+| Comentários comuns no código (`//` e `/* ... */`) | Inglês americano (`en-US`) |
+| Javadoc (`/** ... */`), incluindo descrições das tags | Inglês americano (`en-US`) e português brasileiro (`pt-BR`) no mesmo bloco |
 | Nomes de branches | Inglês americano (`en-US`) |
 | Mensagens de commit, incluindo título e corpo | Inglês americano (`en-US`) |
 | Títulos e descrições dos pull requests | Português brasileiro (`pt-BR`) |
@@ -48,6 +49,23 @@ Os PRs devem apresentar o problema, a alteração e a validação em português 
 Título do PR: feat: adiciona exceptions de repositório ao shared
 Validação: Executado clean verify com Java 21, sem falhas.
 ```
+
+## Javadoc bilíngue
+
+Cada bloco Javadoc deve apresentar primeiro a descrição em en-US e depois a versão equivalente em pt-BR, identificando os idiomas. As descrições de `@param`, `@return` e `@throws`, quando presentes, também devem conter ambos os idiomas na mesma tag, sem duplicar a tag para o mesmo parâmetro. Nomes de tipos, métodos, parâmetros e referências `{@link ...}` permanecem em inglês.
+
+```java
+/**
+ * <p><strong>en-US:</strong> Executes the command reactively.</p>
+ *
+ * <p><strong>pt-BR:</strong> Executa o comando de forma reativa.</p>
+ *
+ * @param command en-US: command to execute; pt-BR: comando a executar
+ * @return en-US: reactive result; pt-BR: resultado reativo
+ */
+```
+
+Use HTML compatível com Javadoc para separar os idiomas; não dependa da renderização de Markdown. Ao revisar o contrato, atualize os dois textos juntos. Esta regra não altera a convenção en-US para identificadores, mensagens da aplicação, comentários comuns e commits.
 
 ## Aplicação da convenção
 
