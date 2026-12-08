@@ -17,7 +17,8 @@ apis/users/
     ├── main/java/com/jvond/simubank/apis/users/domain/
     │   ├── aggregates/
     │   │   ├── User.java
-    │   │   └── UserStatus.java
+    │   │   ├── UserStatus.java
+    │   │   └── UserOperation.java
     │   ├── valueobjects/
     │   │   └── Email.java
     │   ├── ports/
@@ -68,6 +69,8 @@ The repository uses `Email` for lookups. Cross-user uniqueness must be enforced 
 | `DELETION_SCHEDULED` | No | Allows canceling deletion; prevents activation, profile editing, blocking, and deactivation. |
 
 `canAccess()` returns `true` only for `ACTIVE`. This is a domain decision, not an HTTP authentication or authorization implementation. Future application boundaries must enforce it before allowing operations that require active access.
+
+Operations and their allowed states are defined in the `UserOperation` enum. `requireStatus(UserOperation)` checks this policy without strings or state lists at call sites. See [Domain dependency boundaries](domain-boundaries.md) for core isolation tests.
 
 `activate` allows `PENDING` or `INACTIVE` to become `ACTIVE`. External activation conditions, such as verifying email ownership, will be checked by the future use case.
 

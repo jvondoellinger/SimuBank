@@ -74,6 +74,8 @@ As portas expressam necessidades do negócio, como persistência de contas, cons
 
 Uma abstração deve representar uma necessidade concreta. Não é necessário criar interfaces para todas as classes.
 
+Testes de arquitetura impedem que cada domínio dependa de outras camadas ou do domínio interno de outro módulo. As exceções permitidas são o módulo `shared`, tipos Java (incluindo `Optional`) e bibliotecas reativas. Veja [Limites de dependências do domínio](domain-boundaries.md) para o escopo e a execução da regra.
+
 ### Módulos por raiz de agregado
 
 A diretriz inicial deste projeto é organizar um módulo de negócio por raiz de agregado, por exemplo usuário, conta ou pagamento. Essa é uma escolha do projeto para avaliação, não uma exigência universal de DDD.
