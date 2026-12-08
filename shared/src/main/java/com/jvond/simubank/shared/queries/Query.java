@@ -1,9 +1,11 @@
 package com.jvond.simubank.shared.queries;
 
 /**
- * Consulta que não altera o estado de negócio.
+ * <p><strong>en-US:</strong> Query that does not change business state.</p>
  *
- * @param <T> tipo do resultado da consulta
+ * <p><strong>pt-BR:</strong> Consulta que não altera o estado de negócio.</p>
+ *
+ * @param <T> en-US: query result type; pt-BR: tipo do resultado da consulta
  */
 public interface Query<T> {
 }

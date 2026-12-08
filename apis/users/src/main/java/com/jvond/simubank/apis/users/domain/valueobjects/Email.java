@@ -5,7 +5,13 @@ import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Canonical application email identity; delivery verification is handled separately. */
+/**
+ * <p><strong>en-US:</strong> Canonical application email identity; delivery verification is handled
+ *     separately.</p>
+ *
+ * <p><strong>pt-BR:</strong> Identidade de e-mail canônica da aplicação; a verificação de entrega é tratada
+ *     separadamente.</p>
+ */
 public record Email(String value) {
 
     private static final Pattern LOCAL_PART = Pattern.compile("[a-z0-9!#$%&'*+/=?^_`{|}~.-]+");

@@ -10,7 +10,12 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-/** User identity and lifecycle, separate from customer and banking data. */
+/**
+ * <p><strong>en-US:</strong> User identity and lifecycle, separate from customer and banking data.</p>
+ *
+ * <p><strong>pt-BR:</strong> Identidade e ciclo de vida do usuário, separados dos dados de cliente e
+ *     bancários.</p>
+ */
 public final class User {
 
     public static final Duration DELETION_DELAY = Duration.ofDays(90);
@@ -78,7 +83,13 @@ public final class User {
         updatedAt = now;
     }
 
-    /** Restores the previous status without implicitly activating a pending user. */
+    /**
+     * <p><strong>en-US:</strong> Restores the previous status without implicitly activating a pending
+     *     user.</p>
+     *
+     * <p><strong>pt-BR:</strong> Restaura o status anterior sem ativar implicitamente um usuário
+     *     pendente.</p>
+     */
     public void unblock() {
         requireStatus(UserOperation.UNBLOCK);
         Instant now = currentChangeTime();
@@ -95,7 +106,13 @@ public final class User {
         updatedAt = now;
     }
 
-    /** Disables access immediately and schedules eligibility exactly 90 days later. */
+    /**
+     * <p><strong>en-US:</strong> Disables access immediately and schedules eligibility exactly 90 days
+     *     later.</p>
+     *
+     * <p><strong>pt-BR:</strong> Desabilita o acesso imediatamente e agenda a elegibilidade para exclusão
+     *     exatamente 90 dias depois.</p>
+     */
     public void scheduleDeletion() {
         requireStatus(UserOperation.SCHEDULE_DELETION);
         Instant now = currentChangeTime();
@@ -107,7 +124,11 @@ public final class User {
         updatedAt = now;
     }
 
-    /** Restores the exact previous status, including an existing block. */
+    /**
+     * <p><strong>en-US:</strong> Restores the exact previous status, including an existing block.</p>
+     *
+     * <p><strong>pt-BR:</strong> Restaura o status exato anterior, incluindo um bloqueio existente.</p>
+     */
     public void cancelDeletion() {
         requireStatus(UserOperation.CANCEL_DELETION);
         Instant now = currentChangeTime();
