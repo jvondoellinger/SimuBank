@@ -11,8 +11,13 @@
 	<groupId>com.jvond</groupId>
 	<artifactId>simubank</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name/>
-	<description/>
+	<packaging>pom</packaging>
+	<name>SimuBank</name>
+	<description>Sistema bancário simulado, mas funcional.</description>
+	<modules>
+		<module>shared</module>
+		<module>application</module>
+	</modules>
 	<url/>
 	<licenses>
 		<license/>
@@ -32,26 +37,4 @@
 		<maven.compiler.source>21</maven.compiler.source>
 		<maven.compiler.target>21</maven.compiler.target>
 	</properties>
-	<dependencies>
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webflux</artifactId>
-		</dependency>
-
-		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webflux-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-	</dependencies>
-
-	<build>
-		<plugins>
-			<plugin>
-				<groupId>org.springframework.boot</groupId>
-				<artifactId>spring-boot-maven-plugin</artifactId>
-			</plugin>
-		</plugins>
-	</build>
-
 </project>
