@@ -99,6 +99,10 @@ Validações da request verificam o contrato de entrada. Invariantes, como imped
 
 O handler usa portas para integrações e não acessa diretamente implementações externas. Falhas percorrem o pipeline reativo até o tratamento de erros da borda HTTP. Status, formato dos erros e política de tradução de exceções serão definidos em uma revisão futura.
 
+O shared já define `RepositoryReadException` para falhas técnicas de leitura, `RepositoryWriteException` para gravação ou exclusão e `QueryExecutionException` para falhas próprias da execução de queries. A causa original deve ser preservada ao traduzir uma falha. Erros de portas podem manter seu tipo ao atravessar o handler.
+
+Não encontrar dados não é erro de query nem de repositório: uma consulta sem resultado completa vazia. Essa ausência não deve ser convertida em exception por `switchIfEmpty(Mono.error(...))`. A representação HTTP de uma resposta vazia ainda será definida por operação.
+
 ## Modelo para novas documentações
 
 Use o [modelo de feature](templates/feature.md) para registrar uma operação. Preencha somente decisões conhecidas e mantenha pendências explícitas. O modelo não substitui o desenho das regras de negócio nem exige implementar todas as seções de uma vez.

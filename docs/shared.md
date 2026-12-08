@@ -4,7 +4,7 @@
 
 `shared` é um módulo Maven de contratos comuns. A aplicação Spring Boot fica em `application` e depende de `shared`. O módulo compartilhado depende apenas do Reactor Core para os tipos reativos; não inclui implementações, beans Spring ou integrações de persistência.
 
-Esta etapa contém somente cinco interfaces, na ordem definida: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>` e `BaseRepository<T, Id>`.
+Os contratos incluem cinco interfaces, na ordem definida: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>` e `BaseRepository<T, Id>`, além das exceptions de leitura, gravação e execução de queries.
 
 ## Command e CommandHandler
 
@@ -36,6 +36,8 @@ public interface QueryHandler<T> {
 
 `T` também é o tipo do resultado. Uma query representa uma consulta sem alterar o estado de negócio. `Query` é um contrato marcador, com implementações nas respectivas features.
 
+Se não houver resultado, o handler retorna `Mono.empty()`. Não encontrar um registro não é erro de query.
+
 Os handlers retornam `Mono<T>` nesta etapa. Não são criados handlers adicionais para `Flux<T>`, nem publishers aninhados como convenção. A modelagem de consultas com múltiplos resultados será definida depois.
 
 ## BaseRepository
@@ -64,12 +66,28 @@ public interface BaseRepository<T, Id> {
 
 Falhas devem ser propagadas pelo publisher como sinal de erro. As implementações precisam preservar o fluxo reativo; a assinatura não torna automaticamente não bloqueante um acesso bloqueante.
 
+## Exceptions de repositório e query
+
+Pacote: `com.jvond.simubank.shared.exceptions`. As três classes estendem `RuntimeException` e oferecem construtores com mensagem e com mensagem mais causa original.
+
+| Exception | Quando usar |
+| --- | --- |
+| `RepositoryReadException` | Falha técnica em `findById`, `findAll` ou `existsById`, como indisponibilidade da persistência durante uma leitura. |
+| `RepositoryWriteException` | Falha técnica em `save` ou `deleteById`, como falha ao gravar ou excluir dados. |
+| `QueryExecutionException` | Falha própria da execução da query; ausência de resultado não se enquadra aqui. |
+
+Adaptadores traduzem falhas técnicas de persistência para a exception de leitura ou gravação correspondente, preservando a causa. Falhas vindas de portas podem atravessar o handler de query com o tipo original; não é necessário encapsular novamente uma `RepositoryReadException` em `QueryExecutionException`.
+
+As exceptions são emitidas pelo canal `onError`, por exemplo com `Mono.error(...)`, `Flux.error(...)` ou tradução seletiva via `onErrorMap(...)`. Não se adiciona `throws` às interfaces para representar erros assíncronos. Essas classes e contratos não fazem a tradução automaticamente: ela será implementada nos adaptadores e handlers concretos.
+
+Não encontrar dados completa `findById` e o handler de query com `Mono.empty()`, completa `findAll` com um fluxo vazio, e faz `existsById` emitir `false`. Excluir um identificador inexistente também completa normalmente. Não há exception de “não encontrado”, nem conversão de resultado vazio em erro.
+
 ## Limites desta etapa
 
 - Sem implementações de handlers ou repositórios.
 - Sem descoberta, registro ou despacho automático de comandos e queries.
 - Sem interfaces extras de agregados, eventos ou serviços.
-- Exceptions compartilhadas foram mencionadas, mas seus nomes, hierarquia e contratos ainda precisam ser ditados. Nenhuma é adicionada antecipadamente.
+- Exceptions de comandos, registro e despacho de handlers ainda não foram especificadas; nenhuma é adicionada nesta etapa.
 
 ## Build
 
