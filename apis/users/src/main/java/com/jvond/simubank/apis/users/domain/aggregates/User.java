@@ -4,6 +4,7 @@ import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
 import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserStateException;
 import com.jvond.simubank.apis.users.domain.valueobjects.Email;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -15,6 +16,7 @@ public final class User {
     public static final Duration DELETION_DELAY = Duration.ofDays(90);
 
     private final UUID id;
+    private final Clock clock;
     private final Instant createdAt;
     private Email email;
     private String displayName;
@@ -26,11 +28,13 @@ public final class User {
     private UserStatus statusBeforeBlocking;
     private UserStatus statusBeforeDeletion;
 
-    private User(UUID id, Email email, String displayName, Instant now) {
-        if (id == null || email == null || now == null) {
-            throw new InvalidUserDataException("User ID, email, and creation time are required.");
+    private User(UUID id, Email email, String displayName, Clock clock) {
+        if (id == null || email == null || clock == null) {
+            throw new InvalidUserDataException("User ID, email, and clock are required.");
         }
+        Instant now = clock.instant();
         this.id = id;
+        this.clock = clock;
         this.email = email;
         this.displayName = validateDisplayName(displayName);
         this.createdAt = now;
@@ -38,13 +42,18 @@ public final class User {
         this.status = UserStatus.PENDING;
     }
 
-    public static User register(UUID id, Email email, String displayName, Instant now) {
-        return new User(id, email, displayName, now);
+    public static User register(UUID id, Email email, String displayName) {
+        return new User(id, email, displayName, Clock.systemUTC());
     }
 
-    public void updateProfile(Email email, String displayName, Instant now) {
+    // Package-private clock selection keeps time-boundary tests deterministic.
+    static User register(UUID id, Email email, String displayName, Clock clock) {
+        return new User(id, email, displayName, clock);
+    }
+
+    public void updateProfile(Email email, String displayName) {
         requireStatus("update the profile", UserStatus.PENDING, UserStatus.ACTIVE);
-        validateChangeTime(now);
+        Instant now = currentChangeTime();
         if (email == null) {
             throw new InvalidUserDataException("Email is required.");
         }
@@ -54,44 +63,44 @@ public final class User {
         this.updatedAt = now;
     }
 
-    public void activate(Instant now) {
+    public void activate() {
         requireStatus("activate", UserStatus.PENDING, UserStatus.INACTIVE);
-        validateChangeTime(now);
+        Instant now = currentChangeTime();
         status = UserStatus.ACTIVE;
         updatedAt = now;
     }
 
-    public void block(Instant now) {
+    public void block() {
         requireStatus("block", UserStatus.PENDING, UserStatus.ACTIVE);
-        validateChangeTime(now);
+        Instant now = currentChangeTime();
         statusBeforeBlocking = status;
         status = UserStatus.BLOCKED;
         updatedAt = now;
     }
 
     /** Restores the previous status without implicitly activating a pending user. */
-    public void unblock(Instant now) {
+    public void unblock() {
         requireStatus("unblock", UserStatus.BLOCKED);
-        validateChangeTime(now);
+        Instant now = currentChangeTime();
         status = statusBeforeBlocking;
         statusBeforeBlocking = null;
         updatedAt = now;
     }
 
-    public void deactivate(Instant now) {
+    public void deactivate() {
         requireStatus("deactivate", UserStatus.PENDING, UserStatus.ACTIVE);
-        validateChangeTime(now);
+        Instant now = currentChangeTime();
         status = UserStatus.INACTIVE;
         deactivatedAt = now;
         updatedAt = now;
     }
 
     /** Disables access immediately and schedules eligibility exactly 90 days later. */
-    public void scheduleDeletion(Instant now) {
+    public void scheduleDeletion() {
         if (status == UserStatus.DELETION_SCHEDULED) {
             throw new InvalidUserStateException("User deletion is already scheduled.");
         }
-        validateChangeTime(now);
+        Instant now = currentChangeTime();
         Instant scheduledAt = now.plus(DELETION_DELAY);
         statusBeforeDeletion = status;
         status = UserStatus.DELETION_SCHEDULED;
@@ -101,9 +110,9 @@ public final class User {
     }
 
     /** Restores the exact previous status, including an existing block. */
-    public void cancelDeletion(Instant now) {
+    public void cancelDeletion() {
         requireStatus("cancel deletion", UserStatus.DELETION_SCHEDULED);
-        validateChangeTime(now);
+        Instant now = currentChangeTime();
         status = statusBeforeDeletion;
         statusBeforeDeletion = null;
         deletionRequestedAt = null;
@@ -115,10 +124,8 @@ public final class User {
         return status == UserStatus.ACTIVE;
     }
 
-    public boolean isDeletionDue(Instant now) {
-        if (now == null) {
-            throw new InvalidUserDataException("Evaluation time is required.");
-        }
+    public boolean isDeletionDue() {
+        Instant now = clock.instant();
         return status == UserStatus.DELETION_SCHEDULED && !now.isBefore(deletionScheduledAt);
     }
 
@@ -131,10 +138,12 @@ public final class User {
         throw new InvalidUserStateException("Cannot " + operation + " a user with status " + status + ".");
     }
 
-    private void validateChangeTime(Instant now) {
-        if (now == null || now.isBefore(updatedAt)) {
+    private Instant currentChangeTime() {
+        Instant now = clock.instant();
+        if (now.isBefore(updatedAt)) {
             throw new InvalidUserDataException("Change time must not precede the last update.");
         }
+        return now;
     }
 
     private static String validateDisplayName(String value) {

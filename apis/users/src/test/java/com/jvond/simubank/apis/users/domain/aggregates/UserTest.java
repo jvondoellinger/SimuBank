@@ -7,8 +7,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -16,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class UserTest {
 
     private static final Instant NOW = Instant.parse("2026-01-01T12:00:00Z");
+    private final MutableClock clock = new MutableClock(NOW);
 
     @Test
     void registrationCreatesAPendingUserWithoutAccess() {
@@ -27,6 +31,20 @@ class UserTest {
         assertTrue(user.getDeletionScheduledAt().isEmpty());
     }
 
+    @Test
+    void publicRegistrationAndSchedulingUseTheCurrentSystemTime() {
+        Instant before = Instant.now();
+        User user = User.register(UUID.randomUUID(), new Email("user@example.com"), "Test User");
+        user.scheduleDeletion();
+        Instant after = Instant.now();
+        Instant requestedAt = user.getDeletionRequestedAt().orElseThrow();
+
+        assertFalse(user.getCreatedAt().isBefore(before));
+        assertFalse(requestedAt.isBefore(user.getCreatedAt()));
+        assertFalse(requestedAt.isAfter(after));
+        assertEquals(requestedAt.plus(Duration.ofDays(90)), user.getDeletionScheduledAt().orElseThrow());
+    }
+
     @ParameterizedTest
     @EnumSource(UserStatus.class)
     void onlyActiveUsersCanAccess(UserStatus status) {
@@ -36,8 +54,8 @@ class UserTest {
     @Test
     void pendingUserDoesNotBecomeActiveByBeingBlockedAndUnblocked() {
         User user = newUser();
-        user.block(NOW);
-        user.unblock(NOW);
+        user.block();
+        user.unblock();
 
         assertEquals(UserStatus.PENDING, user.getStatus());
         assertFalse(user.canAccess());
@@ -46,8 +64,8 @@ class UserTest {
     @Test
     void unblockingAnActiveUserRestoresAccess() {
         User user = userInStatus(UserStatus.ACTIVE);
-        user.block(NOW);
-        user.unblock(NOW);
+        user.block();
+        user.unblock();
 
         assertTrue(user.canAccess());
     }
@@ -56,8 +74,8 @@ class UserTest {
     void blockedUserCannotBypassTheBlockThroughActivationOrDeactivation() {
         User user = userInStatus(UserStatus.BLOCKED);
 
-        assertThrows(InvalidUserStateException.class, () -> user.activate(NOW));
-        assertThrows(InvalidUserStateException.class, () -> user.deactivate(NOW));
+        assertThrows(InvalidUserStateException.class, () -> user.activate());
+        assertThrows(InvalidUserStateException.class, () -> user.deactivate());
         assertEquals(UserStatus.BLOCKED, user.getStatus());
     }
 
@@ -68,7 +86,8 @@ class UserTest {
         Email email = user.getEmail();
         Instant deactivatedAt = NOW.plusSeconds(1);
 
-        user.deactivate(deactivatedAt);
+        clock.setInstant(deactivatedAt);
+        user.deactivate();
 
         assertEquals(UserStatus.INACTIVE, user.getStatus());
         assertFalse(user.canAccess());
@@ -76,7 +95,8 @@ class UserTest {
         assertEquals(id, user.getId());
         assertEquals(email, user.getEmail());
 
-        user.activate(deactivatedAt.plusSeconds(1));
+        clock.setInstant(deactivatedAt.plusSeconds(1));
+        user.activate();
         assertTrue(user.canAccess());
         assertEquals(deactivatedAt, user.getDeactivatedAt().orElseThrow());
     }
@@ -88,16 +108,20 @@ class UserTest {
         Instant requestedAt = NOW.plusSeconds(1);
         Instant dueAt = requestedAt.plus(Duration.ofDays(90));
 
-        user.scheduleDeletion(requestedAt);
+        clock.setInstant(requestedAt);
+        user.scheduleDeletion();
 
         assertEquals(UserStatus.DELETION_SCHEDULED, user.getStatus());
         assertFalse(user.canAccess());
         assertEquals(requestedAt, user.getDeletionRequestedAt().orElseThrow());
         assertEquals(dueAt, user.getDeletionScheduledAt().orElseThrow());
-        assertFalse(user.isDeletionDue(requestedAt));
-        assertFalse(user.isDeletionDue(dueAt.minusNanos(1)));
-        assertTrue(user.isDeletionDue(dueAt));
-        assertTrue(user.isDeletionDue(dueAt.plusSeconds(1)));
+        assertFalse(user.isDeletionDue());
+        clock.setInstant(dueAt.minusNanos(1));
+        assertFalse(user.isDeletionDue());
+        clock.setInstant(dueAt);
+        assertTrue(user.isDeletionDue());
+        clock.setInstant(dueAt.plusSeconds(1));
+        assertTrue(user.isDeletionDue());
     }
 
     @Test
@@ -105,13 +129,13 @@ class UserTest {
         User user = userInStatus(UserStatus.DELETION_SCHEDULED);
         Instant scheduledAt = user.getDeletionScheduledAt().orElseThrow();
 
-        assertThrows(InvalidUserStateException.class, () -> user.activate(NOW));
-        assertThrows(InvalidUserStateException.class, () -> user.deactivate(NOW));
-        assertThrows(InvalidUserStateException.class, () -> user.block(NOW));
-        assertThrows(InvalidUserStateException.class, () -> user.unblock(NOW));
+        assertThrows(InvalidUserStateException.class, () -> user.activate());
+        assertThrows(InvalidUserStateException.class, () -> user.deactivate());
+        assertThrows(InvalidUserStateException.class, () -> user.block());
+        assertThrows(InvalidUserStateException.class, () -> user.unblock());
         assertThrows(InvalidUserStateException.class,
-                () -> user.updateProfile(new Email("updated@example.com"), "Updated", NOW));
-        assertThrows(InvalidUserStateException.class, () -> user.scheduleDeletion(NOW));
+                () -> user.updateProfile(new Email("updated@example.com"), "Updated"));
+        assertThrows(InvalidUserStateException.class, () -> user.scheduleDeletion());
         assertEquals(scheduledAt, user.getDeletionScheduledAt().orElseThrow());
     }
 
@@ -119,35 +143,39 @@ class UserTest {
     @EnumSource(value = UserStatus.class, names = "DELETION_SCHEDULED", mode = EnumSource.Mode.EXCLUDE)
     void cancelingDeletionRestoresThePreviousStatus(UserStatus previousStatus) {
         User user = userInStatus(previousStatus);
-        user.scheduleDeletion(NOW);
-        user.cancelDeletion(NOW.plusSeconds(1));
+        user.scheduleDeletion();
+        clock.setInstant(NOW.plusSeconds(1));
+        user.cancelDeletion();
 
         assertEquals(previousStatus, user.getStatus());
         assertEquals(previousStatus == UserStatus.ACTIVE, user.canAccess());
         assertTrue(user.getDeletionRequestedAt().isEmpty());
         assertTrue(user.getDeletionScheduledAt().isEmpty());
-        assertFalse(user.isDeletionDue(NOW.plus(Duration.ofDays(100))));
+        clock.setInstant(NOW.plus(Duration.ofDays(100)));
+        assertFalse(user.isDeletionDue());
     }
 
     @Test
     void cancelingDeletionDoesNotRemoveAnExistingBlock() {
         User user = newUser();
-        user.block(NOW);
-        user.scheduleDeletion(NOW);
-        user.cancelDeletion(NOW);
+        user.block();
+        user.scheduleDeletion();
+        user.cancelDeletion();
 
         assertEquals(UserStatus.BLOCKED, user.getStatus());
-        user.unblock(NOW);
+        user.unblock();
         assertEquals(UserStatus.PENDING, user.getStatus());
     }
 
     @Test
     void aNewDeletionRequestAfterCancellationStartsANewNinetyDayDelay() {
         User user = newUser();
-        user.scheduleDeletion(NOW);
-        user.cancelDeletion(NOW.plus(Duration.ofDays(10)));
+        user.scheduleDeletion();
+        clock.setInstant(NOW.plus(Duration.ofDays(10)));
+        user.cancelDeletion();
         Instant requestedAgainAt = NOW.plus(Duration.ofDays(11));
-        user.scheduleDeletion(requestedAgainAt);
+        clock.setInstant(requestedAgainAt);
+        user.scheduleDeletion();
 
         assertEquals(requestedAgainAt.plus(Duration.ofDays(90)),
                 user.getDeletionScheduledAt().orElseThrow());
@@ -159,7 +187,7 @@ class UserTest {
         Email originalEmail = user.getEmail();
 
         assertThrows(InvalidUserDataException.class,
-                () -> user.updateProfile(new Email("new@example.com"), " ", NOW.plusSeconds(1)));
+                () -> user.updateProfile(new Email("new@example.com"), " "));
 
         assertEquals(originalEmail, user.getEmail());
         assertEquals("Test User", user.getDisplayName());
@@ -169,9 +197,11 @@ class UserTest {
     @Test
     void changesCannotMoveTimeBackwards() {
         User user = newUser();
-        user.activate(NOW.plusSeconds(10));
+        clock.setInstant(NOW.plusSeconds(10));
+        user.activate();
+        clock.setInstant(NOW);
 
-        assertThrows(InvalidUserDataException.class, () -> user.scheduleDeletion(NOW));
+        assertThrows(InvalidUserDataException.class, () -> user.scheduleDeletion());
         assertTrue(user.canAccess());
         assertTrue(user.getDeletionScheduledAt().isEmpty());
     }
@@ -179,26 +209,53 @@ class UserTest {
     @Test
     void registrationRejectsMissingIdentityAndInvalidDisplayName() {
         assertThrows(InvalidUserDataException.class,
-                () -> User.register(null, new Email("user@example.com"), "Test User", NOW));
+                () -> User.register(null, new Email("user@example.com"), "Test User"));
         assertThrows(InvalidUserDataException.class,
-                () -> User.register(UUID.randomUUID(), null, "Test User", NOW));
+                () -> User.register(UUID.randomUUID(), null, "Test User"));
         assertThrows(InvalidUserDataException.class,
-                () -> User.register(UUID.randomUUID(), new Email("user@example.com"), " ", NOW));
+                () -> User.register(UUID.randomUUID(), new Email("user@example.com"), " "));
     }
 
-    private static User newUser() {
-        return User.register(UUID.randomUUID(), new Email("user@example.com"), "Test User", NOW);
+    private User newUser() {
+        return User.register(UUID.randomUUID(), new Email("user@example.com"), "Test User", clock);
     }
 
-    private static User userInStatus(UserStatus status) {
+    private User userInStatus(UserStatus status) {
         User user = newUser();
         switch (status) {
             case PENDING -> { }
-            case ACTIVE -> user.activate(NOW);
-            case BLOCKED -> user.block(NOW);
-            case INACTIVE -> user.deactivate(NOW);
-            case DELETION_SCHEDULED -> user.scheduleDeletion(NOW);
+            case ACTIVE -> user.activate();
+            case BLOCKED -> user.block();
+            case INACTIVE -> user.deactivate();
+            case DELETION_SCHEDULED -> user.scheduleDeletion();
         }
         return user;
+    }
+
+    private static final class MutableClock extends Clock {
+        private Instant current;
+
+        private MutableClock(Instant current) {
+            this.current = current;
+        }
+
+        void setInstant(Instant current) {
+            this.current = current;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return Clock.fixed(current, zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return current;
+        }
     }
 }
