@@ -1,5 +1,7 @@
 # Contratos do módulo shared
 
+**Português (Brasil)** | [English (US)](en-us/shared.md)
+
 ## Responsabilidade e dependências
 
 `shared` é um módulo Maven de contratos comuns. A aplicação Spring Boot fica em `application` e depende de `shared`. O módulo compartilhado depende apenas do Reactor Core para os tipos reativos; não inclui implementações, beans Spring ou integrações de persistência.

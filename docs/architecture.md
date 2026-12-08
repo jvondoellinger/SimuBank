@@ -1,5 +1,7 @@
 # Arquitetura inicial
 
+**Português (Brasil)** | [English (US)](en-us/architecture.md)
+
 ## Objetivo
 
 O SimuBank representa um sistema bancário simulado, mas funcional. A organização do código deve permitir desenvolver operações bancárias com regras de negócio explícitas, integrações substituíveis e funcionalidades localizadas em seus próprios pacotes.
@@ -19,9 +21,9 @@ Comandos representam intenções de alteração; queries representam consultas s
 
 ## Organização proposta
 
-O build passa a ser organizado em um POM agregador na raiz, um módulo Maven `shared` para os contratos comuns e um módulo `application` para a aplicação Spring Boot. A aplicação depende de `shared`; `shared` não depende da aplicação nem de módulos de negócio.
+O build é organizado em um POM agregador na raiz, um módulo Maven `shared` para os contratos comuns, o módulo de negócio `apis/users` e um módulo `application` para a aplicação Spring Boot. A aplicação depende de `shared` e de `users`; `users` depende de `shared`, que não depende da aplicação nem dos módulos de negócio.
 
-`apis/` representa a organização lógica de pacotes proposta para os módulos de negócio. A divisão física desses módulos, além de `shared` e `application`, será definida em uma etapa posterior.
+`apis/` organiza os módulos de negócio em diretórios e pacotes. `apis/users` contém o primeiro core, com o agregado de identidade de usuário. A divisão dos demais módulos será definida em uma etapa posterior. A estrutura interna proposta para um módulo é:
 
 ```text
 apis/
@@ -75,6 +77,8 @@ Uma abstração deve representar uma necessidade concreta. Não é necessário c
 ### Módulos por raiz de agregado
 
 A diretriz inicial deste projeto é organizar um módulo de negócio por raiz de agregado, por exemplo usuário, conta ou pagamento. Essa é uma escolha do projeto para avaliação, não uma exigência universal de DDD.
+
+O primeiro módulo, `users`, representa a identidade de acesso, separada do cliente bancário. Seu ciclo de vida e a exclusão agendada com prazo de 90 dias estão descritos em [Core do módulo de usuários](users.md).
 
 Cada módulo é dono de seu modelo e de suas regras. Um módulo não acessa diretamente repositórios, entidades internas ou adaptadores de outro. A interação ocorre por contratos públicos explícitos e eventos.
 

@@ -1,5 +1,7 @@
 # [Nome da feature]
 
+**Português (Brasil)** | [English (US)](../en-us/templates/feature.md)
+
 > Modelo inicial para preenchimento progressivo. Remova as instruções ao documentar uma feature real. Marque decisões ainda não tomadas como «A definir».
 
 ## Objetivo

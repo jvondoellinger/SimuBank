@@ -1,5 +1,7 @@
 # SimuBank
 
+**Português (Brasil)** | [English (US)](README.en-US.md)
+
 O SimuBank tem como proposta representar um **sistema bancário simulado, mas funcional**, com operações e regras de negócio executadas sobre valores fictícios.
 
 A arquitetura proposta combina **Domain-Driven Design (DDD), Ports and Adapters, Vertical Slice e Command Pattern**, em um monólito modular com Spring Boot e WebFlux.
@@ -10,6 +12,11 @@ A arquitetura proposta combina **Domain-Driven Design (DDD), Ports and Adapters,
 - [Arquitetura e organização dos módulos](docs/architecture.md)
 - [Fluxo e organização de uma feature](docs/features.md)
 - [Contratos do módulo compartilhado](docs/shared.md)
+- [Core do módulo de usuários](docs/users.md)
 - [Modelo de documentação de feature](docs/templates/feature.md)
 
 Esta documentação registra a arquitetura desejada. As estruturas e os exemplos apresentados são propostas, não uma declaração de funcionalidades já implementadas. O conteúdo será refinado em etapas, após revisão.
+
+## Idiomas da documentação
+
+Mantenha versões equivalentes em português brasileiro (`pt-BR`) e inglês americano (`en-US`). Os documentos em português permanecem em `docs/`; as versões em inglês ficam em `docs/en-us/`. Ao mudar uma regra ou contrato, atualize as duas versões juntas. Identificadores da aplicação e commits usam en-US; títulos e descrições dos PRs usam pt-BR.

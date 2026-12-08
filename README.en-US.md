@@ -1,0 +1,22 @@
+# SimuBank
+
+[Português (Brasil)](README.md) | **English (US)**
+
+SimuBank aims to represent a **simulated but functional banking system**, with operations and business rules using fictional funds.
+
+The proposed architecture combines **Domain-Driven Design (DDD), Ports and Adapters, Vertical Slice, and Command Pattern** in a modular monolith using Spring Boot and WebFlux.
+
+## Initial documentation
+
+- [Language conventions](docs/en-us/language-conventions.md) · [Português (Brasil)](docs/language-conventions.md)
+- [Architecture and module organization](docs/en-us/architecture.md)
+- [Feature flow and organization](docs/en-us/features.md)
+- [Shared module contracts](docs/en-us/shared.md)
+- [Users module core](docs/en-us/users.md)
+- [Feature documentation template](docs/en-us/templates/feature.md)
+
+This documentation records the intended architecture. The structures and examples are proposals, not claims that the features have already been implemented. Content will be refined in stages after review.
+
+## Documentation languages
+
+Maintain equivalent versions in Brazilian Portuguese (`pt-BR`) and American English (`en-US`). Portuguese documents remain under `docs/`; English versions are under `docs/en-us/`. Update both versions together when changing a rule or contract. Application identifiers and commits use en-US; pull request titles and descriptions use pt-BR.
