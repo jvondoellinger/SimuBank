@@ -8,6 +8,7 @@ The proposed architecture combines **Domain-Driven Design (DDD), Ports and Adapt
 
 ## Initial documentation
 
+- [Language conventions](docs/en-us/language-conventions.md) · [Português (Brasil)](docs/language-conventions.md)
 - [Architecture and module organization](docs/en-us/architecture.md)
 - [Feature flow and organization](docs/en-us/features.md)
 - [Shared module contracts](docs/en-us/shared.md)
