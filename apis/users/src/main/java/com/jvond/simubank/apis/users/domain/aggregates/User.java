@@ -23,6 +23,7 @@ public final class User {
     private final UUID id;
     private final Clock clock;
     private final Instant createdAt;
+    private final Long version;
     private Email email;
     private String displayName;
     private UserStatus status;
@@ -43,12 +44,48 @@ public final class User {
         this.email = email;
         this.displayName = validateDisplayName(displayName);
         this.createdAt = now;
+        this.version = null;
         this.updatedAt = now;
         this.status = UserStatus.PENDING;
     }
 
     public static User register(UUID id, Email email, String displayName) {
         return new User(id, email, displayName, Clock.systemUTC());
+    }
+
+    private User(UserState state, Clock clock) {
+        this.id = state.id();
+        this.clock = clock;
+        this.createdAt = state.createdAt();
+        this.version = state.version();
+        this.email = state.email();
+        this.displayName = state.displayName();
+        this.status = state.status();
+        this.updatedAt = state.updatedAt();
+        this.deactivatedAt = state.deactivatedAt();
+        this.deletionRequestedAt = state.deletionRequestedAt();
+        this.deletionScheduledAt = state.deletionScheduledAt();
+        this.statusBeforeBlocking = state.statusBeforeBlocking();
+        this.statusBeforeDeletion = state.statusBeforeDeletion();
+    }
+
+    /**
+     * <p><strong>en-US:</strong> Restores validated state without replaying lifecycle operations.</p>
+     * <p><strong>pt-BR:</strong> Restaura estado validado sem repetir operações do ciclo de vida.</p>
+     *
+     * @param state en-US: validated snapshot; pt-BR: snapshot validado
+     * @return en-US: restored aggregate; pt-BR: agregado restaurado
+     */
+    public static User restore(UserState state) {
+        if (state == null) {
+            throw new InvalidUserDataException("User state is required.");
+        }
+        return new User(state, Clock.systemUTC());
+    }
+
+    public UserState snapshot() {
+        return new UserState(id, email, displayName, status, createdAt, updatedAt, deactivatedAt,
+                deletionRequestedAt, deletionScheduledAt, statusBeforeBlocking, statusBeforeDeletion, version);
     }
 
     // Package-private clock selection keeps time-boundary tests deterministic.
