@@ -4,7 +4,7 @@
 
 ## Responsibility and dependencies
 
-`shared` is a Maven module for common contracts. The Spring Boot application is in `application` and depends on `shared`. Contracts use Java and Reactor. The module also includes the reusable SimpleMail adapter, with Spring WebClient and SLF4J. Contracts remain separate from the provider implementation, and shared has no dependency on business modules.
+`shared` is a Maven module for common contracts. The Spring Boot application is in `application` and depends on `shared`. Contracts use Java and Reactor. The module also includes the reusable SimpleMail adapter, with Spring WebClient and SLF4J, plus Argon2id password hashing through Spring Security Crypto and Bouncy Castle. Contracts remain separate from the provider implementation, and shared has no dependency on business modules.
 
 Contracts include five interfaces in the agreed order: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>`, and `BaseRepository<T, Id>`, plus read, write, command execution, and query execution exceptions. Shared email delivery adds `EmailSender`, `EmailMessage`, and `EmailDeliveryException`.
 
@@ -115,6 +115,10 @@ In users, `VerificationUserEmailSender` implements the specific `UserEmailSender
 - No automatic discovery, registration, or dispatch of commands and queries.
 - No additional aggregate or event interfaces.
 - Exceptions specific to handler registration and dispatch have not been specified and are not added at this stage.
+
+## Password hashing
+
+`shared.passwords.PasswordHasher` provides reactive hashing and verification through the `Argon2idPasswordHasher` adapter, a per-hash salt, and an environment-only pepper. `PasswordHashingProperties` centralizes costs and execution limits. See [Argon2id password hashing](password-hashing.md) for configuration, format, and secret lifecycle.
 
 ## Build
 

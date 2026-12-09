@@ -12,6 +12,7 @@ The proposed architecture combines **Domain-Driven Design (DDD), Ports and Adapt
 - [Architecture and module organization](docs/en-us/architecture.md)
 - [Feature flow and organization](docs/en-us/features.md)
 - [Shared module contracts](docs/en-us/shared.md)
+- [Password hashing with Argon2id](docs/en-us/password-hashing.md)
 - [Users module core](docs/en-us/users.md)
 - [User features and email verification](docs/en-us/users-features.md)
 - [User MySQL/JPA persistence and logging](docs/en-us/users-persistence.md)

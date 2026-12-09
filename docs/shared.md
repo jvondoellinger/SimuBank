@@ -4,7 +4,7 @@
 
 ## Responsabilidade e dependências
 
-`shared` é um módulo Maven de contratos comuns. A aplicação Spring Boot fica em `application` e depende de `shared`. Os contratos usam Java e Reactor. O módulo também inclui o adapter reutilizável SimpleMail, com Spring WebClient e SLF4J. Os contratos permanecem separados da implementação do provedor, e o shared não depende de módulos de negócio.
+`shared` é um módulo Maven de contratos comuns. A aplicação Spring Boot fica em `application` e depende de `shared`. Os contratos usam Java e Reactor. O módulo também inclui o adapter reutilizável SimpleMail, com Spring WebClient e SLF4J, além do hash de senhas Argon2id com Spring Security Crypto e Bouncy Castle. Os contratos permanecem separados da implementação do provedor, e o shared não depende de módulos de negócio.
 
 Os contratos incluem cinco interfaces, na ordem definida: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>` e `BaseRepository<T, Id>`, além das exceptions de leitura, gravação e execução de comandos e queries. O envio compartilhado adiciona `EmailSender`, `EmailMessage` e `EmailDeliveryException`.
 
@@ -115,6 +115,10 @@ No módulo de usuários, `VerificationUserEmailSender` implementa a porta espec�
 - Sem descoberta, registro ou despacho automático de comandos e queries.
 - Sem interfaces extras de agregados ou eventos.
 - Exceptions específicas de registro e despacho de handlers ainda não foram especificadas; nenhuma é adicionada nesta etapa.
+
+## Hash de senhas
+
+`shared.passwords.PasswordHasher` fornece hash e verificação reativos pelo adapter `Argon2idPasswordHasher`, com salt por hash e pepper somente por ambiente. `PasswordHashingProperties` centraliza custos e limites de execução. Veja [Hash de senhas com Argon2id](password-hashing.md) para configuração, formato e ciclo de vida do segredo.
 
 ## Build
 
