@@ -12,28 +12,41 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.mysql.MySQLContainer;
-import org.testcontainers.containers.GenericContainer;
+import com.sun.net.httpserver.HttpServer;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.time.*;
 import java.util.*;
 import java.util.regex.Pattern;
-import java.net.URI;
-import java.net.http.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties="users.verification.secret=integration-test-secret-with-at-least-32-characters")
 class UsersFeaturesIT {
     private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
-    private static final GenericContainer<?> MAIL = new GenericContainer<>("axllent/mailpit:v1.34.1").withExposedPorts(1025,8025);
+    private static final Queue<String> EMAIL_REQUESTS = new ConcurrentLinkedQueue<>();
+    private static final HttpServer MAIL = createMailServer();
+    private static HttpServer createMailServer() {
+        try {
+            HttpServer server=HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+            server.createContext("/send", exchange -> {
+                EMAIL_REQUESTS.add(new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));
+                exchange.sendResponseHeaders(202,-1);exchange.close();
+            });
+            return server;
+        } catch (java.io.IOException error) { throw new IllegalStateException(error); }
+    }
     @DynamicPropertySource static void configure(DynamicPropertyRegistry properties) {
         MYSQL.start(); MAIL.start();
         properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
         properties.add("spring.datasource.username", MYSQL::getUsername);
         properties.add("spring.datasource.password", MYSQL::getPassword);
-        properties.add("spring.mail.host", MAIL::getHost);
-        properties.add("spring.mail.port", () -> MAIL.getMappedPort(1025));
+        properties.add("users.email.simplemail.endpoint", () -> "http://127.0.0.1:"+MAIL.getAddress().getPort()+"/send");
+        properties.add("users.email.simplemail.api-key", () -> "test-only-api-key");
+        properties.add("users.email.simplemail.sender", () -> "sender@example.invalid");
+        properties.add("users.verification.public-base-url", () -> "http://localhost:8080");
     }
-    @AfterAll static void stop() { MAIL.stop(); MYSQL.stop(); }
+    @AfterAll static void stop() { MAIL.stop(0); MYSQL.stop(); }
     @LocalServerPort int port;
     @Autowired UserRepository users;
     @Autowired UserDeletionRepository deletions;
@@ -42,7 +55,7 @@ class UsersFeaturesIT {
     private WebTestClient http;
     @BeforeEach void setup() throws Exception {
         jdbc.update("DELETE FROM users");
-        HttpClient.newHttpClient().send(HttpRequest.newBuilder(mailUri("/api/v1/messages")).DELETE().build(), HttpResponse.BodyHandlers.discarding());
+        EMAIL_REQUESTS.clear();
         http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).responseTimeout(Duration.ofSeconds(20)).build();
     }
     @Test void pendingUserReceivesEmailCodeAndOnlyConfirmationActivates() throws Exception {
@@ -143,12 +156,8 @@ class UsersFeaturesIT {
         assertTrue(match.find()); return match.group(1);
     }
     private User user(String id) { return users.findById(UUID.fromString(id)).block(); }
-    private URI mailUri(String path) { return URI.create("http://"+MAIL.getHost()+":"+MAIL.getMappedPort(8025)+path); }
-    private String readCode() throws Exception {
-        var client=HttpClient.newHttpClient();
-        String list=client.send(HttpRequest.newBuilder(mailUri("/api/v1/messages")).GET().build(),HttpResponse.BodyHandlers.ofString()).body();
-        var id=Pattern.compile("\"ID\"\\s*:\\s*\"([^\"]+)\"").matcher(list);assertTrue(id.find(),list);
-        String message=client.send(HttpRequest.newBuilder(mailUri("/api/v1/message/"+id.group(1))).GET().build(),HttpResponse.BodyHandlers.ofString()).body();
+    private String readCode() {
+        String message=EMAIL_REQUESTS.poll();assertNotNull(message);
         var code=Pattern.compile("verification code is: ([0-9]{8})").matcher(message);assertTrue(code.find());
         assertTrue(message.contains("/users/verify?userId="));return code.group(1);
     }

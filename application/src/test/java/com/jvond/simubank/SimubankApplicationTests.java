@@ -13,7 +13,13 @@ import org.testcontainers.mysql.MySQLContainer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-@SpringBootTest(properties = "users.verification.secret=test-verification-secret-with-at-least-32-characters")
+@SpringBootTest(properties = {
+        "users.verification.secret=test-verification-secret-with-at-least-32-characters",
+        "users.verification.public-base-url=http://localhost:8080",
+        "users.email.simplemail.endpoint=http://localhost:1/test-only",
+        "users.email.simplemail.api-key=test-only-api-key",
+        "users.email.simplemail.sender=sender@example.invalid"
+})
 class SimubankApplicationTests {
     private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
             .withDatabaseName("simubank_application_test");

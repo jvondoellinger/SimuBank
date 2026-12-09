@@ -6,6 +6,9 @@
         </Console>
     </Appenders>
     <Loggers>
+        <Logger name="org.springframework.http.codec" level="OFF"/>
+        <Logger name="org.springframework.web.reactive.function.client" level="OFF"/>
+        <Logger name="reactor.netty.http.client" level="OFF"/>
         <Logger name="org.hibernate.orm.jdbc.error" level="OFF"/>
         <Logger name="org.hibernate.engine.jdbc.spi.SqlExceptionHelper" level="OFF"/>
         <Logger name="org.hibernate.orm.jdbc.bind" level="OFF"/>
