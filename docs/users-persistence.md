@@ -48,7 +48,7 @@ JPA/JDBC é bloqueante. Cada operação é adiada até a assinatura e executada 
 
 `UsersPersistenceConfiguration` limita threads e fila. O limite padrão é de 10 threads, acompanhando o tamanho padrão do pool Hikari, e 1.000 tarefas enfileiradas por thread. Saturação do scheduler é propagada como falha, não como sucesso vazio.
 
-Os métodos que retornam `Flux` obtêm uma lista do JPA no worker e depois emitem seus elementos. Isso não é streaming do banco e não introduz paginação. Não há `block()` ou `subscribe()` manual no código de produção.
+Os métodos que retornam `Flux` obtêm uma lista do JPA no worker e depois emitem seus elementos. Isso não é streaming do banco. `findPage` e o lote de exclusão usam paginação do Spring Data para limitar as leituras. Não há `block()` ou `subscribe()` manual no código de produção.
 
 ## Estado persistido e concorrência
 
@@ -66,7 +66,7 @@ Flyway executa `V1__create_users.sql`; o Hibernate apenas valida o schema (`ddl-
 
 A unicidade é garantida pelo banco, inclusive quando duas solicitações concorrem. O adaptador traduz falhas de leitura para `RepositoryReadException` e de gravação para `RepositoryWriteException`, preservando a causa. A rejeição de exclusão imediata preserva a exception de domínio.
 
-Não há remoção física, purge job ou liberação automática de acesso nesta etapa. O agendamento e os bloqueios permanecem sujeitos às regras do agregado.
+A [camada de features](users-features.md) adiciona confirmação de e-mail e webhook de exclusão física. A migration `V2__create_user_email_verifications.sql` armazena desafios versionados com chave estrangeira `ON DELETE CASCADE`.
 
 ## Logging
 
@@ -98,7 +98,8 @@ docker compose --env-file .env up -d mysql
 O Compose usa o `.env` para o container, mas não exporta essas variáveis para o processo Java. Na sessão que inicia a aplicação, defina a senha escolhida e os demais valores que tiver alterado:
 
 ```powershell
-$env:MYSQL_PASSWORD = 'your-local-password'
+$env:MYSQL_PASSWORD = 'sua-senha-local'
+$env:USERS_VERIFICATION_SECRET = 'substitua-por-um-segredo-aleatorio-de-pelo-menos-32-caracteres'
 .\mvnw.cmd package '-DskipTests' '-DskipITs'
 java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 ```
@@ -127,3 +128,5 @@ Docker deve estar em execução. Testcontainers cria bancos MySQL 8.4 isolados c
 Os testes unitários verificam delegação, execução fora das threads reativas, logs, ausência normal de dados, falhas, cancelamento, proteção de exclusão e mapeamento de estado. Os testes MySQL verificam migração, consultas, unicidade, locking otimista e histórico do agregado. O teste da aplicação valida autoconfiguração, migração, injeção da porta e binding SLF4J para Log4j2, também com MySQL real. Os testes de arquitetura continuam verificando o isolamento do domínio.
 
 Referências: [Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/), [Reactor e chamadas bloqueantes](https://projectreactor.io/docs/core/release/reference/faq.html#faq.wrap-blocking), [logging do Spring Boot](https://docs.spring.io/spring-boot/how-to/logging.html) e [MySQL no Testcontainers](https://java.testcontainers.org/modules/databases/mysql/).
+
+Veja [Configuração SMTP e webhook de exclusão](users-features.md) para o segredo obrigatório de verificação, Mailpit e processamento limitado.
