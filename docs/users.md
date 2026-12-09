@@ -6,7 +6,7 @@
 
 O usuário representa uma identidade de acesso ao SimuBank. Ele não representa um cliente bancário: CPF, endereço, contas, saldo e dados cadastrais de cliente pertencem aos respectivos módulos de negócio.
 
-O core contém o agregado `User`, o objeto de valor `Email`, os enums `UserStatus` e `UserOperation`, o snapshot validado `UserState`, exceptions de domínio e a porta `UserRepository`. A persistência já tem um [adaptador MySQL/JPA com logging](users-persistence.md). As [features HTTP](users-features.md) implementam o ciclo de vida, confirmação de e-mail e webhook de exclusão. Criação e troca de credenciais usam o serviço compartilhado de hash; autenticação de sessão e permissões detalhadas ficam para uma próxima etapa.
+O core contém o agregado `User`, o objeto de valor `Email`, os enums `UserStatus` e `UserOperation`, o snapshot validado `UserState`, exceptions de domínio e a porta `UserRepository`. A persistência já tem um [adaptador PostgreSQL/R2DBC com logging](users-persistence.md). As [features HTTP](users-features.md) implementam o ciclo de vida, confirmação de e-mail e webhook de exclusão. Criação e troca de credenciais usam o serviço compartilhado de hash; autenticação de sessão e permissões detalhadas ficam para uma próxima etapa.
 
 ## Organização
 
@@ -31,7 +31,7 @@ apis/users/
     └── test/
 ```
 
-`simubank-users` depende de `simubank-shared`. A aplicação depende de `simubank-users`. O domínio não depende de Spring ou JPA; essas dependências são usadas pelo adaptador e pela configuração. Os tipos reativos ficam na porta; o agregado aplica suas regras de forma síncrona, sem I/O.
+`simubank-users` depende de `simubank-shared`. A aplicação depende de `simubank-users`. O domínio não depende de Spring ou R2DBC; essas dependências são usadas pelo adaptador e pela configuração. Os tipos reativos ficam na porta; o agregado aplica suas regras de forma síncrona, sem I/O.
 
 A identificação de módulos e os eventos com Spring Modulith continuam como proposta arquitetural. A integração com essa biblioteca não é introduzida neste core.
 
@@ -118,11 +118,11 @@ O repositório estende o contrato compartilhado, mantendo `save`, `findById`, `f
 
 Resultados ausentes não são erro. Falhas técnicas seguem `RepositoryReadException` e `RepositoryWriteException` do shared. `ImmediateUserDeletionException` representa uma violação da regra de domínio, não uma falha técnica de escrita.
 
-`JpaUserAdapter` implementa a porta e preserva essas semânticas, delegando as buscas ao Spring Data JPA. A unicidade de e-mail é garantida por restrição no banco. Veja [Persistência e logs](users-persistence.md) para mapeamento, transações e testes.
+`R2dbcUserAdapter` implementa a porta e preserva essas semânticas, delegando as buscas ao Spring Data R2DBC. A unicidade de e-mail é garantida por restrição no banco. Veja [Persistência e logs](users-persistence.md) para mapeamento, transações e testes.
 
 ## Verificação
 
-Na raiz, execute `.\mvnw.cmd clean verify` no Windows ou `./mvnw clean verify` em outros ambientes, com Java 21 e Docker em execução para os testes MySQL.
+Na raiz, execute `.\mvnw.cmd clean verify` no Windows ou `./mvnw clean verify` em outros ambientes, com Java 21 e Docker em execução para os testes PostgreSQL.
 
 Os testes cobrem a fronteira exata dos 90 dias, perda de acesso por status, preservação do estado ao cancelar exclusão ou desbloquear, proibição do delete herdado, validação e normalização do e-mail e rejeição de alterações inválidas sem mutação parcial.
 

@@ -41,7 +41,7 @@ Autenticação de sessão permanece fora desta etapa, conforme o escopo vigente.
 
 ## Persistência e migração
 
-`V3__add_user_passwords.sql` adiciona `password_hash` e `password_updated_at` à tabela `users`. O hash usa `VARCHAR(512)` ASCII com collation binária; a data usa `DATETIME(6)`. O mapper JPA preserva o valor e normaliza a precisão temporal. O adapter continua delegando a gravação ao JPA e protegendo alterações com locking otimista.
+A baseline PostgreSQL `V1__create_users_and_email_verifications.sql` cria `password_hash` (`VARCHAR(512)`) e `password_updated_at` (`TIMESTAMP(6) WITH TIME ZONE`) no schema `simubank`. O mapper R2DBC preserva o valor e normaliza a precisão temporal. O adapter delega gravações ao Spring Data R2DBC com locking otimista. A migration MySQL V3 permanece somente como histórico.
 
 A migração mantém registros anteriores com ambos os campos nulos, sem gerar senhas padrão ou tentar inventar hashes. O cadastro HTTP novo sempre define uma credencial antes de persistir. Usuários antigos sem credencial não podem usar a rota de troca: precisarão de um fluxo confiável de recuperação a ser definido. A operação de domínio de criação inicial fica disponível para esse futuro caso de uso.
 

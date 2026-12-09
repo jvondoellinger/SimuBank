@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.server.ServerWebExchange;
 import java.net.URI;
-import java.sql.SQLException;
+import io.r2dbc.spi.R2dbcException;
 @RestControllerAdvice(basePackages="com.jvond.simubank.apis.users.application.features")
 public final class UserApiExceptionHandler {
     @ExceptionHandler(Exception.class)
@@ -43,7 +43,7 @@ public final class UserApiExceptionHandler {
     private static boolean isConflict(Throwable error) {
         for (int depth = 0; error != null && depth < 20; depth++, error = error.getCause()) {
             if (error instanceof OptimisticLockingFailureException) { return true; }
-            if (error instanceof SQLException sql && sql.getErrorCode() == 1062) { return true; }
+            if (error instanceof R2dbcException sql && "23505".equals(sql.getSqlState())) { return true; }
         }
         return false;
     }

@@ -1,6 +1,6 @@
-package com.jvond.simubank.apis.users.adapters.persistence.jpa;
+package com.jvond.simubank.apis.users.adapters.persistence.r2dbc;
 
-import com.jvond.simubank.apis.users.adapters.persistence.JpaUserAdapter;
+import com.jvond.simubank.apis.users.adapters.persistence.R2dbcUserAdapter;
 import com.jvond.simubank.apis.users.domain.aggregates.User;
 import com.jvond.simubank.apis.users.domain.aggregates.UserStatus;
 import com.jvond.simubank.apis.users.domain.exceptions.ImmediateUserDeletionException;
@@ -21,28 +21,23 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 import reactor.test.StepVerifier;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-class JpaUserAdapterTest {
-    private JpaUserRepository jpa;
-    private Scheduler scheduler;
-    private JpaUserAdapter adapter;
+class R2dbcUserAdapterTest {
+    private R2dbcUserRepository r2dbc;
+    private R2dbcUserAdapter adapter;
     private CapturingAppender appender;
     private Logger logger;
     private boolean previousAdditive;
@@ -50,12 +45,11 @@ class JpaUserAdapterTest {
 
     @BeforeEach
     void setUp() {
-        jpa = mock(JpaUserRepository.class);
-        scheduler = Schedulers.newBoundedElastic(2, 10, "users-jpa-test");
-        adapter = new JpaUserAdapter(jpa, scheduler);
+        r2dbc = mock(R2dbcUserRepository.class);
+        adapter = new R2dbcUserAdapter(r2dbc);
         appender = new CapturingAppender();
         appender.start();
-        logger = (Logger) LogManager.getLogger(JpaUserAdapter.class);
+        logger = (Logger) LogManager.getLogger(R2dbcUserAdapter.class);
         previousAdditive = logger.isAdditive();
         previousLevel = logger.getLevel();
         logger.setAdditive(false);
@@ -69,22 +63,21 @@ class JpaUserAdapterTest {
         logger.setAdditive(previousAdditive);
         logger.setLevel(previousLevel);
         appender.stop();
-        scheduler.dispose();
     }
 
     @Test
-    void saveIsLazyAndRunsJpaOutsideReactiveEventThreads() {
+    void saveIsLazyAndRemainsOnTheReactiveSubscriberThread() {
         User user = user();
         AtomicReference<String> thread = new AtomicReference<>();
-        when(jpa.saveAndFlush(any())).thenAnswer(invocation -> {
-            assertFalse(Schedulers.isInNonBlockingThread());
+        when(r2dbc.save(any())).thenAnswer(invocation -> {
+            assertTrue(Schedulers.isInNonBlockingThread());
             thread.set(Thread.currentThread().getName());
-            UserJpaEntity entity = invocation.getArgument(0);
+            UserR2dbcEntity entity = invocation.getArgument(0);
             entity.version = 0L;
-            return entity;
+            return Mono.just(entity);
         });
         Mono<User> result = adapter.save(user);
-        verifyNoInteractions(jpa);
+        verifyNoInteractions(r2dbc);
         assertTrue(appender.events.isEmpty());
 
         StepVerifier.create(result.subscribeOn(Schedulers.parallel()))
@@ -93,7 +86,7 @@ class JpaUserAdapterTest {
                     assertEquals(0L, saved.snapshot().version());
                 }).verifyComplete();
 
-        assertTrue(thread.get().startsWith("users-jpa-test"));
+        assertTrue(thread.get().startsWith("parallel-"));
         assertEquals(2, appender.events.size());
         assertLog(Level.INFO, "outcome=started");
         assertLog(Level.INFO, "outcome=completed");
@@ -106,7 +99,7 @@ class JpaUserAdapterTest {
     @Test
     void duplicateEmailFailurePreservesCauseWithoutLoggingDatabaseValues() {
         RuntimeException failure = new DataIntegrityViolationException("Duplicate entry 'private@example.com'");
-        when(jpa.saveAndFlush(any())).thenThrow(failure);
+        when(r2dbc.save(any())).thenThrow(failure);
 
         StepVerifier.create(adapter.save(user()))
                 .expectErrorSatisfies(error -> {
@@ -124,10 +117,10 @@ class JpaUserAdapterTest {
     void lookupsAndExistenceChecksTreatAbsenceAsNormal() {
         UUID id = UUID.randomUUID();
         Email email = new Email("Missing@Example.com");
-        when(jpa.findById(id)).thenReturn(Optional.empty());
-        when(jpa.findByEmail(email.value())).thenReturn(Optional.empty());
-        when(jpa.existsById(id)).thenReturn(false);
-        when(jpa.existsByEmail(email.value())).thenReturn(false);
+        when(r2dbc.findById(id)).thenReturn(Mono.empty());
+        when(r2dbc.findByEmail(email.value())).thenReturn(Mono.empty());
+        when(r2dbc.existsById(id)).thenReturn(Mono.just(false));
+        when(r2dbc.existsByEmail(email.value())).thenReturn(Mono.just(false));
 
         StepVerifier.create(adapter.findById(id)).verifyComplete();
         StepVerifier.create(adapter.findByEmail(email)).verifyComplete();
@@ -140,18 +133,18 @@ class JpaUserAdapterTest {
     }
 
     @Test
-    void collectionsDelegateToJpaAndPreserveEmptyResults() {
+    void collectionsDelegateToR2dbcAndPreserveEmptyResults() {
         Instant cutoff = Instant.parse("2026-01-01T00:00:00.123456789Z");
-        when(jpa.findAll()).thenReturn(List.of());
-        when(jpa.findByStatus(UserStatus.ACTIVE)).thenReturn(List.of());
-        when(jpa.findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus.DELETION_SCHEDULED,
-                cutoff.truncatedTo(ChronoUnit.MICROS))).thenReturn(List.of());
+        when(r2dbc.findAll()).thenReturn(reactor.core.publisher.Flux.empty());
+        when(r2dbc.findByStatus(UserStatus.ACTIVE)).thenReturn(reactor.core.publisher.Flux.empty());
+        when(r2dbc.findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus.DELETION_SCHEDULED,
+                cutoff.truncatedTo(ChronoUnit.MICROS))).thenReturn(reactor.core.publisher.Flux.empty());
 
         StepVerifier.create(adapter.findAll()).verifyComplete();
         StepVerifier.create(adapter.findByStatus(UserStatus.ACTIVE)).verifyComplete();
         StepVerifier.create(adapter.findDueForDeletion(cutoff)).verifyComplete();
 
-        verify(jpa).findByStatusAndDeletionScheduledAtLessThanEqual(
+        verify(r2dbc).findByStatusAndDeletionScheduledAtLessThanEqual(
                 UserStatus.DELETION_SCHEDULED, cutoff.truncatedTo(ChronoUnit.MICROS));
         assertTrue(appender.events.stream().noneMatch(event -> event.getLevel() == Level.ERROR));
     }
@@ -159,13 +152,13 @@ class JpaUserAdapterTest {
     @Test
     void successfulReadsMapEveryResult() {
         User user = user();
-        UserJpaEntity entity = UserJpaMapper.toEntity(user);
-        when(jpa.findById(user.getId())).thenReturn(Optional.of(entity));
-        when(jpa.findByEmail(user.getEmail().value())).thenReturn(Optional.of(entity));
-        when(jpa.findAll()).thenReturn(List.of(entity));
-        when(jpa.findByStatus(UserStatus.PENDING)).thenReturn(List.of(entity));
-        when(jpa.existsById(user.getId())).thenReturn(true);
-        when(jpa.existsByEmail(user.getEmail().value())).thenReturn(true);
+        UserR2dbcEntity entity = UserR2dbcMapper.toEntity(user);
+        when(r2dbc.findById(user.getId())).thenReturn(Mono.just(entity));
+        when(r2dbc.findByEmail(user.getEmail().value())).thenReturn(Mono.just(entity));
+        when(r2dbc.findAll()).thenReturn(reactor.core.publisher.Flux.just(entity));
+        when(r2dbc.findByStatus(UserStatus.PENDING)).thenReturn(reactor.core.publisher.Flux.just(entity));
+        when(r2dbc.existsById(user.getId())).thenReturn(Mono.just(true));
+        when(r2dbc.existsByEmail(user.getEmail().value())).thenReturn(Mono.just(true));
 
         StepVerifier.create(adapter.findById(user.getId())).assertNext(found -> assertEquals(user.getId(), found.getId())).verifyComplete();
         StepVerifier.create(adapter.findByEmail(user.getEmail())).expectNextCount(1).verifyComplete();
@@ -183,13 +176,13 @@ class JpaUserAdapterTest {
         Email email = new Email("user@example.com");
         Instant cutoff = Instant.now().truncatedTo(ChronoUnit.MICROS);
         Mono<?> result = switch (operation) {
-            case BY_ID -> { when(jpa.findById(id)).thenThrow(failure); yield adapter.findById(id); }
-            case BY_EMAIL -> { when(jpa.findByEmail(email.value())).thenThrow(failure); yield adapter.findByEmail(email); }
-            case ALL -> { when(jpa.findAll()).thenThrow(failure); yield adapter.findAll().collectList(); }
-            case BY_STATUS -> { when(jpa.findByStatus(UserStatus.ACTIVE)).thenThrow(failure); yield adapter.findByStatus(UserStatus.ACTIVE).collectList(); }
-            case DUE -> { when(jpa.findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus.DELETION_SCHEDULED, cutoff)).thenThrow(failure); yield adapter.findDueForDeletion(cutoff).collectList(); }
-            case EXISTS_ID -> { when(jpa.existsById(id)).thenThrow(failure); yield adapter.existsById(id); }
-            case EXISTS_EMAIL -> { when(jpa.existsByEmail(email.value())).thenThrow(failure); yield adapter.existsByEmail(email); }
+            case BY_ID -> { when(r2dbc.findById(id)).thenThrow(failure); yield adapter.findById(id); }
+            case BY_EMAIL -> { when(r2dbc.findByEmail(email.value())).thenThrow(failure); yield adapter.findByEmail(email); }
+            case ALL -> { when(r2dbc.findAll()).thenThrow(failure); yield adapter.findAll().collectList(); }
+            case BY_STATUS -> { when(r2dbc.findByStatus(UserStatus.ACTIVE)).thenThrow(failure); yield adapter.findByStatus(UserStatus.ACTIVE).collectList(); }
+            case DUE -> { when(r2dbc.findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus.DELETION_SCHEDULED, cutoff)).thenThrow(failure); yield adapter.findDueForDeletion(cutoff).collectList(); }
+            case EXISTS_ID -> { when(r2dbc.existsById(id)).thenThrow(failure); yield adapter.existsById(id); }
+            case EXISTS_EMAIL -> { when(r2dbc.existsByEmail(email.value())).thenThrow(failure); yield adapter.existsByEmail(email); }
         };
 
         StepVerifier.create(result).expectErrorSatisfies(error -> {
@@ -201,33 +194,37 @@ class JpaUserAdapterTest {
     }
 
     @Test
-    void immediateDeletionIsRejectedAndNeverCallsJpa() {
+    void immediateDeletionIsRejectedAndNeverCallsR2dbc() {
         StepVerifier.create(adapter.deleteById(UUID.randomUUID()))
                 .expectError(ImmediateUserDeletionException.class).verify();
 
-        verifyNoInteractions(jpa);
+        verifyNoInteractions(r2dbc);
         assertLog(Level.WARN, "outcome=rejected");
     }
 
     @Test
-    void cancellingAQueuedReadLogsCancellationWithoutCallingJpa() throws InterruptedException {
-        Scheduler single = Schedulers.newSingle("queued-jpa-test");
-        CountDownLatch entered = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        try {
-            single.schedule(() -> {
-                entered.countDown();
-                try { release.await(); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
-            });
-            assertTrue(entered.await(5, TimeUnit.SECONDS));
-            JpaUserAdapter queued = new JpaUserAdapter(jpa, single);
-            StepVerifier.create(queued.findById(UUID.randomUUID())).thenCancel().verify();
-            verifyNoInteractions(jpa);
-            assertLog(Level.WARN, "outcome=cancelled");
-        } finally {
-            release.countDown();
-            single.dispose();
-        }
+    void cancellationIsPropagatedAndLoggedWithoutSuccess() {
+        UUID id = UUID.randomUUID();
+        var cancelled = new java.util.concurrent.atomic.AtomicBoolean();
+        when(r2dbc.findById(id)).thenReturn(Mono.<UserR2dbcEntity>never().doOnCancel(() -> cancelled.set(true)));
+        StepVerifier.create(adapter.findById(id)).thenCancel().verify();
+        assertTrue(cancelled.get());
+        assertLog(Level.WARN, "outcome=cancelled");
+        assertFalse(messages().contains("outcome=completed"));
+    }
+
+    @Test
+    void streamingReadsHonorDemandAndDoNotBufferTheWholeResult() {
+        var entity=UserR2dbcMapper.toEntity(user());
+        var emitted=new java.util.concurrent.atomic.AtomicInteger();
+        when(r2dbc.findAll()).thenReturn(reactor.core.publisher.Flux.just(entity,entity)
+                .doOnNext(value -> emitted.incrementAndGet()));
+        StepVerifier.create(adapter.findAll(),0)
+                .then(() -> assertEquals(0,emitted.get()))
+                .thenRequest(1).expectNextCount(1)
+                .then(() -> assertEquals(1,emitted.get()))
+                .thenRequest(1).expectNextCount(1).verifyComplete();
+        assertLog(Level.INFO,"resultCount=2");
     }
 
     private void assertLog(Level level, String text) {

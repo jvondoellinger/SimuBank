@@ -4,8 +4,8 @@
         <Console name="Console"><PatternLayout pattern="%-5level [%t] %c{1.} - %msg%n"/></Console>
     </Appenders>
     <Loggers>
-        <Logger name="org.hibernate.orm.jdbc.error" level="OFF"/>
-        <Logger name="org.hibernate.engine.jdbc.spi.SqlExceptionHelper" level="OFF"/>
+        <Logger name="io.r2dbc.postgresql" level="OFF"/>
+        <Logger name="org.springframework.r2dbc.core" level="OFF"/>
         <Root level="INFO"><AppenderRef ref="Console"/></Root>
     </Loggers>
 </Configuration>

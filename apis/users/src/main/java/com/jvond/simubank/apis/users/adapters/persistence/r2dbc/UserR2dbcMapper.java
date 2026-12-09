@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.users.adapters.persistence.jpa;
+package com.jvond.simubank.apis.users.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.users.domain.aggregates.User;
 import com.jvond.simubank.apis.users.domain.aggregates.UserState;
@@ -8,13 +8,13 @@ import com.jvond.simubank.apis.users.domain.valueobjects.PasswordHash;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
-public final class UserJpaMapper {
-    private UserJpaMapper() {
+public final class UserR2dbcMapper {
+    private UserR2dbcMapper() {
     }
 
-    public static UserJpaEntity toEntity(User user) {
+    public static UserR2dbcEntity toEntity(User user) {
         UserState state = user.snapshot();
-        UserJpaEntity entity = new UserJpaEntity();
+        UserR2dbcEntity entity = new UserR2dbcEntity();
         entity.id = state.id();
         entity.email = state.email().value();
         entity.displayName = state.displayName();
@@ -32,7 +32,7 @@ public final class UserJpaMapper {
         return entity;
     }
 
-    public static User toDomain(UserJpaEntity entity) {
+    public static User toDomain(UserR2dbcEntity entity) {
         return User.restore(new UserState(entity.id, new Email(entity.email), entity.displayName, entity.status,
                 entity.createdAt, entity.updatedAt, entity.deactivatedAt, entity.deletionRequestedAt,
                 entity.deletionScheduledAt, entity.statusBeforeBlocking, entity.statusBeforeDeletion, entity.version,

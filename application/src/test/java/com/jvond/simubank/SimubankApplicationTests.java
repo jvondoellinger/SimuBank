@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.mysql.MySQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -23,21 +23,27 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
         "shared.email.simplemail.sender=sender@example.invalid"
 })
 class SimubankApplicationTests {
-    private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17")
             .withDatabaseName("simubank_application_test");
 
     @DynamicPropertySource
-    static void mysqlProperties(DynamicPropertyRegistry properties) {
-        MYSQL.start();
-        properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
-        properties.add("spring.datasource.username", MYSQL::getUsername);
-        properties.add("spring.datasource.password", MYSQL::getPassword);
+    static void postgresProperties(DynamicPropertyRegistry properties) {
+        POSTGRES.start();
+        properties.add("spring.flyway.url", POSTGRES::getJdbcUrl);
+        properties.add("spring.r2dbc.url", () -> "r2dbc:postgresql://"+POSTGRES.getHost()+":"+POSTGRES.getMappedPort(5432)+"/"+POSTGRES.getDatabaseName());
+        properties.add("spring.r2dbc.username", POSTGRES::getUsername);
+        properties.add("spring.r2dbc.password", POSTGRES::getPassword);
+        properties.add("spring.flyway.user", POSTGRES::getUsername);
+        properties.add("spring.flyway.password", POSTGRES::getPassword);
     }
 
     @AfterAll
-    static void stopMySql() {
-        MYSQL.stop();
+    static void stopPostgres() {
+        POSTGRES.stop();
     }
+
+    @Autowired
+    private org.springframework.context.ApplicationContext context;
 
     @Autowired
     private UserRepository users;
@@ -59,6 +65,10 @@ class SimubankApplicationTests {
 	@Test
 	void contextLoads() {
         assertNotNull(users);
+        assertNotNull(context.getBean(io.r2dbc.spi.ConnectionFactory.class));
+        assertNotNull(context.getBean(org.springframework.transaction.ReactiveTransactionManager.class));
+        assertEquals(0, context.getBeansOfType(javax.sql.DataSource.class).size());
+        assertEquals(0, context.getBeansOfType(org.springframework.transaction.PlatformTransactionManager.class).size());
         assertEquals("org.apache.logging.slf4j.Log4jLoggerFactory", LoggerFactory.getILoggerFactory().getClass().getName());
 	}
 

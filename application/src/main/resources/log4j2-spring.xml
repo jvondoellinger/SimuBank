@@ -6,13 +6,12 @@
         </Console>
     </Appenders>
     <Loggers>
+        <Logger name="io.r2dbc.postgresql" level="OFF"/>
+        <Logger name="org.springframework.r2dbc.core" level="OFF"/>
         <Logger name="org.springframework.security.crypto" level="OFF"/>
         <Logger name="org.springframework.http.codec" level="OFF"/>
         <Logger name="org.springframework.web.reactive.function.client" level="OFF"/>
         <Logger name="reactor.netty.http.client" level="OFF"/>
-        <Logger name="org.hibernate.orm.jdbc.error" level="OFF"/>
-        <Logger name="org.hibernate.engine.jdbc.spi.SqlExceptionHelper" level="OFF"/>
-        <Logger name="org.hibernate.orm.jdbc.bind" level="OFF"/>
         <Logger name="com.jvond.simubank.apis.users.adapters" level="INFO"/>
         <Logger name="com.jvond.simubank.shared.adapters" level="INFO"/>
         <Root level="INFO">
