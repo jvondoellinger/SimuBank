@@ -16,7 +16,9 @@ public final class UserApiErrors {
     public ResponseEntity<ProblemDetail> handle(Exception error, ServerWebExchange exchange) {
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         String code = "INTERNAL_ERROR";
-        if (error instanceof VerificationException verification) {
+        if (error instanceof InvalidCurrentPasswordException) {
+            status = HttpStatus.FORBIDDEN; code = "INVALID_CURRENT_PASSWORD";
+        } else if (error instanceof VerificationException verification) {
             code = verification.getReason().name();
             status = switch (verification.getReason()) {
                 case RATE_LIMITED, TOO_MANY_ATTEMPTS -> HttpStatus.TOO_MANY_REQUESTS;
@@ -28,7 +30,7 @@ public final class UserApiErrors {
         } else if (error instanceof InvalidUserDataException || error instanceof ConstraintViolationException
                 || error instanceof WebExchangeBindException || error instanceof IllegalArgumentException) {
             status = HttpStatus.BAD_REQUEST; code = "INVALID_REQUEST";
-        } else if (error instanceof RepositoryReadException || error instanceof RepositoryWriteException || error instanceof EmailDeliveryException) {
+        } else if (error instanceof RepositoryReadException || error instanceof RepositoryWriteException || error instanceof EmailDeliveryException || error instanceof PasswordHashingException) {
             status = HttpStatus.SERVICE_UNAVAILABLE; code = "DEPENDENCY_UNAVAILABLE";
         } else if (error instanceof ErrorResponse response) {
             status = HttpStatus.valueOf(response.getStatusCode().value()); code = "INVALID_REQUEST";

@@ -50,6 +50,6 @@ class UserStateTest {
     private UserState state(UserStatus status, Instant requested, Instant scheduled,
                             UserStatus beforeBlocking, UserStatus beforeDeletion) {
         return new UserState(UUID.randomUUID(), new Email("user@example.com"), "Test User", status,
-                CREATED, CREATED, null, requested, scheduled, beforeBlocking, beforeDeletion, 0L);
+                CREATED, CREATED, null, requested, scheduled, beforeBlocking, beforeDeletion, 0L, null, null);
     }
 }

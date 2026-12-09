@@ -147,7 +147,7 @@ class UserJpaMySqlIT {
         Instant requested = now.minus(User.DELETION_DELAY);
         User due = User.restore(new UserState(UUID.randomUUID(), new Email("due@example.com"), "Due User",
                 UserStatus.DELETION_SCHEDULED, requested.minusSeconds(1), requested, null,
-                requested, now, null, UserStatus.PENDING, null));
+                requested, now, null, UserStatus.PENDING, null, null, null));
         User future = user("future@example.com");
         future.scheduleDeletion();
         users.save(due).block();
@@ -187,10 +187,24 @@ class UserJpaMySqlIT {
         var port=context.getBean(com.jvond.simubank.apis.users.domain.ports.UserDeletionRepository.class);
         Instant due=Instant.now().minusSeconds(1);Instant requested=due.minus(User.DELETION_DELAY);
         User saved=users.save(User.restore(new UserState(UUID.randomUUID(),new Email("purge@example.com"),"Purge",
-            UserStatus.DELETION_SCHEDULED,requested.minusSeconds(1),requested,null,requested,due,null,UserStatus.PENDING,null))).block();
+            UserStatus.DELETION_SCHEDULED,requested.minusSeconds(1),requested,null,requested,due,null,UserStatus.PENDING,null, null, null))).block();
         var results=reactor.core.publisher.Mono.zip(port.deleteIfDue(saved),port.deleteIfDue(saved)).block();
         assertNotEquals(results.getT1(),results.getT2());
         assertFalse(users.existsById(saved.getId()).block());
+    }
+
+    @Test
+    void passwordHashesRoundTripAndStaleChangesCannotReplaceTheWinningCredential() {
+        var original=user("password@example.invalid");
+        original.createPassword(new com.jvond.simubank.apis.users.domain.valueobjects.PasswordHash("initial-test-hash"));
+        var saved=users.save(original).block();
+        assertEquals("initial-test-hash",saved.getPasswordHash().orElseThrow().value());
+        assertEquals(0,saved.getPasswordUpdatedAt().orElseThrow().getNano()%1000);
+        var first=users.findById(saved.getId()).block();var stale=users.findById(saved.getId()).block();
+        first.changePassword(new com.jvond.simubank.apis.users.domain.valueobjects.PasswordHash("winning-test-hash"));users.save(first).block();
+        stale.changePassword(new com.jvond.simubank.apis.users.domain.valueobjects.PasswordHash("stale-test-hash"));
+        StepVerifier.create(users.save(stale)).expectError(RepositoryWriteException.class).verify();
+        assertEquals("winning-test-hash",users.findById(saved.getId()).block().getPasswordHash().orElseThrow().value());
     }
 
     private static User user(String email) {

@@ -3,6 +3,7 @@ package com.jvond.simubank.apis.users.domain.aggregates;
 import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
 import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserStateException;
 import com.jvond.simubank.apis.users.domain.valueobjects.Email;
+import com.jvond.simubank.apis.users.domain.valueobjects.PasswordHash;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -33,6 +34,8 @@ public final class User {
     private Instant deletionScheduledAt;
     private UserStatus statusBeforeBlocking;
     private UserStatus statusBeforeDeletion;
+    private PasswordHash passwordHash;
+    private Instant passwordUpdatedAt;
 
     private User(UUID id, Email email, String displayName, Clock clock) {
         if (id == null || email == null || clock == null) {
@@ -67,6 +70,8 @@ public final class User {
         this.deletionScheduledAt = state.deletionScheduledAt();
         this.statusBeforeBlocking = state.statusBeforeBlocking();
         this.statusBeforeDeletion = state.statusBeforeDeletion();
+        this.passwordHash = state.passwordHash();
+        this.passwordUpdatedAt = state.passwordUpdatedAt();
     }
 
     /**
@@ -85,12 +90,44 @@ public final class User {
 
     public UserState snapshot() {
         return new UserState(id, email, displayName, status, createdAt, updatedAt, deactivatedAt,
-                deletionRequestedAt, deletionScheduledAt, statusBeforeBlocking, statusBeforeDeletion, version);
+                deletionRequestedAt, deletionScheduledAt, statusBeforeBlocking, statusBeforeDeletion, version, passwordHash, passwordUpdatedAt);
     }
 
     // Package-private clock selection keeps time-boundary tests deterministic.
     static User register(UUID id, Email email, String displayName, Clock clock) {
         return new User(id, email, displayName, clock);
+    }
+
+    /**
+     * <p><strong>en-US:</strong> Sets the first encoded credential without replacing an existing one.</p>
+     * <p><strong>pt-BR:</strong> Define a primeira credencial codificada sem substituir uma existente.</p>
+     * @param hash en-US: hash produced by the shared port; pt-BR: hash produzido pela porta compartilhada
+     */
+    public void createPassword(PasswordHash hash) {
+        requireStatus(UserOperation.CREATE_PASSWORD);
+        if (passwordHash != null) { throw new InvalidUserStateException("A password is already configured."); }
+        setPassword(hash);
+    }
+
+    /**
+     * <p><strong>en-US:</strong> Changes an existing encoded credential after the use case verifies
+     * the current password. Keeps the lifecycle status unchanged.</p>
+     * <p><strong>pt-BR:</strong> Altera uma credencial codificada existente após o caso de uso verificar
+     * a senha atual. Mantém o status do ciclo de vida.</p>
+     * @param hash en-US: replacement hash; pt-BR: novo hash
+     */
+    public void changePassword(PasswordHash hash) {
+        requireStatus(UserOperation.CHANGE_PASSWORD);
+        if (passwordHash == null) { throw new InvalidUserStateException("Credential recovery is required before changing this password."); }
+        setPassword(hash);
+    }
+
+    private void setPassword(PasswordHash hash) {
+        if (hash == null) { throw new InvalidUserDataException("An encoded password hash is required."); }
+        Instant now = currentChangeTime();
+        passwordHash = hash;
+        passwordUpdatedAt = now;
+        updatedAt = now;
     }
 
     public void updateProfile(Email email, String displayName) {
@@ -208,6 +245,9 @@ public final class User {
         }
         return value.strip();
     }
+
+    public Optional<PasswordHash> getPasswordHash() { return Optional.ofNullable(passwordHash); }
+    public Optional<Instant> getPasswordUpdatedAt() { return Optional.ofNullable(passwordUpdatedAt); }
 
     public UUID getId() { return id; }
     public Email getEmail() { return email; }
