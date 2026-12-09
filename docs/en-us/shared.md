@@ -99,6 +99,8 @@ public interface EmailSender {
 
 `EmailMessage` contains `recipient`, `subject`, and `body`, with optional `applicationUrl`, `actionText`, and `actionUrl`. The three-argument constructor supports messages without an action. Action text and URL must be supplied together. The model knows nothing about users, verification codes, or the provider. It validates required fields, rejects control characters in headers and credentials in URLs; its `toString()` representation redacts the contents.
 
+`shared.configs.SimpleMailProperties` groups the endpoint, API key, sender, development mode, and timeout into one immutable object bound with `@ConfigurationProperties("shared.email.simplemail")`. `SimpleMailConfiguration` registers it with Spring. The adapter constructor receives only `WebClient.Builder` and `SimpleMailProperties`; it does not bind individual properties. Validation occurs when the configuration object is created, and its `toString()` hides all values. Environment variable names and required credentials remain unchanged.
+
 The implementation is explicitly `shared.adapters.email.simplemail.SimpleMailEmailSender`. It maps messages to the SimpleMail HTTP contract, performs reactive delivery, and keeps authentication, timeout, failure translation, and logging in shared. It depends on neither `apis.users` nor any other business module. An architecture test prevents dependencies from shared to `apis`.
 
 `shared.exceptions.EmailDeliveryException` represents technical delivery failure and contains neither provider response content nor a raw provider cause. `Mono<Void>` completes when the provider accepts the request; this does not confirm inbox delivery. Other modules do not import the SimpleMail implementation.
