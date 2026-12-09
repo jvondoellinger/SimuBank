@@ -1,0 +1,56 @@
+package com.jvond.simubank.apis.users.application.features.dispatch;
+
+import com.jvond.simubank.apis.users.application.features.createuser.CreateUserHandler;
+import com.jvond.simubank.apis.users.application.features.createuser.CreateUserCommand;
+import com.jvond.simubank.apis.users.application.features.updateuser.UpdateUserHandler;
+import com.jvond.simubank.apis.users.application.features.updateuser.UpdateUserCommand;
+import com.jvond.simubank.apis.users.application.features.blockuser.BlockUserCommand;
+import com.jvond.simubank.apis.users.application.features.blockuser.BlockUserHandler;
+import com.jvond.simubank.apis.users.application.features.unblockuser.UnblockUserCommand;
+import com.jvond.simubank.apis.users.application.features.unblockuser.UnblockUserHandler;
+import com.jvond.simubank.apis.users.application.features.deactivateuser.DeactivateUserCommand;
+import com.jvond.simubank.apis.users.application.features.deactivateuser.DeactivateUserHandler;
+import com.jvond.simubank.apis.users.application.features.scheduledeletion.ScheduleDeletionHandler;
+import com.jvond.simubank.apis.users.application.features.scheduledeletion.ScheduleDeletionCommand;
+import com.jvond.simubank.apis.users.application.features.canceldeletion.CancelDeletionHandler;
+import com.jvond.simubank.apis.users.application.features.canceldeletion.CancelDeletionCommand;
+import com.jvond.simubank.apis.users.application.features.requestverification.RequestVerificationHandler;
+import com.jvond.simubank.apis.users.application.features.requestverification.RequestVerificationCommand;
+import com.jvond.simubank.apis.users.application.features.verifyemail.VerifyEmailHandler;
+import com.jvond.simubank.apis.users.application.features.verifyemail.VerifyEmailCommand;
+import com.jvond.simubank.apis.users.application.features.processdeletions.ProcessDeletionsHandler;
+import com.jvond.simubank.apis.users.application.features.processdeletions.ProcessDeletionsCommand;
+import com.jvond.simubank.apis.users.application.features.changeuserpassword.ChangeUserPasswordCommand;
+import com.jvond.simubank.apis.users.application.features.changeuserpassword.ChangeUserPasswordHandler;
+import com.jvond.simubank.shared.commands.Command;
+import com.jvond.simubank.shared.commands.CommandHandler;
+import com.jvond.simubank.shared.exceptions.CommandExecutionException;
+import reactor.core.publisher.Mono;
+import org.springframework.stereotype.Component;
+
+@Component
+public final class UserCommandDispatcher {
+    private final java.util.Map<Class<?>, CommandHandler<?>> handlers;
+    public UserCommandDispatcher(CreateUserHandler createUser, UpdateUserHandler updateUser, BlockUserHandler blockUser, UnblockUserHandler unblockUser, DeactivateUserHandler deactivateUser, ScheduleDeletionHandler scheduleDeletion, CancelDeletionHandler cancelDeletion, RequestVerificationHandler requestVerification, VerifyEmailHandler verifyEmail, ProcessDeletionsHandler processDeletions, ChangeUserPasswordHandler changeUserPassword) {
+        handlers = java.util.Map.ofEntries(java.util.Map.entry(ChangeUserPasswordCommand.class, changeUserPassword),
+                java.util.Map.entry(CreateUserCommand.class, createUser),
+                java.util.Map.entry(UpdateUserCommand.class, updateUser),
+                java.util.Map.entry(BlockUserCommand.class, blockUser),
+                java.util.Map.entry(UnblockUserCommand.class, unblockUser),
+                java.util.Map.entry(DeactivateUserCommand.class, deactivateUser),
+                java.util.Map.entry(ScheduleDeletionCommand.class, scheduleDeletion),
+                java.util.Map.entry(CancelDeletionCommand.class, cancelDeletion),
+                java.util.Map.entry(RequestVerificationCommand.class, requestVerification),
+                java.util.Map.entry(VerifyEmailCommand.class, verifyEmail),
+                java.util.Map.entry(ProcessDeletionsCommand.class, processDeletions));
+    }
+    @SuppressWarnings("unchecked")
+    public <T> Mono<T> handle(Command<T> message) {
+        return Mono.defer(() -> {
+            if (message == null || !handlers.containsKey(message.getClass())) {
+                return Mono.error(new CommandExecutionException("No registered command handler."));
+            }
+            return ((CommandHandler<T>) handlers.get(message.getClass())).handle(message);
+        });
+    }
+}

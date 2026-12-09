@@ -12,7 +12,7 @@
 
 - Módulo proprietário: [nome].
 - Raiz de agregado: [nome].
-- Pacote da feature: `apis/[apiExample]/features/[featureExample]`.
+- Pacote da feature: `apis/[apiExample]/application/features/[featureExample]`.
 
 ## Entrada HTTP
 

@@ -4,7 +4,7 @@
 
 ## Organização
 
-Cada caso de uso fica em `apis/users/.../features/<feature>/`, com endpoint, request/response próprios, mapper, comando ou query e seu handler. `UserCommandDispatcher` e `UserQueryDispatcher` encaminham o contrato compartilhado ao handler registrado. Todos os handlers retornam `Mono<T>`; a listagem retorna `Mono<List<User>>` e o mapper produz o DTO HTTP.
+Cada caso de uso fica em `apis/users/.../application/features/<feature>/`, com endpoint, request/response próprios, mapper, comando ou query e seu handler. `UserCommandDispatcher` e `UserQueryDispatcher` encaminham o contrato compartilhado ao handler registrado. Todos os handlers retornam `Mono<T>`; a listagem retorna `Mono<List<User>>` e o mapper produz o DTO HTTP.
 
 O domínio contém as regras de ciclo de vida e de verificação. Features usam portas; adapters de persistência, API HTTP do SimpleMail e geração de códigos implementam essas portas. A pasta `adapters.persistence.jpa` contém apenas os detalhes JPA usados pelos adapters em `adapters.persistence`. As chamadas JPA são bloqueantes e executadas em scheduler limitado próprio, fora das threads do WebFlux. O SimpleMail usa `WebClient` reativo, com timeout configurável e sem scheduler de e-mail bloqueante.
 
@@ -21,7 +21,9 @@ Esta etapa não implementa autenticação, conforme o escopo combinado.
 | `GET /api/users?status=PENDING&page=0&size=20` | Status opcional; página a partir de zero, tamanho de 1 a 100 | `200`, usuários e dados da página. |
 | `PUT /api/users/{userId}` | `email`, `displayName` | `200` ou `404`. Alterar o e-mail retorna o usuário a `PENDING`. |
 | `PUT /api/users/{userId}/password` | `currentPassword`, `newPassword` | `200`, ID e data da senha; exige confirmação da senha atual. |
-| `PATCH /api/users/{userId}/status` | `action`: `BLOCK`, `UNBLOCK` ou `DEACTIVATE` | `200` ou `404`. |
+| `POST /api/users/{userId}/block` | Sem corpo | `200` ou `404`. |
+| `POST /api/users/{userId}/unblock` | Sem corpo | `200` ou `404`. |
+| `POST /api/users/{userId}/deactivate` | Sem corpo | `200` ou `404`. |
 | `POST /api/users/{userId}/deletion` | Sem corpo | `202`, agenda exclusão para 90 dias depois. |
 | `DELETE /api/users/{userId}/deletion` | Sem corpo | `200`, cancela agendamento e restaura o estado anterior. |
 | `POST /api/users/{userId}/email-verifications` | Sem corpo | `202`, envia e-mail e retorna apenas `expiresAt`. |
@@ -99,3 +101,7 @@ SMTP e Mailpit deixam de fazer parte da aplicação. Logs do adapter de e-mail c
 Execute `.\mvnw.cmd clean verify` com Java 21 e Docker. Os testes usam MySQL isolado por Testcontainers e um servidor HTTP no processo simulando o contrato documentado do SimpleMail; não enviam e-mails reais nem usam credenciais reais. Cobrem rotas HTTP, requisições HTTP ao provedor, estado inicial pendente, confirmação e reutilização, tentativas e expiração, mudança de e-mail, consultas, conflitos, agendamento, cancelamento concorrente, exclusão física e cascata, rollback de ativação com versão obsoleta isolamento do domínio, mapeamento do header/payload e ausência de valores sensíveis nos erros e logs de e-mail. A entrega real com uma conta SimpleMail configurada deve ser validada separadamente.
 
 Veja [Senhas de usuários](users-passwords.md) para política, operações do agregado, confirmação da senha atual e migração de registros antigos.
+
+## Operações do ciclo de vida
+
+Cada operação tem seu próprio request, response, comando, mapper, endpoint e handler em `application/features/blockuser`, `unblockuser` ou `deactivateuser`. `application/models` contém o DTO de leitura `UserDetails`, compartilhado pelas respostas. Não existe comando genérico para alterar status nem corpo `action`: os handlers invocam diretamente `block()`, `unblock()` ou `deactivate()` no agregado. Bloquear remove o acesso; desbloquear restaura o estado anterior (um usuário pendente continua pendente); desativar registra a data e remove o acesso. Transições inválidas retornam `409`. A rota antiga `PATCH /api/users/{userId}/status` foi removida e retorna `404`.
