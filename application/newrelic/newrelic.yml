@@ -1,0 +1,42 @@
+# en-US: Secrets are supplied by NEW_RELIC_LICENSE_KEY at runtime.
+# pt-BR: Segredos são fornecidos por NEW_RELIC_LICENSE_KEY em execução.
+common: &default_settings
+  app_name: SimuBank
+  agent_enabled: true
+  log_file_name: STDOUT
+  log_level: info
+  audit_mode: false
+  capture_params: false
+
+  distributed_tracing:
+    enabled: true
+
+  application_logging:
+    enabled: true
+    forwarding:
+      enabled: true
+      max_samples_stored: 1000
+      context_data:
+        enabled: false
+    metrics:
+      enabled: true
+    local_decorating:
+      enabled: false
+
+  attributes:
+    enabled: true
+    exclude:
+      - request.parameters.*
+      - request.headers.*
+      - response.headers.*
+      - message.parameters.*
+
+  transaction_tracer:
+    record_sql: obfuscated
+    explain_enabled: false
+
+  browser_monitoring:
+    auto_instrument: false
+
+production:
+  <<: *default_settings
