@@ -13,6 +13,7 @@ A arquitetura proposta combina **Domain-Driven Design (DDD), Ports and Adapters,
 - [Fluxo e organização de uma feature](docs/features.md)
 - [Contratos do módulo compartilhado](docs/shared.md)
 - [Core do módulo de usuários](docs/users.md)
+- [Persistência MySQL/JPA e logs de usuários](docs/users-persistence.md)
 - [Limites de dependências do domínio](docs/domain-boundaries.md)
 - [Modelo de documentação de feature](docs/templates/feature.md)
 

@@ -13,6 +13,7 @@ The proposed architecture combines **Domain-Driven Design (DDD), Ports and Adapt
 - [Feature flow and organization](docs/en-us/features.md)
 - [Shared module contracts](docs/en-us/shared.md)
 - [Users module core](docs/en-us/users.md)
+- [User MySQL/JPA persistence and logging](docs/en-us/users-persistence.md)
 - [Domain dependency boundaries](docs/en-us/domain-boundaries.md)
 - [Feature documentation template](docs/en-us/templates/feature.md)
 

@@ -6,7 +6,7 @@
 
 O usuário representa uma identidade de acesso ao SimuBank. Ele não representa um cliente bancário: CPF, endereço, contas, saldo e dados cadastrais de cliente pertencem aos respectivos módulos de negócio.
 
-Este core contém o agregado `User`, o objeto de valor `Email`, o enum `UserStatus`, exceptions de domínio e a porta `UserRepository`. Autenticação, senha, permissões detalhadas, endpoints, handlers, persistência e processamento em segundo plano ficam para uma próxima etapa, após definição das dependências.
+O core contém o agregado `User`, o objeto de valor `Email`, os enums `UserStatus` e `UserOperation`, o snapshot validado `UserState`, exceptions de domínio e a porta `UserRepository`. A persistência já tem um [adaptador MySQL/JPA com logging](users-persistence.md). Autenticação, senha, permissões detalhadas, endpoints, handlers e processamento em segundo plano ficam para uma próxima etapa.
 
 ## Organização
 
@@ -18,7 +18,8 @@ apis/users/
     │   ├── aggregates/
     │   │   ├── User.java
     │   │   ├── UserStatus.java
-    │   │   └── UserOperation.java
+    │   │   ├── UserOperation.java
+    │   │   └── UserState.java
     │   ├── valueobjects/
     │   │   └── Email.java
     │   ├── ports/
@@ -30,7 +31,7 @@ apis/users/
     └── test/
 ```
 
-`simubank-users` depende de `simubank-shared`. A aplicação depende de `simubank-users`. Não há dependência de Spring no domínio, nem adaptador de banco. Os tipos reativos ficam na porta; o agregado aplica suas regras de forma síncrona, sem I/O.
+`simubank-users` depende de `simubank-shared`. A aplicação depende de `simubank-users`. O domínio não depende de Spring ou JPA; essas dependências são usadas pelo adaptador e pela configuração. Os tipos reativos ficam na porta; o agregado aplica suas regras de forma síncrona, sem I/O.
 
 A identificação de módulos e os eventos com Spring Modulith continuam como proposta arquitetural. A integração com essa biblioteca não é introduzida neste core.
 
@@ -47,6 +48,7 @@ A identificação de módulos e os eventos com Spring Modulith continuam como pr
 | `deactivatedAt` | Última desativação explícita; permanece disponível após reativar. |
 | `deletionRequestedAt` | Instante da solicitação de exclusão, enquanto houver agendamento. |
 | `deletionScheduledAt` | Instante a partir do qual a exclusão poderá ser processada. |
+| `version` | Versão opcional do estado persistido, transportada por `UserState` para controle de concorrência. |
 
 As datas opcionais são expostas por `Optional<Instant>`. Os estados anteriores ao bloqueio e ao agendamento são preservados internamente para restaurar corretamente o usuário. Não existem setters públicos que permitam alterar o status ou antecipar a exclusão.
 
@@ -115,10 +117,10 @@ O repositório estende o contrato compartilhado, mantendo `save`, `findById`, `f
 
 Resultados ausentes não são erro. Falhas técnicas seguem `RepositoryReadException` e `RepositoryWriteException` do shared. `ImmediateUserDeletionException` representa uma violação da regra de domínio, não uma falha técnica de escrita.
 
-Não há implementação de repositório nesta etapa; as semânticas de busca e unicidade são requisitos para os futuros adaptadores.
+`JpaUserAdapter` implementa a porta e preserva essas semânticas, delegando as buscas ao Spring Data JPA. A unicidade de e-mail é garantida por restrição no banco. Veja [Persistência e logs](users-persistence.md) para mapeamento, transações e testes.
 
 ## Verificação
 
-Na raiz, execute `.\mvnw.cmd clean verify` no Windows ou `./mvnw clean verify` em outros ambientes, com Java 21.
+Na raiz, execute `.\mvnw.cmd clean verify` no Windows ou `./mvnw clean verify` em outros ambientes, com Java 21 e Docker em execução para os testes MySQL.
 
 Os testes cobrem a fronteira exata dos 90 dias, perda de acesso por status, preservação do estado ao cancelar exclusão ou desbloquear, proibição do delete herdado, validação e normalização do e-mail e rejeição de alterações inválidas sem mutação parcial.

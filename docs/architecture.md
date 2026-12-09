@@ -6,7 +6,7 @@
 
 O SimuBank representa um sistema bancário simulado, mas funcional. A organização do código deve permitir desenvolver operações bancárias com regras de negócio explícitas, integrações substituíveis e funcionalidades localizadas em seus próprios pacotes.
 
-Esta é uma primeira proposta para revisão. Não define ainda banco de dados, provedor de pagamento, broker ou estratégia de implantação.
+Esta arquitetura evolui em etapas. O módulo de usuários utiliza MySQL com Spring Data JPA e logs SLF4J + Log4j2, conforme [Persistência e logs de usuários](users-persistence.md). Provedor de pagamento, broker e estratégia de implantação ainda não foram definidos.
 
 ## Estrutura de desenvolvimento
 
