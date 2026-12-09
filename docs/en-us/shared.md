@@ -4,9 +4,9 @@
 
 ## Responsibility and dependencies
 
-`shared` is a Maven module for common contracts. The Spring Boot application is in `application` and depends on `shared`. The shared module depends only on Reactor Core for reactive types; it does not include implementations, Spring beans, or persistence integrations.
+`shared` is a Maven module for common contracts. The Spring Boot application is in `application` and depends on `shared`. Contracts use Java and Reactor. The module also includes the reusable SimpleMail adapter, with Spring WebClient and SLF4J. Contracts remain separate from the provider implementation, and shared has no dependency on business modules.
 
-Contracts include five interfaces in the agreed order: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>`, and `BaseRepository<T, Id>`, plus read, write, command execution, and query execution exceptions.
+Contracts include five interfaces in the agreed order: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>`, and `BaseRepository<T, Id>`, plus read, write, command execution, and query execution exceptions. Shared email delivery adds `EmailSender`, `EmailMessage`, and `EmailDeliveryException`.
 
 ## Command and CommandHandler
 
@@ -87,11 +87,31 @@ Exceptions are emitted through `onError`, for example with `Mono.error(...)`, `F
 
 A missing record makes `findById` and the query handler complete with `Mono.empty()`, makes `findAll` complete with an empty stream, and makes `existsById` emit `false`. Deleting a nonexistent identifier also completes normally. There is no not-found exception or conversion of empty results into errors.
 
+## Shared email delivery
+
+`shared.email.EmailSender` is the generic port consumed by any module:
+
+```java
+public interface EmailSender {
+    Mono<Void> send(EmailMessage message);
+}
+```
+
+`EmailMessage` contains `recipient`, `subject`, and `body`, with optional `applicationUrl`, `actionText`, and `actionUrl`. The three-argument constructor supports messages without an action. Action text and URL must be supplied together. The model knows nothing about users, verification codes, or the provider. It validates required fields, rejects control characters in headers and credentials in URLs; its `toString()` representation redacts the contents.
+
+The implementation is explicitly `shared.adapters.email.simplemail.SimpleMailEmailSender`. It maps messages to the SimpleMail HTTP contract, performs reactive delivery, and keeps authentication, timeout, failure translation, and logging in shared. It depends on neither `apis.users` nor any other business module. An architecture test prevents dependencies from shared to `apis`.
+
+`shared.exceptions.EmailDeliveryException` represents technical delivery failure and contains neither provider response content nor a raw provider cause. `Mono<Void>` completes when the provider accepts the request; this does not confirm inbox delivery. Other modules do not import the SimpleMail implementation.
+
+Properties are `shared.email.simplemail.endpoint`, `api-key`, `sender`, `dev-mode`, and `timeout`, configured through `SIMPLEMAIL_API_URL`, `SIMPLEMAIL_API_KEY`, `SIMPLEMAIL_SENDER_EMAIL`, `SIMPLEMAIL_DEV_MODE`, and `SIMPLEMAIL_TIMEOUT`. Endpoint, key, and sender remain required without defaults. They are not written to logs or the repository. See [SimpleMail configuration and behavior](users-features.md#simplemail-and-environment-variables).
+
+In users, `VerificationUserEmailSender` implements the specific `UserEmailSender` port, composes the code/text/link, and delegates an `EmailMessage` to the generic `EmailSender` port. The public verification URL remains under `users.verification.public-base-url`, supplied through `USERS_PUBLIC_BASE_URL`. Other modules can send their own messages without knowing the verification workflow.
+
 ## Scope of this stage
 
 - No handler or repository implementations.
 - No automatic discovery, registration, or dispatch of commands and queries.
-- No additional aggregate, event, or service interfaces.
+- No additional aggregate or event interfaces.
 - Exceptions specific to handler registration and dispatch have not been specified and are not added at this stage.
 
 ## Build

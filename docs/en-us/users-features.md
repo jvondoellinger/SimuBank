@@ -66,7 +66,7 @@ The response contains `scanned`, `deleted`, `skipped`, `failed`, and `batchLimit
 
 ## SimpleMail and environment variables
 
-`SimpleMailUserEmailSender` implements `UserEmailSender` through the [SimpleMail HTTP API](https://www.simplemail.dev/). The public examples document JSON `POST` requests authenticated with the `token` header. The adapter supplies `recipient`, `sender`, `subject`, `dev_mode`, and template `variables`, including the code in `body_text` and confirmation link in `cta_url`. No Java SDK is assumed: the integration uses Spring WebClient.
+`VerificationUserEmailSender` implements `UserEmailSender` and composes an `EmailMessage` for the [shared `EmailSender` port](shared.md#shared-email-delivery). The implementation `shared.adapters.email.simplemail.SimpleMailEmailSender` handles the [SimpleMail HTTP API](https://www.simplemail.dev/). The public examples document JSON `POST` requests authenticated with the `token` header. The adapter supplies `recipient`, `sender`, `subject`, `dev_mode`, and template `variables`, including the code in `body_text` and confirmation link in `cta_url`. No Java SDK is assumed: the integration uses Spring WebClient.
 
 Configure the exact endpoint supplied by your SimpleMail account in `SIMPLEMAIL_API_URL`; the public example uses an endpoint placeholder. No guessed endpoint or real account data is embedded in source code. Provider `2xx` means the request was accepted, not confirmed inbox delivery. Non-`2xx`, timeout, and connection failures produce a sanitized `503`. Provider response bodies and exception messages are discarded; no automatic retry is used, avoiding duplicate sends.
 
