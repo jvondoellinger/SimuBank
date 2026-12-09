@@ -46,6 +46,8 @@ class UserRepositoryTest {
         @Override
         public Flux<User> findByStatus(UserStatus status) { throw new AssertionError("Unexpected read"); }
         @Override
+        public Flux<User> findPage(UserStatus status, int page, int size) { throw new AssertionError("Unexpected read"); }
+        @Override
         public Flux<User> findDueForDeletion(Instant cutoff) { throw new AssertionError("Unexpected read"); }
     }
 }

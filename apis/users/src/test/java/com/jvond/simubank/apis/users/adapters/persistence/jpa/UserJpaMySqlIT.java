@@ -166,6 +166,33 @@ class UserJpaMySqlIT {
         assertTrue(jpa.existsById(saved.getId()));
     }
 
+    @Test
+    void staleVerificationCannotCommitActivationAndRollbackPreservesPendingStatus() {
+        var port=context.getBean(com.jvond.simubank.apis.users.domain.ports.EmailVerificationRepository.class);
+        User saved=users.save(user("verify@example.com")).block();
+        var verification=port.save(saved,com.jvond.simubank.apis.users.domain.entities.EmailVerification.issue(
+            saved.getId(),saved.getEmail(),"a".repeat(64))).block();
+        var stale=port.findByUserId(saved.getId()).block();
+        assertFalse(verification.verify(saved.getEmail(),"b".repeat(64)));
+        port.save(saved,verification).block();
+        assertTrue(stale.verify(saved.getEmail(),"a".repeat(64)));
+        saved.activate();
+        StepVerifier.create(port.complete(saved,stale)).expectError(RepositoryWriteException.class).verify();
+        assertEquals(UserStatus.PENDING,users.findById(saved.getId()).block().getStatus());
+        assertNull(port.findByUserId(saved.getId()).block().snapshot().consumedAt());
+    }
+
+    @Test
+    void concurrentPurgeAttemptsDeleteOnlyOnce() {
+        var port=context.getBean(com.jvond.simubank.apis.users.domain.ports.UserDeletionRepository.class);
+        Instant due=Instant.now().minusSeconds(1);Instant requested=due.minus(User.DELETION_DELAY);
+        User saved=users.save(User.restore(new UserState(UUID.randomUUID(),new Email("purge@example.com"),"Purge",
+            UserStatus.DELETION_SCHEDULED,requested.minusSeconds(1),requested,null,requested,due,null,UserStatus.PENDING,null))).block();
+        var results=reactor.core.publisher.Mono.zip(port.deleteIfDue(saved),port.deleteIfDue(saved)).block();
+        assertNotEquals(results.getT1(),results.getT2());
+        assertFalse(users.existsById(saved.getId()).block());
+    }
+
     private static User user(String email) {
         return User.register(UUID.randomUUID(), new Email(email), "Test User");
     }
@@ -173,7 +200,7 @@ class UserJpaMySqlIT {
     @Configuration(proxyBeanMethods = false)
     @EnableTransactionManagement
     @EnableJpaRepositories(basePackageClasses = JpaUserRepository.class)
-    @Import({UsersPersistenceConfiguration.class, JpaUserAdapter.class})
+    @Import({UsersPersistenceConfiguration.class, JpaUserAdapter.class, UserVerificationJpaTransactions.class, com.jvond.simubank.apis.users.adapters.persistence.JpaEmailVerificationAdapter.class})
     static class DatabaseConfiguration {
         @Bean(destroyMethod = "close")
         HikariDataSource dataSource() {
