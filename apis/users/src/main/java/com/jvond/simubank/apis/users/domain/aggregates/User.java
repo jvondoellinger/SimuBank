@@ -57,7 +57,7 @@ public final class User {
     }
 
     public void updateProfile(Email email, String displayName) {
-        requireStatus("update the profile", UserStatus.PENDING, UserStatus.ACTIVE);
+        requireStatus(UserOperation.UPDATE_PROFILE);
         Instant now = currentChangeTime();
         if (email == null) {
             throw new InvalidUserDataException("Email is required.");
@@ -69,14 +69,14 @@ public final class User {
     }
 
     public void activate() {
-        requireStatus("activate", UserStatus.PENDING, UserStatus.INACTIVE);
+        requireStatus(UserOperation.ACTIVATE);
         Instant now = currentChangeTime();
         status = UserStatus.ACTIVE;
         updatedAt = now;
     }
 
     public void block() {
-        requireStatus("block", UserStatus.PENDING, UserStatus.ACTIVE);
+        requireStatus(UserOperation.BLOCK);
         Instant now = currentChangeTime();
         statusBeforeBlocking = status;
         status = UserStatus.BLOCKED;
@@ -91,7 +91,7 @@ public final class User {
      *     pendente.</p>
      */
     public void unblock() {
-        requireStatus("unblock", UserStatus.BLOCKED);
+        requireStatus(UserOperation.UNBLOCK);
         Instant now = currentChangeTime();
         status = statusBeforeBlocking;
         statusBeforeBlocking = null;
@@ -99,7 +99,7 @@ public final class User {
     }
 
     public void deactivate() {
-        requireStatus("deactivate", UserStatus.PENDING, UserStatus.ACTIVE);
+        requireStatus(UserOperation.DEACTIVATE);
         Instant now = currentChangeTime();
         status = UserStatus.INACTIVE;
         deactivatedAt = now;
@@ -114,9 +114,7 @@ public final class User {
      *     exatamente 90 dias depois.</p>
      */
     public void scheduleDeletion() {
-        if (status == UserStatus.DELETION_SCHEDULED) {
-            throw new InvalidUserStateException("User deletion is already scheduled.");
-        }
+        requireStatus(UserOperation.SCHEDULE_DELETION);
         Instant now = currentChangeTime();
         Instant scheduledAt = now.plus(DELETION_DELAY);
         statusBeforeDeletion = status;
@@ -132,7 +130,7 @@ public final class User {
      * <p><strong>pt-BR:</strong> Restaura o status exato anterior, incluindo um bloqueio existente.</p>
      */
     public void cancelDeletion() {
-        requireStatus("cancel deletion", UserStatus.DELETION_SCHEDULED);
+        requireStatus(UserOperation.CANCEL_DELETION);
         Instant now = currentChangeTime();
         status = statusBeforeDeletion;
         statusBeforeDeletion = null;
@@ -150,13 +148,10 @@ public final class User {
         return status == UserStatus.DELETION_SCHEDULED && !now.isBefore(deletionScheduledAt);
     }
 
-    private void requireStatus(String operation, UserStatus... allowedStatuses) {
-        for (UserStatus allowed : allowedStatuses) {
-            if (status == allowed) {
-                return;
-            }
+    private void requireStatus(UserOperation operation) {
+        if (!operation.isAllowedFor(status)) {
+            throw new InvalidUserStateException("Cannot perform " + operation + " for a user with status " + status + ".");
         }
-        throw new InvalidUserStateException("Cannot " + operation + " a user with status " + status + ".");
     }
 
     private Instant currentChangeTime() {
