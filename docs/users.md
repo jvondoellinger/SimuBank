@@ -64,11 +64,11 @@ O repositório usa `Email` nas buscas. A unicidade entre usuários é garantida 
 
 | Status | Acesso | Comportamento do core |
 | --- | --- | --- |
-| `PENDING` | Não | Estado inicial; permite ativar, bloquear, desativar, editar perfil ou agendar exclusão. |
-| `ACTIVE` | Sim | Permite editar perfil, bloquear, desativar ou agendar exclusão. |
+| `PENDING` | Não | Estado inicial; permite ativar, bloquear, desativar, alterar e-mail ou agendar exclusão. |
+| `ACTIVE` | Sim | Permite alterar e-mail, bloquear, desativar ou agendar exclusão. |
 | `BLOCKED` | Não | Permite desbloquear ou agendar exclusão. Não permite contornar o bloqueio por ativação ou desativação. |
 | `INACTIVE` | Não | Permite reativar explicitamente ou agendar exclusão. |
-| `DELETION_SCHEDULED` | Não | Permite cancelar o agendamento; impede ativação, edição de perfil, bloqueio e desativação. |
+| `DELETION_SCHEDULED` | Não | Permite cancelar o agendamento; impede ativação, alteração de e-mail, bloqueio e desativação. |
 
 `canAccess()` só retorna `true` em `ACTIVE`. Isso é uma decisão do domínio, não uma implementação de autenticação ou autorização HTTP. As futuras bordas da aplicação deverão aplicar essa decisão antes de permitir operações que exigem acesso ativo.
 
@@ -78,7 +78,7 @@ As operações e seus status permitidos ficam no enum `UserOperation`. `requireS
 
 `unblock` restaura o status anterior ao bloqueio. Um usuário bloqueado quando ainda estava pendente volta a `PENDING`, sem ganhar acesso automaticamente.
 
-`updateProfile` altera e-mail e nome de exibição apenas em `PENDING` ou `ACTIVE`. Uma alteração inválida não modifica parcialmente o agregado. Alterar o e-mail canônico define o status como `PENDING` e exige nova confirmação de e-mail.
+`updateEmail` altera somente o e-mail em `PENDING` ou `ACTIVE`. Uma alteração inválida não modifica parcialmente o agregado. Alterar o e-mail canônico define o status como `PENDING` e exige nova confirmação de e-mail.
 
 ## Exclusão e desativação
 
@@ -92,7 +92,7 @@ Um segundo agendamento sem cancelamento é rejeitado. Não há parâmetro para e
 
 `deactivate` interrompe o acesso sem remover a identidade ou os dados. Desativação e agendamento são operações distintas.
 
-Nenhuma operação pública do agregado recebe `now`: `register(id, email, displayName)`, `updateProfile(email, displayName)`, `activate()`, `block()`, `unblock()`, `deactivate()`, `scheduleDeletion()`, `cancelDeletion()` e `isDeletionDue()` obtêm o horário internamente quando necessário.
+Nenhuma operação pública do agregado recebe `now`: `register(id, email, displayName)`, `updateEmail(email)`, `activate()`, `block()`, `unblock()`, `deactivate()`, `scheduleDeletion()`, `cancelDeletion()` e `isDeletionDue()` obtêm o horário internamente quando necessário.
 
 O relógio padrão é `Clock.systemUTC()`. Uma fábrica de acesso restrito ao pacote permite controlar o relógio nos testes de fronteira, sem expor datas nos métodos públicos ou esperar 90 dias reais. Se o relógio retroceder para antes de `updatedAt`, uma alteração é rejeitada sem modificar parcialmente o agregado.
 

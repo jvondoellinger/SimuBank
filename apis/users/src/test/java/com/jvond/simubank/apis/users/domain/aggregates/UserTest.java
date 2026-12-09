@@ -134,7 +134,7 @@ class UserTest {
         assertThrows(InvalidUserStateException.class, () -> user.block());
         assertThrows(InvalidUserStateException.class, () -> user.unblock());
         assertThrows(InvalidUserStateException.class,
-                () -> user.updateProfile(new Email("updated@example.com"), "Updated"));
+                () -> user.updateEmail(new Email("updated@example.com")));
         assertThrows(InvalidUserStateException.class, () -> user.scheduleDeletion());
         assertEquals(scheduledAt, user.getDeletionScheduledAt().orElseThrow());
     }
@@ -182,12 +182,12 @@ class UserTest {
     }
 
     @Test
-    void invalidProfileChangeDoesNotPartiallyChangeTheUser() {
+    void invalidEmailChangeDoesNotPartiallyChangeTheUser() {
         User user = newUser();
         Email originalEmail = user.getEmail();
 
         assertThrows(InvalidUserDataException.class,
-                () -> user.updateProfile(new Email("new@example.com"), " "));
+                () -> user.updateEmail(null));
 
         assertEquals(originalEmail, user.getEmail());
         assertEquals("Test User", user.getDisplayName());

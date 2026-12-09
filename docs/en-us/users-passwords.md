@@ -12,7 +12,7 @@ The initial password policy requires 15 to 128 UTF-16 code units, nonblank input
 
 ## Password changes
 
-`PUT /api/users/{userId}/password` accepts `currentPassword` and `newPassword`. Its endpoint, request, response, mapper, command, and handler live in the `changeuserpassword` slice, registered with `UserCommandDispatcher`.
+`PUT /api/users/password` accepts `userId`, `currentPassword`, and `newPassword`. Its endpoint, request, response, mapper, command, and handler live in the `changeuserpassword` slice, registered with `UserCommandDispatcher`.
 
 The handler loads the user, checks status and credential presence, verifies the current password through the shared service, and hashes the new password. The new password must follow policy and differ from the current one. Saving uses the version read at the start; a concurrent update produces a conflict rather than replacing a more recent credential.
 
@@ -27,7 +27,7 @@ The `200` response contains only `userId` and `passwordUpdatedAt`, with `Cache-C
 | Concurrent update with a stale version | `409`. |
 | Technical hashing or persistence failure | `503`, without secret data. |
 
-Changes are allowed only in `PENDING` and `ACTIVE` and preserve status. The profile route `PUT /api/users/{userId}` continues to accept only email and display name; it does not modify credentials.
+Changes are allowed only in `PENDING` and `ACTIVE` and preserve status. The email route `PUT /api/users/email` accepts `userId` and email; it does not modify credentials.
 
 Session authentication remains outside this stage, as previously scoped. Changes require the current password; there is no public reset without this proof. Password-bearing routes must be published over HTTPS in production.
 

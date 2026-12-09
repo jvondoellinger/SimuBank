@@ -127,3 +127,7 @@ Na raiz, `./mvnw clean verify` ou, no Windows, `.\mvnw.cmd clean verify`, compil
 O build produz a biblioteca `shared` e o JAR executável da aplicação em `application/target/`. A aplicação pode ser iniciada com `java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar` após o build.
 
 A documentação define os contratos acordados. A implementação é entregue em um PR separado.
+
+## Pagination
+
+`shared.pagination.Pagination<T>` representa uma página imutável com `items`, `page` iniciado em zero e `size` solicitado. Copia a lista, exige limites válidos e rejeita mais itens que o tamanho solicitado. Não depende do Spring Data nem expõe uma contagem total de registros.

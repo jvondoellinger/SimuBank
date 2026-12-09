@@ -64,11 +64,11 @@ The repository uses `Email` for lookups. Cross-user uniqueness is enforced by th
 
 | Status | Access | Core behavior |
 | --- | --- | --- |
-| `PENDING` | No | Initial state; allows activation, blocking, deactivation, profile editing, or scheduling deletion. |
-| `ACTIVE` | Yes | Allows profile editing, blocking, deactivation, or scheduling deletion. |
+| `PENDING` | No | Initial state; allows activation, blocking, deactivation, email updates, or scheduling deletion. |
+| `ACTIVE` | Yes | Allows email updates, blocking, deactivation, or scheduling deletion. |
 | `BLOCKED` | No | Allows unblocking or scheduling deletion. Activation or deactivation cannot bypass the block. |
 | `INACTIVE` | No | Allows explicit reactivation or scheduling deletion. |
-| `DELETION_SCHEDULED` | No | Allows canceling deletion; prevents activation, profile editing, blocking, and deactivation. |
+| `DELETION_SCHEDULED` | No | Allows canceling deletion; prevents activation, email updates, blocking, and deactivation. |
 
 `canAccess()` returns `true` only for `ACTIVE`. This is a domain decision, not an HTTP authentication or authorization implementation. Future application boundaries must enforce it before allowing operations that require active access.
 
@@ -78,7 +78,7 @@ Operations and their allowed states are defined in the `UserOperation` enum. `re
 
 `unblock` restores the state preceding the block. A user blocked while pending returns to `PENDING` without automatically gaining access.
 
-`updateProfile` changes email and display name only in `PENDING` or `ACTIVE`. Invalid changes do not partially mutate the aggregate. Changing the canonical email sets the status to `PENDING` and requires fresh email confirmation.
+`updateEmail` changes only the email in `PENDING` or `ACTIVE`. Invalid changes do not partially mutate the aggregate. Changing the canonical email sets the status to `PENDING` and requires fresh email confirmation.
 
 ## Deletion and deactivation
 
@@ -92,7 +92,7 @@ A second schedule without cancellation is rejected. No parameter allows choosing
 
 `deactivate` stops access without removing identity or data. Deactivation and scheduling deletion are separate operations.
 
-No public aggregate operation accepts `now`: `register(id, email, displayName)`, `updateProfile(email, displayName)`, `activate()`, `block()`, `unblock()`, `deactivate()`, `scheduleDeletion()`, `cancelDeletion()`, and `isDeletionDue()` obtain time internally when needed.
+No public aggregate operation accepts `now`: `register(id, email, displayName)`, `updateEmail(email)`, `activate()`, `block()`, `unblock()`, `deactivate()`, `scheduleDeletion()`, `cancelDeletion()`, and `isDeletionDue()` obtain time internally when needed.
 
 The default clock is `Clock.systemUTC()`. A package-private factory supports controlled clocks in boundary tests without exposing dates in public methods or waiting 90 real days. If the clock moves back before `updatedAt`, a change is rejected without partially mutating the aggregate.
 

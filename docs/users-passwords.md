@@ -12,7 +12,7 @@ O parâmetro `password` é somente de entrada. A resposta continua usando `UserD
 
 ## Troca de senha
 
-`PUT /api/users/{userId}/password` recebe `currentPassword` e `newPassword`. O endpoint tem request, response, mapper, command e handler próprios no slice `changeuserpassword`, registrado no `UserCommandDispatcher`.
+`PUT /api/users/password` recebe `userId`, `currentPassword` e `newPassword`. O endpoint tem request, response, mapper, command e handler próprios no slice `changeuserpassword`, registrado no `UserCommandDispatcher`.
 
 O handler carrega o usuário, verifica o status e a existência de credencial, confirma a senha atual pelo serviço compartilhado e gera um novo hash para a nova senha. A nova senha deve seguir a política e ser diferente da atual. A gravação usa a versão lida no início; uma atualização concorrente resulta em conflito, sem sobrescrever a credencial mais recente.
 
@@ -27,7 +27,7 @@ A resposta `200` contém somente `userId` e `passwordUpdatedAt`, com `Cache-Cont
 | Atualização concorrente com versão antiga | `409`. |
 | Falha técnica de hash ou persistência | `503`, sem dados secretos. |
 
-A troca é permitida somente em `PENDING` e `ACTIVE` e mantém o status. A rota de perfil `PUT /api/users/{userId}` continua recebendo somente e-mail e nome de exibição; ela não altera credenciais.
+A troca é permitida somente em `PENDING` e `ACTIVE` e mantém o status. A rota de e-mail `PUT /api/users/email` recebe `userId` e e-mail; ela não altera credenciais.
 
 Autenticação de sessão permanece fora desta etapa, conforme o escopo vigente. A troca exige a senha atual; não existe redefinição pública sem essa prova. As rotas que transportam senhas devem ser publicadas por HTTPS no ambiente de produção.
 

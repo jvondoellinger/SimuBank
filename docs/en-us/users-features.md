@@ -4,7 +4,7 @@
 
 ## Organization
 
-Each use case lives in `apis/users/.../application/features/<feature>/`, with its own endpoint, request/response, mapper, command or query, and handler. `UserCommandDispatcher` and `UserQueryDispatcher` route shared contracts to their registered handlers. Every handler returns `Mono<T>`; listing returns `Mono<List<User>>`, which the mapper converts to an HTTP DTO.
+Each use case lives in `apis/users/.../application/features/<feature>/`, with its own endpoint, request/response, mapper, command or query, and handler. `UserCommandDispatcher` and `UserQueryDispatcher` route shared contracts to their registered handlers. Every handler returns `Mono<T>`; listing returns `Mono<Pagination<User>>`, which the mapper converts to an HTTP DTO.
 
 The domain owns lifecycle and verification rules. Features consume ports; persistence, SimpleMail HTTP API, and code generation adapters implement those ports. `adapters.persistence.jpa` contains JPA details used by the adapters in `adapters.persistence`. Blocking JPA calls run on a dedicated bounded scheduler outside WebFlux threads. SimpleMail calls use reactive `WebClient`, with a configurable timeout and no blocking mail scheduler.
 
@@ -15,20 +15,20 @@ This stage does not implement authentication, as agreed in the scope.
 | Method and route | Input | Result |
 | --- | --- | --- |
 | `POST /api/users` | `email`, `displayName`, `password` | `201`, `PENDING` user and `Location`. |
-| `GET /api/users/{userId}` | UUID | `200` or `404`. |
+| `GET /api/users/by-id?id=...` | UUID | `200` or `404`. |
 | `GET /api/users/by-email?email=...` | Email | `200` or `404`. |
 | `GET /api/users/email-availability?email=...` | Email | `200`, `available`. |
 | `GET /api/users?status=PENDING&page=0&size=20` | Optional status; zero-based page, size from 1 to 100 | `200`, users and page information. |
-| `PUT /api/users/{userId}` | `email`, `displayName` | `200` or `404`. Changing the email returns the user to `PENDING`. |
-| `PUT /api/users/{userId}/password` | `currentPassword`, `newPassword` | `200`, user ID and password timestamp; requires current-password proof. |
-| `POST /api/users/{userId}/block` | No body | `200` or `404`. |
-| `POST /api/users/{userId}/unblock` | No body | `200` or `404`. |
-| `POST /api/users/{userId}/deactivate` | No body | `200` or `404`. |
-| `POST /api/users/{userId}/deletion` | No body | `202`, schedules deletion 90 days later. |
-| `DELETE /api/users/{userId}/deletion` | No body | `200`, cancels the schedule and restores the previous status. |
-| `POST /api/users/{userId}/email-verifications` | No body | `202`, sends email and returns only `expiresAt`. |
-| `POST /api/users/{userId}/email-verifications/confirm` | `code`, an eight-digit string | `200`, `ACTIVE` user. |
-| `GET /users/verify?userId=...&code=...` | Link received by email | HTML confirmation form. Does not activate the user. |
+| `PUT /api/users/email` | `userId`, `email` | `200` or `404`. Changing the email returns the user to `PENDING`. |
+| `PUT /api/users/password` | `userId`, `currentPassword`, `newPassword` | `200`, user ID and password timestamp; requires current-password proof. |
+| `POST /api/users/block` | `userId` in the JSON body | `200` or `404`. |
+| `POST /api/users/unblock` | `userId` in the JSON body | `200` or `404`. |
+| `POST /api/users/deactivate` | `userId` in the JSON body | `200` or `404`. |
+| `POST /api/users/deletion` | `userId` in the JSON body | `202`, schedules deletion 90 days later. |
+| `DELETE /api/users/deletion?id=...` | UUID in the URL | `200`, cancels the schedule and restores the previous status. |
+| `POST /api/users/email-verifications` | `userId` in the JSON body | `202`, sends email and returns only `expiresAt`. |
+| `POST /api/users/email-verifications/confirm` | `userId`, `code`, an eight-digit string | `200`, `ACTIVE` user. |
+| `GET /users/verify?id=...&code=...` | Link received by email | HTML confirmation form. Does not activate the user. |
 | `POST /users/verify` | Form with `userId` and `code` | Confirms the code and displays activation. |
 | `POST /internal/users/deletions/process` | Optional body with `batchSize`, default 100, from 1 to 500 | Processing counts. |
 
@@ -104,4 +104,16 @@ See [User passwords](users-passwords.md) for policy, aggregate operations, curre
 
 ## Lifecycle operations
 
-Each operation owns its request, response, command, mapper, endpoint, and handler in `application/features/blockuser`, `unblockuser`, or `deactivateuser`. The sibling `application/models` package contains the shared `UserDetails` response projection. There is no generic status command or `action` body: handlers call `block()`, `unblock()`, or `deactivate()` directly on the aggregate. Blocking removes access; unblocking restores the preceding state (a pending user stays pending); deactivation records its timestamp and removes access. Invalid transitions return `409`. The former `PATCH /api/users/{userId}/status` route was removed and returns `404`.
+Each operation owns its request, response, command, mapper, endpoint, and handler in `application/features/blockuser`, `unblockuser`, or `deactivateuser`. The sibling `application/models` package contains the shared `UserDetails` response projection. There is no generic status command or `action` body: handlers call `block()`, `unblock()`, or `deactivate()` directly on the aggregate. Blocking removes access; unblocking restores the preceding state (a pending user stays pending); deactivation records its timestamp and removes access. Invalid transitions return `409`. The former `PATCH /api/users/status` route was removed and returns `404`.
+
+## Explicit application contracts
+
+`updateuseremail` owns `UpdateUserEmailHandler` and changes only the email via `User.updateEmail`. Requests contain only `email`; display name and credentials remain unchanged. A changed canonical email returns the user to `PENDING` for verification. The former profile update route is removed.
+
+`getuserspage` owns `GetUsersPageHandler`, whose query and handler return `Mono<Pagination<User>>`. HTTP responses contain `pagination: { items, page, size }`, with `UserDetails` items, a zero-based page index, and the requested size (1–100, default 20). Empty pages retain these metadata fields. No total count or last-page flag is inferred from a partial result.
+
+Dispatchers live in `application.dispatch`. The controller advice is `application.exceptionhandlers.UserApiExceptionHandler`. Neither package represents a feature.
+
+## User ID transport
+
+POST and PUT operations receive a required UUID `userId` in the JSON body. Deletion cancellation uses `DELETE /api/users/deletion?id=<uuid>`, without a body. Mappers build commands exclusively from the validated request. Reads receive identifiers through the URL: `GET /api/users/by-id?id=<uuid>` and the verification link `/users/verify?id=<uuid>&code=<code>`. The HTML confirmation form posts `userId` and `code` in its body. Missing or malformed IDs return `400`.

@@ -1,6 +1,6 @@
 package com.jvond.simubank.apis.users.application.features.finduserbyemail;
 
-import com.jvond.simubank.apis.users.application.features.dispatch.UserQueryDispatcher;
+import com.jvond.simubank.apis.users.application.dispatch.UserQueryDispatcher;
 import jakarta.validation.constraints.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

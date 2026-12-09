@@ -21,7 +21,7 @@ class VerificationUserEmailSenderTest {
         var message=ArgumentCaptor.forClass(EmailMessage.class);verify(port).send(message.capture());
         assertEquals("person@example.invalid",message.getValue().recipient());
         assertTrue(message.getValue().body().contains("01234567"));
-        assertEquals("https://app.example.invalid/users/verify?userId="+id+"&code=01234567",message.getValue().actionUrl().toString());
+        assertEquals("https://app.example.invalid/users/verify?id="+id+"&code=01234567",message.getValue().actionUrl().toString());
     }
     @Test void preservesSharedDeliveryFailureForTheFeatureToHandle() {
         var port=mock(EmailSender.class);var failure=new EmailDeliveryException(null);

@@ -1,6 +1,6 @@
 package com.jvond.simubank.apis.users.application.features.createuser;
 
-import com.jvond.simubank.apis.users.application.features.dispatch.UserCommandDispatcher;
+import com.jvond.simubank.apis.users.application.dispatch.UserCommandDispatcher;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.ResponseEntity;

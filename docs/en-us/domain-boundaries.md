@@ -34,7 +34,7 @@ This is a static check of compiled dependencies. It does not inspect class names
 
 ## Typed user operations
 
-`User.requireStatus` accepts `UserOperation`, without strings or status lists at call sites. The enum groups each operation with its allowed states: `UPDATE_PROFILE`, `ACTIVATE`, `BLOCK`, `UNBLOCK`, `DEACTIVATE`, `SCHEDULE_DELETION`, and `CANCEL_DELETION`.
+`User.requireStatus` accepts `UserOperation`, without strings or status lists at call sites. The enum groups each operation with its allowed states: `UPDATE_EMAIL`, `ACTIVATE`, `BLOCK`, `UNBLOCK`, `DEACTIVATE`, `SCHEDULE_DELETION`, and `CANCEL_DELETION`.
 
 The aggregate checks `operation.isAllowedFor(status)` and signals `InvalidUserStateException` when the transition is not allowed. Scheduling deletion uses the same validation. This governs user states; permissions of the actor requesting an operation remain the responsibility of future authorization.
 

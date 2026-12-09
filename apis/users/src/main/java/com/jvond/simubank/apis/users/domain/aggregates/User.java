@@ -130,18 +130,16 @@ public final class User {
         updatedAt = now;
     }
 
-    public void updateProfile(Email email, String displayName) {
-        requireStatus(UserOperation.UPDATE_PROFILE);
+    public void updateEmail(Email email) {
+        requireStatus(UserOperation.UPDATE_EMAIL);
         Instant now = currentChangeTime();
         if (email == null) {
             throw new InvalidUserDataException("Email is required.");
         }
-        String validatedName = validateDisplayName(displayName);
         if (!this.email.equals(email)) {
             this.status = UserStatus.PENDING;
         }
         this.email = email;
-        this.displayName = validatedName;
         this.updatedAt = now;
     }
 
