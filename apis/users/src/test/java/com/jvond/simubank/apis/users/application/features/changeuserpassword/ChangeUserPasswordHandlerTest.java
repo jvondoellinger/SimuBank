@@ -49,7 +49,7 @@ class ChangeUserPasswordHandlerTest {
         assertEquals("old-test-hash",user.getPasswordHash().orElseThrow().value());
     }
     @Test void requestAndCommandDoNotExposeRawPasswordsInStringOutput() {
-        assertEquals("ChangeUserPasswordRequest[redacted]",new ChangeUserPasswordRequest("private-current","private-new").toString());
+        assertEquals("ChangeUserPasswordRequest[redacted]",new ChangeUserPasswordRequest(java.util.UUID.randomUUID(),"private-current","private-new").toString());
         assertEquals("ChangeUserPasswordCommand[redacted]",new ChangeUserPasswordCommand(UUID.randomUUID(),"private-current","private-new").toString());
     }
     private User user() { var user=User.register(UUID.randomUUID(),new Email("user@example.invalid"),"User");user.createPassword(new PasswordHash("old-test-hash"));return user; }

@@ -1,9 +1,9 @@
-package com.jvond.simubank.apis.users.application.features.dispatch;
+package com.jvond.simubank.apis.users.application.dispatch;
 
 import com.jvond.simubank.apis.users.application.features.createuser.CreateUserHandler;
 import com.jvond.simubank.apis.users.application.features.createuser.CreateUserCommand;
-import com.jvond.simubank.apis.users.application.features.updateuser.UpdateUserHandler;
-import com.jvond.simubank.apis.users.application.features.updateuser.UpdateUserCommand;
+import com.jvond.simubank.apis.users.application.features.updateuseremail.UpdateUserEmailHandler;
+import com.jvond.simubank.apis.users.application.features.updateuseremail.UpdateUserEmailCommand;
 import com.jvond.simubank.apis.users.application.features.blockuser.BlockUserCommand;
 import com.jvond.simubank.apis.users.application.features.blockuser.BlockUserHandler;
 import com.jvond.simubank.apis.users.application.features.unblockuser.UnblockUserCommand;
@@ -31,10 +31,10 @@ import org.springframework.stereotype.Component;
 @Component
 public final class UserCommandDispatcher {
     private final java.util.Map<Class<?>, CommandHandler<?>> handlers;
-    public UserCommandDispatcher(CreateUserHandler createUser, UpdateUserHandler updateUser, BlockUserHandler blockUser, UnblockUserHandler unblockUser, DeactivateUserHandler deactivateUser, ScheduleDeletionHandler scheduleDeletion, CancelDeletionHandler cancelDeletion, RequestVerificationHandler requestVerification, VerifyEmailHandler verifyEmail, ProcessDeletionsHandler processDeletions, ChangeUserPasswordHandler changeUserPassword) {
+    public UserCommandDispatcher(CreateUserHandler createUser, UpdateUserEmailHandler updateUserEmail, BlockUserHandler blockUser, UnblockUserHandler unblockUser, DeactivateUserHandler deactivateUser, ScheduleDeletionHandler scheduleDeletion, CancelDeletionHandler cancelDeletion, RequestVerificationHandler requestVerification, VerifyEmailHandler verifyEmail, ProcessDeletionsHandler processDeletions, ChangeUserPasswordHandler changeUserPassword) {
         handlers = java.util.Map.ofEntries(java.util.Map.entry(ChangeUserPasswordCommand.class, changeUserPassword),
                 java.util.Map.entry(CreateUserCommand.class, createUser),
-                java.util.Map.entry(UpdateUserCommand.class, updateUser),
+                java.util.Map.entry(UpdateUserEmailCommand.class, updateUserEmail),
                 java.util.Map.entry(BlockUserCommand.class, blockUser),
                 java.util.Map.entry(UnblockUserCommand.class, unblockUser),
                 java.util.Map.entry(DeactivateUserCommand.class, deactivateUser),

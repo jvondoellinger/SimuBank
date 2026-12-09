@@ -62,57 +62,58 @@ class UsersFeaturesIT {
     }
     @Test void pendingUserReceivesEmailCodeAndOnlyConfirmationActivates() throws Exception {
         String id=create("pending@example.com");
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted()
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted()
                 .expectBody().jsonPath("$.expiresAt").exists().jsonPath("$.code").doesNotExist();
         String code=readCode();
         assertEquals(8,code.length());
-        http.get().uri("/users/verify?userId="+id+"&code="+code).exchange().expectStatus().isOk()
+        http.get().uri("/users/verify?id="+id+"&code="+code).exchange().expectStatus().isOk()
                 .expectHeader().valueEquals("Referrer-Policy","no-referrer");
         assertEquals(UserStatus.PENDING,user(id).getStatus());
-        http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",code)).exchange()
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",code)).exchange()
                 .expectStatus().isOk().expectBody().jsonPath("$.user.status").isEqualTo("ACTIVE");
         assertNotNull(verifications.findByUserId(UUID.fromString(id)).block().snapshot().consumedAt());
-        http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",code)).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",code)).exchange().expectStatus().isEqualTo(409);
     }
     @Test void emailFormConfirmsAndChangingActiveEmailRemovesAccess() throws Exception {
         String id=create("form@example.com");
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         String code=readCode();
         http.post().uri("/users/verify").contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
                 .bodyValue("userId="+id+"&code="+code).exchange().expectStatus().isOk();
         assertEquals(UserStatus.ACTIVE,user(id).getStatus());
-        http.put().uri("/api/users/{id}",id).bodyValue(Map.of("email","changed@example.com","displayName","Changed")).exchange()
+        http.put().uri("/api/users/email").bodyValue(Map.of("userId",id,"email","changed@example.com")).exchange()
                 .expectStatus().isOk().expectBody().jsonPath("$.user.status").isEqualTo("PENDING");
         assertFalse(user(id).canAccess());
+        assertEquals("Test User",user(id).getDisplayName());
     }
     @Test void expiredChallengeCannotActivateUser() throws Exception {
         String id=create("expired@example.com");
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         String code=readCode();Instant expires=Instant.now().minusSeconds(1);
         jdbc.update("UPDATE user_email_verifications SET requested_at=?,expires_at=? WHERE user_id=UUID_TO_BIN(?)",
                 java.sql.Timestamp.from(expires.minus(Duration.ofMinutes(15))),java.sql.Timestamp.from(expires),id);
-        http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",code)).exchange().expectStatus().isEqualTo(410);
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",code)).exchange().expectStatus().isEqualTo(410);
         assertEquals(UserStatus.PENDING,user(id).getStatus());
     }
     @Test void wrongCodesArePersistedAndCannotBypassAttemptLimit() throws Exception {
         String id=create("attempts@example.com");
         http.patch().uri("/api/users/{id}/status",id).bodyValue(Map.of("action","ACTIVATE")).exchange().expectStatus().isNotFound();
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         String code=readCode(); String wrong=code.equals("00000000")?"11111111":"00000000";
         for(int i=0;i<5;i++) {
-            http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",wrong)).exchange().expectStatus().isBadRequest();
+            http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",wrong)).exchange().expectStatus().isBadRequest();
         }
-        http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",code)).exchange().expectStatus().isEqualTo(429);
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isEqualTo(429);
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",code)).exchange().expectStatus().isEqualTo(429);
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isEqualTo(429);
         assertEquals(UserStatus.PENDING,user(id).getStatus());
         assertEquals(5,verifications.findByUserId(UUID.fromString(id)).block().snapshot().failedAttempts());
     }
     @Test void changedEmailRequiresNewVerificationAndRejectsOldCode() throws Exception {
         String id=create("old@example.com");
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         String code=readCode();
-        http.put().uri("/api/users/{id}",id).bodyValue(Map.of("email","new@example.com","displayName","New Name")).exchange().expectStatus().isOk();
-        http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",code)).exchange().expectStatus().isBadRequest();
+        http.put().uri("/api/users/email").bodyValue(Map.of("userId",id,"email","new@example.com")).exchange().expectStatus().isOk();
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",code)).exchange().expectStatus().isBadRequest();
         assertEquals(UserStatus.PENDING,user(id).getStatus());
     }
     @Test void queriesValidationStatusAndCancellationFollowLifecycleRules() {
@@ -121,59 +122,117 @@ class UsersFeaturesIT {
         http.post().uri("/api/users").bodyValue(Map.of("email","invalid","displayName","Name","password","Test-only password 123!")).exchange().expectStatus().isBadRequest();
         http.get().uri("/api/users/by-email?email=LIFECYCLE@example.com").exchange().expectStatus().isOk().expectBody().jsonPath("$.user.id").isEqualTo(id);
         http.get().uri("/api/users/email-availability?email=lifecycle@example.com").exchange().expectStatus().isOk().expectBody().jsonPath("$.available").isEqualTo(false);
-        http.get().uri("/api/users?status=PENDING&page=0&size=1").exchange().expectStatus().isOk().expectBody().jsonPath("$.users.length()").isEqualTo(1);
+        http.get().uri("/api/users?status=PENDING&page=0&size=1").exchange().expectStatus().isOk().expectBody().jsonPath("$.pagination.items.length()").isEqualTo(1);
         http.get().uri("/api/users?size=101").exchange().expectStatus().isBadRequest();
-        http.get().uri("/api/users/{id}",UUID.randomUUID()).exchange().expectStatus().isNotFound();
-        http.post().uri("/api/users/{id}/block",id).exchange().expectStatus().isOk();
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isEqualTo(409);
-        http.post().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isAccepted();
-        http.delete().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isOk().expectBody().jsonPath("$.user.status").isEqualTo("BLOCKED");
-        http.delete().uri("/api/users/{id}",id).exchange().expectStatus().isEqualTo(405);
+        http.get().uri("/api/users/by-id?id={id}",UUID.randomUUID()).exchange().expectStatus().isNotFound();
+        http.post().uri("/api/users/block").bodyValue(Map.of("userId",id)).exchange().expectStatus().isOk();
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users/deletion").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
+        http.delete().uri("/api/users/deletion?id={id}",id).exchange().expectStatus().isOk().expectBody().jsonPath("$.user.status").isEqualTo("BLOCKED");
+        http.delete().uri("/api/users?id={id}",id).exchange().expectStatus().isEqualTo(405);
     }
     @Test void blockingAndUnblockingRestorePendingStateWithoutActivating() {
         String id=create("block-pending@example.invalid");
-        http.post().uri("/api/users/{id}/unblock",id).exchange().expectStatus().isEqualTo(409);
-        http.post().uri("/api/users/{id}/block",id).exchange().expectStatus().isOk()
+        http.post().uri("/api/users/unblock").bodyValue(Map.of("userId",id)).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users/block").bodyValue(Map.of("userId",id)).exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.user.status").isEqualTo("BLOCKED");
         assertFalse(user(id).canAccess());
-        http.post().uri("/api/users/{id}/block",id).exchange().expectStatus().isEqualTo(409);
-        http.post().uri("/api/users/{id}/deactivate",id).exchange().expectStatus().isEqualTo(409);
-        http.post().uri("/api/users/{id}/unblock",id).exchange().expectStatus().isOk()
+        http.post().uri("/api/users/block").bodyValue(Map.of("userId",id)).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users/deactivate").bodyValue(Map.of("userId",id)).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users/unblock").bodyValue(Map.of("userId",id)).exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.user.status").isEqualTo("PENDING");
         assertEquals(UserStatus.PENDING,user(id).getStatus());
         assertFalse(user(id).canAccess());
     }
     @Test void dedicatedOperationsPreserveVerifiedStateAndDeactivateWithoutDeletion() throws Exception {
         String id=create("block-active@example.invalid");
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
-        http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",readCode()))
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",readCode()))
                 .exchange().expectStatus().isOk();
-        http.post().uri("/api/users/{id}/block",id).exchange().expectStatus().isOk();
-        http.post().uri("/api/users/{id}/unblock",id).exchange().expectStatus().isOk()
+        http.post().uri("/api/users/block").bodyValue(Map.of("userId",id)).exchange().expectStatus().isOk();
+        http.post().uri("/api/users/unblock").bodyValue(Map.of("userId",id)).exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.user.status").isEqualTo("ACTIVE");
         assertTrue(user(id).canAccess());
-        http.post().uri("/api/users/{id}/deactivate",id).exchange().expectStatus().isOk()
+        http.post().uri("/api/users/deactivate").bodyValue(Map.of("userId",id)).exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.user.status").isEqualTo("INACTIVE")
                 .jsonPath("$.user.deactivatedAt").exists();
         assertFalse(user(id).canAccess());
         assertTrue(user(id).getDeletionScheduledAt().isEmpty());
-        http.post().uri("/api/users/{id}/deactivate",id).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users/deactivate").bodyValue(Map.of("userId",id)).exchange().expectStatus().isEqualTo(409);
     }
     @Test void dedicatedOperationsReturnNotFoundAndRejectScheduledUsers() {
         for(String operation:List.of("block","unblock","deactivate")) {
-            http.post().uri("/api/users/{id}/"+operation,UUID.randomUUID()).exchange().expectStatus().isNotFound();
+            http.post().uri("/api/users/"+operation).bodyValue(Map.of("userId",UUID.randomUUID())).exchange().expectStatus().isNotFound();
         }
         String id=create("scheduled-operations@example.invalid");
-        http.post().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/deletion").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         for(String operation:List.of("block","unblock","deactivate")) {
-            http.post().uri("/api/users/{id}/"+operation,id).exchange().expectStatus().isEqualTo(409);
+            http.post().uri("/api/users/"+operation).bodyValue(Map.of("userId",id)).exchange().expectStatus().isEqualTo(409);
         }
         assertEquals(UserStatus.DELETION_SCHEDULED,user(id).getStatus());
     }
+    @Test void emailUpdatesDoNotChangeDisplayNameAndRejectDuplicatesAndInvalidEmails() {
+        String id=create("email-only@example.invalid");
+        String name=user(id).getDisplayName();
+        create("already-used@example.invalid");
+        http.put().uri("/api/users/email").bodyValue(Map.of("userId",id,"email","ALREADY-USED@example.invalid"))
+                .exchange().expectStatus().isEqualTo(409);
+        http.put().uri("/api/users/email").bodyValue(Map.of("userId",id,"email","invalid"))
+                .exchange().expectStatus().isBadRequest();
+        assertEquals("email-only@example.invalid",user(id).getEmail().value());
+        http.put().uri("/api/users/email").bodyValue(Map.of("userId",id,"email","NEW-EMAIL@example.invalid"))
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$.user.email").isEqualTo("new-email@example.invalid");
+        assertEquals(name,user(id).getDisplayName());
+        http.put().uri("/api/users/email").bodyValue(Map.of("userId",UUID.randomUUID(),"email","missing@example.invalid"))
+                .exchange().expectStatus().isNotFound();
+        http.post().uri("/api/users/block").bodyValue(Map.of("userId",id)).exchange().expectStatus().isOk();
+        http.put().uri("/api/users/email").bodyValue(Map.of("userId",id,"email","blocked-change@example.invalid"))
+                .exchange().expectStatus().isEqualTo(409);
+    }
+    @Test void userPagesCarryTheirMetadataAndNeverReturnAllUsers() {
+        create("page-one@example.invalid");
+        create("page-two@example.invalid");
+        String blocked=create("page-blocked@example.invalid");
+        http.post().uri("/api/users/block").bodyValue(Map.of("userId",blocked)).exchange().expectStatus().isOk();
+        var ids=new java.util.ArrayList<String>();
+        for(int page=0;page<2;page++) {
+            http.get().uri("/api/users?status=PENDING&page="+page+"&size=1").exchange().expectStatus().isOk()
+                    .expectBody().jsonPath("$.pagination.page").isEqualTo(page).jsonPath("$.pagination.size").isEqualTo(1)
+                    .jsonPath("$.pagination.items.length()").isEqualTo(1)
+                    .jsonPath("$.pagination.items[0].status").isEqualTo("PENDING")
+                    .jsonPath("$.pagination.items[0].id").value(value -> ids.add((String)value));
+        }
+        assertEquals(2,new java.util.HashSet<>(ids).size());
+        http.get().uri("/api/users?status=PENDING&page=2&size=1").exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.pagination.page").isEqualTo(2).jsonPath("$.pagination.size").isEqualTo(1)
+                .jsonPath("$.pagination.items.length()").isEqualTo(0);
+        http.get().uri("/api/users?page=-1").exchange().expectStatus().isBadRequest();
+        http.get().uri("/api/users?size=0").exchange().expectStatus().isBadRequest();
+    }
+    @Test void commandBodiesRequireAValidUserIdAndReadsUseTheUrl() {
+        for(String route:List.of("block","unblock","deactivate","deletion","email-verifications")) {
+            http.post().uri("/api/users/"+route).bodyValue(Map.of()).exchange().expectStatus().isBadRequest();
+            http.post().uri("/api/users/"+route).bodyValue(Map.of("userId","not-a-uuid")).exchange().expectStatus().isBadRequest();
+        }
+        http.put().uri("/api/users/email").bodyValue(Map.of("email","valid@example.invalid"))
+                .exchange().expectStatus().isBadRequest();
+        http.put().uri("/api/users/password").bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
+                .exchange().expectStatus().isBadRequest();
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("code","12345678"))
+                .exchange().expectStatus().isBadRequest();
+        http.method(org.springframework.http.HttpMethod.DELETE).uri("/api/users/deletion").bodyValue(Map.of())
+                .exchange().expectStatus().isBadRequest();
+        http.delete().uri("/api/users/deletion?id=not-a-uuid")
+                .exchange().expectStatus().isBadRequest();
+        http.delete().uri("/api/users/deletion?id="+UUID.randomUUID())
+                .exchange().expectStatus().isNotFound();
+        http.get().uri("/api/users/by-id").exchange().expectStatus().isBadRequest();
+        http.get().uri("/api/users/by-id?id=not-a-uuid").exchange().expectStatus().isBadRequest();
+    }
     @Test void webhookDeletesOnlyDueRecordsAndCascadesVerificationData() throws Exception {
         String id=create("due@example.com");
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
-        http.post().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/deletion").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         http.post().uri("/internal/users/deletions/process").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(0);
         Instant now=Instant.now().minusSeconds(1);Instant requested=now.minus(User.DELETION_DELAY);
         jdbc.update("UPDATE users SET created_at=?, updated_at=?, deletion_requested_at=?, deletion_scheduled_at=?, password_updated_at=? WHERE id=UUID_TO_BIN(?)",
@@ -197,16 +256,16 @@ class UsersFeaturesIT {
         assertTrue(encoded.contains("$argon2id$"));assertNotEquals("Test-only password 123!",encoded);
         assertTrue(passwords.matches("Test-only password 123!".toCharArray(),encoded).block());
         assertEquals(encoded,jdbc.queryForObject("SELECT password_hash FROM users WHERE id=UUID_TO_BIN(?)",String.class,id));
-        http.get().uri("/api/users/{id}",id).exchange().expectStatus().isOk().expectBody()
+        http.get().uri("/api/users/by-id?id={id}",id).exchange().expectStatus().isOk().expectBody()
                 .jsonPath("$.user.password").doesNotExist().jsonPath("$.user.passwordHash").doesNotExist();
-        http.get().uri("/api/users").exchange().expectStatus().isOk().expectBody().jsonPath("$.users[0].passwordHash").doesNotExist();
+        http.get().uri("/api/users").exchange().expectStatus().isOk().expectBody().jsonPath("$.pagination.items[0].passwordHash").doesNotExist();
     }
     @Test void passwordChangesRequireCurrentPasswordAndPreservePendingAndActiveStates() throws Exception {
         String id=create("change-password@example.invalid");String original=user(id).getPasswordHash().orElseThrow().value();
-        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Incorrect password 111!","newPassword","Replacement password 456!"))
+        http.put().uri("/api/users/password").bodyValue(Map.of("userId",id,"currentPassword","Incorrect password 111!","newPassword","Replacement password 456!"))
                 .exchange().expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("INVALID_CURRENT_PASSWORD");
         assertEquals(original,user(id).getPasswordHash().orElseThrow().value());
-        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
+        http.put().uri("/api/users/password").bodyValue(Map.of("userId",id,"currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
                 .exchange().expectStatus().isOk().expectHeader().valueEquals("Cache-Control","no-store")
                 .expectBody().jsonPath("$.userId").isEqualTo(id).jsonPath("$.passwordUpdatedAt").exists()
                 .jsonPath("$.passwordHash").doesNotExist().jsonPath("$.password").doesNotExist();
@@ -214,10 +273,10 @@ class UsersFeaturesIT {
         assertEquals(UserStatus.PENDING,user(id).getStatus());
         assertFalse(passwords.matches("Test-only password 123!".toCharArray(),replacement).block());
         assertTrue(passwords.matches("Replacement password 456!".toCharArray(),replacement).block());
-        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
-        http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",readCode())).exchange().expectStatus().isOk();
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",readCode())).exchange().expectStatus().isOk();
         assertEquals(replacement,user(id).getPasswordHash().orElseThrow().value());
-        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Replacement password 456!","newPassword","Second replacement 789!"))
+        http.put().uri("/api/users/password").bodyValue(Map.of("userId",id,"currentPassword","Replacement password 456!","newPassword","Second replacement 789!"))
                 .exchange().expectStatus().isOk();assertEquals(UserStatus.ACTIVE,user(id).getStatus());
     }
     @Test void credentialValidationAndLegacyUsersCannotBypassPasswordProof() {
@@ -227,27 +286,27 @@ class UsersFeaturesIT {
                     .exchange().expectStatus().isBadRequest();
         }
         String id=create("validation@example.invalid");
-        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("newPassword","Replacement password 456!"))
+        http.put().uri("/api/users/password").bodyValue(Map.of("userId",id,"newPassword","Replacement password 456!"))
                 .exchange().expectStatus().isBadRequest();
-        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Test-only password 123!"))
+        http.put().uri("/api/users/password").bodyValue(Map.of("userId",id,"currentPassword","Test-only password 123!","newPassword","Test-only password 123!"))
                 .exchange().expectStatus().isBadRequest();
-        http.put().uri("/api/users/{id}/password",UUID.randomUUID()).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
+        http.put().uri("/api/users/password").bodyValue(Map.of("userId",UUID.randomUUID(),"currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
                 .exchange().expectStatus().isNotFound();
         User legacy=users.save(User.register(UUID.randomUUID(),new Email("legacy@example.invalid"),"Legacy")).block();
-        http.put().uri("/api/users/{id}/password",legacy.getId()).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
+        http.put().uri("/api/users/password").bodyValue(Map.of("userId",legacy.getId(),"currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
                 .exchange().expectStatus().isEqualTo(409);assertTrue(users.findById(legacy.getId()).block().getPasswordHash().isEmpty());
     }
     @Test void restrictedUsersCannotChangeCredentialsAndProfileUpdatesPreserveTheHash() {
         String profile=create("profile-password@example.invalid");String hash=user(profile).getPasswordHash().orElseThrow().value();
         var changedAt=user(profile).getPasswordUpdatedAt();
-        http.put().uri("/api/users/{id}",profile).bodyValue(Map.of("email","new-profile@example.invalid","displayName","Updated Name"))
+        http.put().uri("/api/users/email").bodyValue(Map.of("userId",profile,"email","new-profile@example.invalid"))
                 .exchange().expectStatus().isOk();assertEquals(hash,user(profile).getPasswordHash().orElseThrow().value());
         assertEquals(changedAt,user(profile).getPasswordUpdatedAt());
         for(String action:new String[]{"BLOCK","DEACTIVATE","SCHEDULE"}) {
             String id=create(action.toLowerCase()+"-password@example.invalid");String original=user(id).getPasswordHash().orElseThrow().value();
-            if(action.equals("SCHEDULE")) { http.post().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isAccepted(); }
-            else { http.post().uri("/api/users/{id}/"+action.toLowerCase(java.util.Locale.ROOT),id).exchange().expectStatus().isOk(); }
-            http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
+            if(action.equals("SCHEDULE")) { http.post().uri("/api/users/deletion").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted(); }
+            else { http.post().uri("/api/users/"+action.toLowerCase(java.util.Locale.ROOT)).bodyValue(Map.of("userId",id)).exchange().expectStatus().isOk(); }
+            http.put().uri("/api/users/password").bodyValue(Map.of("userId",id,"currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
                     .exchange().expectStatus().isEqualTo(409);assertEquals(original,user(id).getPasswordHash().orElseThrow().value());
         }
     }
@@ -261,6 +320,6 @@ class UsersFeaturesIT {
     private String readCode() {
         String message=EMAIL_REQUESTS.poll();assertNotNull(message);
         var code=Pattern.compile("verification code is: ([0-9]{8})").matcher(message);assertTrue(code.find());
-        assertTrue(message.contains("/users/verify?userId="));return code.group(1);
+        assertTrue(message.contains("/users/verify?id="));return code.group(1);
     }
 }

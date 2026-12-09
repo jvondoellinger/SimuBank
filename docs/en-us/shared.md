@@ -127,3 +127,7 @@ From the root, `./mvnw clean verify`, or `.\mvnw.cmd clean verify` on Windows, c
 The build produces the `shared` library and the executable application JAR under `application/target/`. After building, start the application with `java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar`.
 
 The documentation defines the agreed contracts. Implementation is delivered in a separate PR.
+
+## Pagination
+
+`shared.pagination.Pagination<T>` is an immutable page with `items`, zero-based `page`, and requested `size`. It copies the item list, requires valid bounds, and rejects more items than the requested size. It does not depend on Spring Data or expose a total-record count.

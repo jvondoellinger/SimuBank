@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.users.application.features.updateuser;
+package com.jvond.simubank.apis.users.application.features.updateuseremail;
 
 import com.jvond.simubank.apis.users.domain.aggregates.User;
 import com.jvond.simubank.apis.users.domain.ports.UserRepository;
@@ -10,18 +10,18 @@ import com.jvond.simubank.apis.users.domain.valueobjects.Email;
 import com.jvond.simubank.apis.users.domain.exceptions.UserEmailAlreadyInUseException;
 
 @Component
-public final class UpdateUserHandler implements CommandHandler<User> {
+public final class UpdateUserEmailHandler implements CommandHandler<User> {
     private final UserRepository users;
-    public UpdateUserHandler(UserRepository users) { this.users = users; }
+    public UpdateUserEmailHandler(UserRepository users) { this.users = users; }
     @Override
     public Mono<User> handle(Command<User> input) {
         return Mono.defer(() -> {
-            UpdateUserCommand command = (UpdateUserCommand) input;
+            UpdateUserEmailCommand command = (UpdateUserEmailCommand) input;
             Email email = new Email(command.email());
             return users.findById(command.userId()).flatMap(user ->
                     (user.getEmail().equals(email) ? Mono.just(false) : users.existsByEmail(email)).flatMap(taken -> {
                         if (taken) { return Mono.error(new UserEmailAlreadyInUseException()); }
-                        user.updateProfile(email, command.displayName());
+                        user.updateEmail(email);
                         return users.save(user);
                     }));
         });

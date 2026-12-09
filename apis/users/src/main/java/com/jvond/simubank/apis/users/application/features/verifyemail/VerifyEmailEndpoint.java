@@ -1,5 +1,5 @@
 package com.jvond.simubank.apis.users.application.features.verifyemail;
-import com.jvond.simubank.apis.users.application.features.dispatch.UserCommandDispatcher;
+import com.jvond.simubank.apis.users.application.dispatch.UserCommandDispatcher;
 import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
 import jakarta.validation.Valid;
 import org.springframework.http.*;
@@ -11,14 +11,14 @@ import java.util.UUID;
 public final class VerifyEmailEndpoint {
     private final UserCommandDispatcher commands;
     public VerifyEmailEndpoint(UserCommandDispatcher commands) { this.commands = commands; }
-    @PostMapping("/api/users/{userId}/email-verifications/confirm")
-    public Mono<ResponseEntity<VerifyEmailResponse>> execute(@PathVariable UUID userId, @Valid @RequestBody Mono<VerifyEmailRequest> request) {
-        return request.map(body -> VerifyEmailMapper.toCommand(userId, body)).flatMap(commands::handle)
+    @PostMapping("/api/users/email-verifications/confirm")
+    public Mono<ResponseEntity<VerifyEmailResponse>> execute(@Valid @RequestBody Mono<VerifyEmailRequest> request) {
+        return request.map(VerifyEmailMapper::toCommand).flatMap(commands::handle)
                 .map(user -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(VerifyEmailMapper.toResponse(user)))
                 .defaultIfEmpty(ResponseEntity.notFound().build());
     }
     @GetMapping(value="/users/verify", produces=MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> form(@RequestParam UUID userId, @RequestParam String code) {
+    public ResponseEntity<String> form(@RequestParam(name="id") UUID userId, @RequestParam String code) {
         if (!code.matches("[0-9]{8}")) { throw new InvalidUserDataException("Verification code must contain exactly 8 digits."); }
         String html = "<!doctype html><html lang=\"en-US\"><head><meta charset=\"UTF-8\"><meta name=\"referrer\" content=\"no-referrer\"><title>Verify your email</title></head>"
                 + "<body><h1>Verify your SimuBank email</h1><form method=\"post\" action=\"/users/verify\">"

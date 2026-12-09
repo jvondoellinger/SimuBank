@@ -34,7 +34,7 @@ Esta é uma verificação estática de dependências compiladas. Não inspeciona
 
 ## Operações tipadas de usuário
 
-`User.requireStatus` recebe `UserOperation`, sem strings ou listas de status nos pontos de chamada. O enum reúne cada operação e os estados que a permitem: `UPDATE_PROFILE`, `ACTIVATE`, `BLOCK`, `UNBLOCK`, `DEACTIVATE`, `SCHEDULE_DELETION` e `CANCEL_DELETION`.
+`User.requireStatus` recebe `UserOperation`, sem strings ou listas de status nos pontos de chamada. O enum reúne cada operação e os estados que a permitem: `UPDATE_EMAIL`, `ACTIVATE`, `BLOCK`, `UNBLOCK`, `DEACTIVATE`, `SCHEDULE_DELETION` e `CANCEL_DELETION`.
 
 O agregado consulta `operation.isAllowedFor(status)` e sinaliza `InvalidUserStateException` se a transição não for permitida. O agendamento de exclusão também passa pela mesma validação. Esse controle trata estados do usuário; permissões do ator que solicita a operação continuam sendo responsabilidade da futura autorização.
 

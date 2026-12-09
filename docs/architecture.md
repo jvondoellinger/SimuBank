@@ -29,6 +29,8 @@ O build é organizado em um POM agregador na raiz, um módulo Maven `shared` par
 apis/
 └── apiExample/
     ├── application/
+    │   ├── dispatch/
+    │   ├── exceptionhandlers/
     │   ├── models/
     │   └── features/
     │       └── featureExample/
@@ -52,7 +54,7 @@ apis/
 
 Os nomes internos ilustram responsabilidades. Não exigem uma classe ou pasta sem uso. As interfaces compartilhadas ficam em `com.jvond.simubank.shared`, organizadas nos pacotes `commands`, `queries` e `repositories`. O mecanismo de registro e despacho ainda não é implementado nesta etapa.
 
-O pacote `application` de cada módulo contém `features` e `models` como irmãos. Ele coordena os casos de uso e seus DTOs; o domínio permanece independente. Esse pacote é diferente do módulo Maven `application`, que inicializa o Spring Boot.
+O pacote `application` de cada módulo contém `features`, `models`, `dispatch` e `exceptionhandlers` como irmãos. Ele coordena os casos de uso e seus DTOs; o domínio permanece independente. Esse pacote é diferente do módulo Maven `application`, que inicializa o Spring Boot.
 
 ## Shared
 

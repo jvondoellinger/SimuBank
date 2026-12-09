@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.users.application.features.support;
+package com.jvond.simubank.apis.users.application.exceptionhandlers;
 import com.jvond.simubank.apis.users.domain.exceptions.*;
 import com.jvond.simubank.shared.exceptions.*;
 import jakarta.validation.ConstraintViolationException;
@@ -11,7 +11,7 @@ import org.springframework.web.server.ServerWebExchange;
 import java.net.URI;
 import java.sql.SQLException;
 @RestControllerAdvice(basePackages="com.jvond.simubank.apis.users.application.features")
-public final class UserApiErrors {
+public final class UserApiExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handle(Exception error, ServerWebExchange exchange) {
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;

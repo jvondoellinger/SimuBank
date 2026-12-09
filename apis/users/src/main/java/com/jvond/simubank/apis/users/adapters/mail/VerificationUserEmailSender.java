@@ -32,7 +32,7 @@ public final class VerificationUserEmailSender implements UserEmailSender {
     public Mono<Void> sendVerification(UUID userId, Email email, String code) {
         return Mono.defer(() -> {
             URI link = UriComponentsBuilder.fromUri(publicBaseUrl).path("/users/verify")
-                    .queryParam("userId", userId).queryParam("code", code).build().toUri();
+                    .queryParam("id", userId).queryParam("code", code).build().toUri();
             return sender.send(new EmailMessage(email.value(), "Verify your SimuBank email",
                     "Your SimuBank verification code is: " + code
                             + "\nThis code expires in 15 minutes and can only be used once.",

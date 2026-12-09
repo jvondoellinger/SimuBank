@@ -29,6 +29,8 @@ The build consists of a root aggregator POM, a Maven `shared` module for common 
 apis/
 └── apiExample/
     ├── application/
+    │   ├── dispatch/
+    │   ├── exceptionhandlers/
     │   ├── models/
     │   └── features/
     │       └── featureExample/
@@ -52,7 +54,7 @@ apis/
 
 Internal names illustrate responsibilities. They do not require unused classes or directories. Shared interfaces are in `com.jvond.simubank.shared`, organized into `commands`, `queries`, and `repositories`. Handler registration and dispatch are not implemented at this stage.
 
-Each module's `application` package contains sibling `features` and `models` packages. It coordinates use cases and their DTOs while the domain stays independent. This package is distinct from the `application` Maven module that bootstraps Spring Boot.
+Each module's `application` package contains sibling `features`, `models`, `dispatch`, and `exceptionhandlers` packages. It coordinates use cases and their DTOs while the domain stays independent. This package is distinct from the `application` Maven module that bootstraps Spring Boot.
 
 ## Shared
 
