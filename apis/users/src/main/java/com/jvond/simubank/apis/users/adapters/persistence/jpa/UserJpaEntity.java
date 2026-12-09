@@ -59,6 +59,12 @@ public class UserJpaEntity {
     @Column(name = "status_before_deletion", length = 32)
     UserStatus statusBeforeDeletion;
 
+    @Column(name = "password_hash", length = 512)
+    String passwordHash;
+
+    @Column(name = "password_updated_at", columnDefinition = "datetime(6)")
+    Instant passwordUpdatedAt;
+
     @Version
     @Column(nullable = false)
     Long version;

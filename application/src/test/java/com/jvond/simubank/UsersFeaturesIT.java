@@ -53,6 +53,7 @@ class UsersFeaturesIT {
     @Autowired UserDeletionRepository deletions;
     @Autowired EmailVerificationRepository verifications;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.jvond.simubank.shared.passwords.PasswordHasher passwords;
     private WebTestClient http;
     @BeforeEach void setup() throws Exception {
         jdbc.update("DELETE FROM users");
@@ -116,8 +117,8 @@ class UsersFeaturesIT {
     }
     @Test void queriesValidationStatusAndCancellationFollowLifecycleRules() {
         String id=create("lifecycle@example.com");
-        http.post().uri("/api/users").bodyValue(Map.of("email","LIFECYCLE@example.com","displayName","Duplicate")).exchange().expectStatus().isEqualTo(409);
-        http.post().uri("/api/users").bodyValue(Map.of("email","invalid","displayName","Name")).exchange().expectStatus().isBadRequest();
+        http.post().uri("/api/users").bodyValue(Map.of("email","LIFECYCLE@example.com","displayName","Duplicate","password","Test-only password 123!")).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users").bodyValue(Map.of("email","invalid","displayName","Name","password","Test-only password 123!")).exchange().expectStatus().isBadRequest();
         http.get().uri("/api/users/by-email?email=LIFECYCLE@example.com").exchange().expectStatus().isOk().expectBody().jsonPath("$.user.id").isEqualTo(id);
         http.get().uri("/api/users/email-availability?email=lifecycle@example.com").exchange().expectStatus().isOk().expectBody().jsonPath("$.available").isEqualTo(false);
         http.get().uri("/api/users?status=PENDING&page=0&size=1").exchange().expectStatus().isOk().expectBody().jsonPath("$.users.length()").isEqualTo(1);
@@ -135,8 +136,8 @@ class UsersFeaturesIT {
         http.post().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isAccepted();
         http.post().uri("/internal/users/deletions/process").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(0);
         Instant now=Instant.now().minusSeconds(1);Instant requested=now.minus(User.DELETION_DELAY);
-        jdbc.update("UPDATE users SET created_at=?, updated_at=?, deletion_requested_at=?, deletion_scheduled_at=? WHERE id=UUID_TO_BIN(?)",
-                java.sql.Timestamp.from(requested.minusSeconds(1)),java.sql.Timestamp.from(requested),java.sql.Timestamp.from(requested),java.sql.Timestamp.from(now),id);
+        jdbc.update("UPDATE users SET created_at=?, updated_at=?, deletion_requested_at=?, deletion_scheduled_at=?, password_updated_at=? WHERE id=UUID_TO_BIN(?)",
+                java.sql.Timestamp.from(requested.minusSeconds(1)),java.sql.Timestamp.from(requested),java.sql.Timestamp.from(requested),java.sql.Timestamp.from(now),java.sql.Timestamp.from(requested),id);
         http.post().uri("/internal/users/deletions/process").bodyValue(Map.of("batchSize",1)).exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(1);
         assertNull(user(id));assertNull(verifications.findByUserId(UUID.fromString(id)).block());
         http.post().uri("/internal/users/deletions/process").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(0);
@@ -145,14 +146,74 @@ class UsersFeaturesIT {
     @Test void cancellationMakesPreviouslySelectedCandidateIneligibleForPhysicalDeletion() {
         Instant due=Instant.now().minusSeconds(1);Instant requested=due.minus(User.DELETION_DELAY);
         User saved=users.save(User.restore(new UserState(UUID.randomUUID(),new Email("race@example.com"),"Race",UserStatus.DELETION_SCHEDULED,
-                requested.minusSeconds(1),requested,null,requested,due,null,UserStatus.PENDING,null))).block();
+                requested.minusSeconds(1),requested,null,requested,due,null,UserStatus.PENDING,null, null, null))).block();
         User stale=deletions.findDueForDeletion(10).blockFirst();
         saved.cancelDeletion();users.save(saved).block();
         assertFalse(deletions.deleteIfDue(stale).block()); assertNotNull(users.findById(saved.getId()).block());
     }
+    @Test void registrationPersistsOnlyEncodedCredentialsAndResponsesNeverExposeThem() {
+        String id=create("credentials@example.invalid");
+        var saved=user(id);String encoded=saved.getPasswordHash().orElseThrow().value();
+        assertTrue(encoded.contains("$argon2id$"));assertNotEquals("Test-only password 123!",encoded);
+        assertTrue(passwords.matches("Test-only password 123!".toCharArray(),encoded).block());
+        assertEquals(encoded,jdbc.queryForObject("SELECT password_hash FROM users WHERE id=UUID_TO_BIN(?)",String.class,id));
+        http.get().uri("/api/users/{id}",id).exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.user.password").doesNotExist().jsonPath("$.user.passwordHash").doesNotExist();
+        http.get().uri("/api/users").exchange().expectStatus().isOk().expectBody().jsonPath("$.users[0].passwordHash").doesNotExist();
+    }
+    @Test void passwordChangesRequireCurrentPasswordAndPreservePendingAndActiveStates() throws Exception {
+        String id=create("change-password@example.invalid");String original=user(id).getPasswordHash().orElseThrow().value();
+        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Incorrect password 111!","newPassword","Replacement password 456!"))
+                .exchange().expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("INVALID_CURRENT_PASSWORD");
+        assertEquals(original,user(id).getPasswordHash().orElseThrow().value());
+        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
+                .exchange().expectStatus().isOk().expectHeader().valueEquals("Cache-Control","no-store")
+                .expectBody().jsonPath("$.userId").isEqualTo(id).jsonPath("$.passwordUpdatedAt").exists()
+                .jsonPath("$.passwordHash").doesNotExist().jsonPath("$.password").doesNotExist();
+        String replacement=user(id).getPasswordHash().orElseThrow().value();assertNotEquals(original,replacement);
+        assertEquals(UserStatus.PENDING,user(id).getStatus());
+        assertFalse(passwords.matches("Test-only password 123!".toCharArray(),replacement).block());
+        assertTrue(passwords.matches("Replacement password 456!".toCharArray(),replacement).block());
+        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",readCode())).exchange().expectStatus().isOk();
+        assertEquals(replacement,user(id).getPasswordHash().orElseThrow().value());
+        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Replacement password 456!","newPassword","Second replacement 789!"))
+                .exchange().expectStatus().isOk();assertEquals(UserStatus.ACTIVE,user(id).getStatus());
+    }
+    @Test void credentialValidationAndLegacyUsersCannotBypassPasswordProof() {
+        http.post().uri("/api/users").bodyValue(Map.of("email","missing-password@example.invalid","displayName","User")).exchange().expectStatus().isBadRequest();
+        for(String value:new String[]{"short"," ".repeat(15),"x".repeat(129)}) {
+            http.post().uri("/api/users").bodyValue(Map.of("email","invalid-password@example.invalid","displayName","User","password",value))
+                    .exchange().expectStatus().isBadRequest();
+        }
+        String id=create("validation@example.invalid");
+        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("newPassword","Replacement password 456!"))
+                .exchange().expectStatus().isBadRequest();
+        http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Test-only password 123!"))
+                .exchange().expectStatus().isBadRequest();
+        http.put().uri("/api/users/{id}/password",UUID.randomUUID()).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
+                .exchange().expectStatus().isNotFound();
+        User legacy=users.save(User.register(UUID.randomUUID(),new Email("legacy@example.invalid"),"Legacy")).block();
+        http.put().uri("/api/users/{id}/password",legacy.getId()).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
+                .exchange().expectStatus().isEqualTo(409);assertTrue(users.findById(legacy.getId()).block().getPasswordHash().isEmpty());
+    }
+    @Test void restrictedUsersCannotChangeCredentialsAndProfileUpdatesPreserveTheHash() {
+        String profile=create("profile-password@example.invalid");String hash=user(profile).getPasswordHash().orElseThrow().value();
+        var changedAt=user(profile).getPasswordUpdatedAt();
+        http.put().uri("/api/users/{id}",profile).bodyValue(Map.of("email","new-profile@example.invalid","displayName","Updated Name"))
+                .exchange().expectStatus().isOk();assertEquals(hash,user(profile).getPasswordHash().orElseThrow().value());
+        assertEquals(changedAt,user(profile).getPasswordUpdatedAt());
+        for(String action:new String[]{"BLOCK","DEACTIVATE","SCHEDULE"}) {
+            String id=create(action.toLowerCase()+"-password@example.invalid");String original=user(id).getPasswordHash().orElseThrow().value();
+            if(action.equals("SCHEDULE")) { http.post().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isAccepted(); }
+            else { http.patch().uri("/api/users/{id}/status",id).bodyValue(Map.of("action",action)).exchange().expectStatus().isOk(); }
+            http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
+                    .exchange().expectStatus().isEqualTo(409);assertEquals(original,user(id).getPasswordHash().orElseThrow().value());
+        }
+    }
     private String create(String email) {
-        var result=http.post().uri("/api/users").bodyValue(Map.of("email",email,"displayName","Test User")).exchange().expectStatus().isCreated()
-                .expectBody().jsonPath("$.user.status").isEqualTo("PENDING").returnResult();
+        var result=http.post().uri("/api/users").bodyValue(Map.of("email",email,"displayName","Test User","password","Test-only password 123!")).exchange().expectStatus().isCreated()
+                .expectBody().jsonPath("$.user.status").isEqualTo("PENDING").jsonPath("$.user.passwordHash").doesNotExist().jsonPath("$.user.password").doesNotExist().returnResult();
         var match=Pattern.compile("\"id\":\"([^\"]+)\"").matcher(new String(result.getResponseBody(),java.nio.charset.StandardCharsets.UTF_8));
         assertTrue(match.find()); return match.group(1);
     }

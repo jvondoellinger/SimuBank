@@ -16,6 +16,8 @@ import com.jvond.simubank.apis.users.features.verifyemail.VerifyEmailHandler;
 import com.jvond.simubank.apis.users.features.verifyemail.VerifyEmailCommand;
 import com.jvond.simubank.apis.users.features.processdeletions.ProcessDeletionsHandler;
 import com.jvond.simubank.apis.users.features.processdeletions.ProcessDeletionsCommand;
+import com.jvond.simubank.apis.users.features.changeuserpassword.ChangeUserPasswordCommand;
+import com.jvond.simubank.apis.users.features.changeuserpassword.ChangeUserPasswordHandler;
 import com.jvond.simubank.shared.commands.Command;
 import com.jvond.simubank.shared.commands.CommandHandler;
 import com.jvond.simubank.shared.exceptions.CommandExecutionException;
@@ -25,8 +27,9 @@ import org.springframework.stereotype.Component;
 @Component
 public final class UserCommandDispatcher {
     private final java.util.Map<Class<?>, CommandHandler<?>> handlers;
-    public UserCommandDispatcher(CreateUserHandler createUser, UpdateUserHandler updateUser, ChangeUserStatusHandler changeUserStatus, ScheduleDeletionHandler scheduleDeletion, CancelDeletionHandler cancelDeletion, RequestVerificationHandler requestVerification, VerifyEmailHandler verifyEmail, ProcessDeletionsHandler processDeletions) {
-        handlers = java.util.Map.of(CreateUserCommand.class, createUser,
+    public UserCommandDispatcher(CreateUserHandler createUser, UpdateUserHandler updateUser, ChangeUserStatusHandler changeUserStatus, ScheduleDeletionHandler scheduleDeletion, CancelDeletionHandler cancelDeletion, RequestVerificationHandler requestVerification, VerifyEmailHandler verifyEmail, ProcessDeletionsHandler processDeletions, ChangeUserPasswordHandler changeUserPassword) {
+        handlers = java.util.Map.of(ChangeUserPasswordCommand.class, changeUserPassword,
+                CreateUserCommand.class, createUser,
                 UpdateUserCommand.class, updateUser,
                 ChangeUserStatusCommand.class, changeUserStatus,
                 ScheduleDeletionCommand.class, scheduleDeletion,

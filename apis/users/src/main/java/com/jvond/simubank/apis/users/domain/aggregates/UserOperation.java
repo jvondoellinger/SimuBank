@@ -9,6 +9,8 @@ import java.util.Set;
  * <p><strong>pt-BR:</strong> Operações do ciclo de vida do usuário e os estados que as permitem.</p>
  */
 public enum UserOperation {
+    CREATE_PASSWORD(UserStatus.PENDING, UserStatus.ACTIVE),
+    CHANGE_PASSWORD(UserStatus.PENDING, UserStatus.ACTIVE),
     UPDATE_PROFILE(UserStatus.PENDING, UserStatus.ACTIVE),
     ACTIVATE(UserStatus.PENDING, UserStatus.INACTIVE),
     BLOCK(UserStatus.PENDING, UserStatus.ACTIVE),

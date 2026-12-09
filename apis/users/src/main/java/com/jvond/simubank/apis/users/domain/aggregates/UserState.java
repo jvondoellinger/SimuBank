@@ -2,6 +2,7 @@ package com.jvond.simubank.apis.users.domain.aggregates;
 
 import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
 import com.jvond.simubank.apis.users.domain.valueobjects.Email;
+import com.jvond.simubank.apis.users.domain.valueobjects.PasswordHash;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -13,13 +14,18 @@ import java.util.UUID;
 public record UserState(UUID id, Email email, String displayName, UserStatus status,
                         Instant createdAt, Instant updatedAt, Instant deactivatedAt,
                         Instant deletionRequestedAt, Instant deletionScheduledAt,
-                        UserStatus statusBeforeBlocking, UserStatus statusBeforeDeletion, Long version) {
+                        UserStatus statusBeforeBlocking, UserStatus statusBeforeDeletion, Long version,
+                        PasswordHash passwordHash, Instant passwordUpdatedAt) {
 
     public UserState {
         if (id == null || email == null || displayName == null || displayName.isBlank()
                 || displayName.strip().length() > 100 || status == null || createdAt == null
                 || updatedAt == null || updatedAt.isBefore(createdAt) || (version != null && version < 0)) {
             throw new InvalidUserDataException("Persisted user identity, timestamps, status, and version must be valid.");
+        }
+        if ((passwordHash == null) != (passwordUpdatedAt == null)
+                || (passwordUpdatedAt != null && (passwordUpdatedAt.isBefore(createdAt) || passwordUpdatedAt.isAfter(updatedAt)))) {
+            throw new InvalidUserDataException("Password hash and timestamp must be paired and within the user's history.");
         }
         displayName = displayName.strip();
         if (deactivatedAt != null && (deactivatedAt.isBefore(createdAt) || deactivatedAt.isAfter(updatedAt))) {

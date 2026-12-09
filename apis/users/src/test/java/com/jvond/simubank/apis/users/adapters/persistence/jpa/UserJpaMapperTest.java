@@ -36,7 +36,7 @@ class UserJpaMapperTest {
         Instant requested = Instant.parse("2026-01-01T00:00:00.123456789Z");
         User user = User.restore(new UserState(UUID.randomUUID(), new Email("user@example.com"), "Test User",
                 UserStatus.DELETION_SCHEDULED, requested, requested, null, requested,
-                requested.plus(User.DELETION_DELAY), null, UserStatus.PENDING, 0L));
+                requested.plus(User.DELETION_DELAY), null, UserStatus.PENDING, 0L, null, null));
 
         UserJpaEntity entity = UserJpaMapper.toEntity(user);
         assertEquals(requested.truncatedTo(ChronoUnit.MICROS), entity.deletionRequestedAt);
