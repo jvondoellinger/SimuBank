@@ -89,17 +89,15 @@ O cancelamento não é uma garantia de rollback do JDBC: uma gravação iniciada
 
 ## Executar localmente
 
-Copie `.env.example` para `.env` e substitua os valores de senha. O arquivo `.env` é ignorado pelo Git. Com Docker disponível:
+Copie `.env.example` para `.env` e forneça o usuário e as senhas obrigatórios do banco. O arquivo `.env` é ignorado pelo Git. Com Docker disponível:
 
 ```powershell
 docker compose --env-file .env up -d mysql
 ```
 
-O Compose usa o `.env` para o container, mas não exporta essas variáveis para o processo Java. Na sessão que inicia a aplicação, defina a senha escolhida e os demais valores que tiver alterado:
+O Compose usa o `.env` para o container, mas não exporta essas variáveis para o processo Java. Na sessão que inicia a aplicação, forneça usuário/senha de banco e todas as [variáveis obrigatórias do SimpleMail](users-features.md) por variáveis de ambiente:
 
 ```powershell
-$env:MYSQL_PASSWORD = 'sua-senha-local'
-$env:USERS_VERIFICATION_SECRET = 'substitua-por-um-segredo-aleatorio-de-pelo-menos-32-caracteres'
 .\mvnw.cmd package '-DskipTests' '-DskipITs'
 java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 ```
@@ -109,7 +107,7 @@ java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 | `MYSQL_HOST` | `localhost`. |
 | `MYSQL_PORT` | `3306`. |
 | `MYSQL_DATABASE` | `simubank`. |
-| `MYSQL_USERNAME` | `simubank`. |
+| `MYSQL_USERNAME` | Obrigatório, sem valor padrão. |
 | `MYSQL_PASSWORD` | Defina a senha do usuário da aplicação. |
 | `MYSQL_ROOT_PASSWORD` | Usada apenas pelo Compose para criar o banco. |
 | `MYSQL_URL` | Opcional; substitui a URL JDBC montada com host, porta e banco. |
@@ -129,4 +127,4 @@ Os testes unitários verificam delegação, execução fora das threads reativas
 
 Referências: [Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/), [Reactor e chamadas bloqueantes](https://projectreactor.io/docs/core/release/reference/faq.html#faq.wrap-blocking), [logging do Spring Boot](https://docs.spring.io/spring-boot/how-to/logging.html) e [MySQL no Testcontainers](https://java.testcontainers.org/modules/databases/mysql/).
 
-Veja [Configuração SMTP e webhook de exclusão](users-features.md) para o segredo obrigatório de verificação, Mailpit e processamento limitado.
+Veja [Configuração SimpleMail e webhook de exclusão](users-features.md) para o segredo obrigatório de verificação, credenciais somente por ambiente e processamento limitado.

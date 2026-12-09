@@ -6,7 +6,7 @@
 
 Cada caso de uso fica em `apis/users/.../features/<feature>/`, com endpoint, request/response próprios, mapper, comando ou query e seu handler. `UserCommandDispatcher` e `UserQueryDispatcher` encaminham o contrato compartilhado ao handler registrado. Todos os handlers retornam `Mono<T>`; a listagem retorna `Mono<List<User>>` e o mapper produz o DTO HTTP.
 
-O domínio contém as regras de ciclo de vida e de verificação. Features usam portas; adapters de persistência, SMTP e geração de códigos implementam essas portas. A pasta `adapters.persistence.jpa` contém apenas os detalhes JPA usados pelos adapters em `adapters.persistence`. As chamadas JPA e SMTP são bloqueantes e executadas em schedulers limitados próprios, fora das threads do WebFlux.
+O domínio contém as regras de ciclo de vida e de verificação. Features usam portas; adapters de persistência, API HTTP do SimpleMail e geração de códigos implementam essas portas. A pasta `adapters.persistence.jpa` contém apenas os detalhes JPA usados pelos adapters em `adapters.persistence`. As chamadas JPA são bloqueantes e executadas em scheduler limitado próprio, fora das threads do WebFlux. O SimpleMail usa `WebClient` reativo, com timeout configurável e sem scheduler de e-mail bloqueante.
 
 Esta etapa não implementa autenticação, conforme o escopo combinado.
 
@@ -31,12 +31,12 @@ Esta etapa não implementa autenticação, conforme o escopo combinado.
 
 Respostas de usuário contêm identidade, e-mail, nome de exibição, status, datas e versão. Elas não expõem histórico interno de status nem códigos ou resumos de verificação. A listagem é paginada no banco; não inclui total de registros.
 
-Não existe rota para exclusão imediata nem ação HTTP `ACTIVATE`. Uma consulta sem resultado termina normalmente no repositório; o endpoint individual responde `404`. E-mails duplicados e conflitos de estado/versão retornam `409`; entradas inválidas, `400`; falhas técnicas de banco ou SMTP, `503`. Erros usam `ProblemDetail`, sem mensagens brutas de dependências.
+Não existe rota para exclusão imediata nem ação HTTP `ACTIVATE`. Uma consulta sem resultado termina normalmente no repositório; o endpoint individual responde `404`. E-mails duplicados e conflitos de estado/versão retornam `409`; entradas inválidas, `400`; falhas técnicas de banco ou provedor de e-mail, `503`. Erros usam `ProblemDetail`, sem mensagens brutas de dependências.
 
 ## Confirmação de e-mail
 
 1. Crie o usuário. Ele começa como `PENDING`, sem acesso.
-2. Solicite a verificação na rota correspondente. O SMTP envia o código e uma URL com UUID do usuário e código.
+2. Solicite a verificação na rota correspondente. O SimpleMail recebe o código e uma URL com UUID do usuário e código.
 3. Envie o código para a rota de confirmação ou abra a URL e confirme no formulário. Somente a confirmação válida muda o usuário para `ACTIVE`.
 
 O código é uma string de **oito dígitos**, preservando zeros à esquerda, gerada com `SecureRandom`. Vale por 15 minutos, com no máximo cinco tentativas incorretas e intervalo mínimo de um minuto entre envios. Após atingir o limite, novo envio só é permitido quando o desafio expirar. Expirado ou já consumido retorna `410`; limite de tentativas ou de reenvio retorna `429`. Um novo envio substitui o desafio anterior.
@@ -45,7 +45,7 @@ O banco armazena somente HMAC-SHA-256 vinculado ao UUID, e-mail canônico e cód
 
 Somente usuários `PENDING` ou `INACTIVE` podem solicitar e confirmar a verificação. Bloqueio e exclusão agendada impedem ativação. Alterar o e-mail de um usuário ativo exige nova verificação e invalida o desafio ligado ao endereço anterior. Desbloquear preserva o estado anterior, sem ativação implícita.
 
-A persistência de tentativa incorreta é confirmada antes do erro HTTP. Ativar o usuário e consumir o desafio ocorrem na mesma transação, com controle de versão para impedir reutilização e atualizações concorrentes perdidas. O envio SMTP acontece depois de persistir o desafio; em falha de entrega, a rota retorna `503` e um novo pedido respeita o intervalo de reenvio. Não há fila ou outbox de e-mail nesta etapa.
+A persistência de tentativa incorreta é confirmada antes do erro HTTP. Ativar o usuário e consumir o desafio ocorrem na mesma transação, com controle de versão para impedir reutilização e atualizações concorrentes perdidas. A requisição HTTP acontece depois de persistir o desafio; rejeição pelo provedor ou falha de comunicação retorna `503` e um novo pedido respeita o intervalo de reenvio. Não há fila ou outbox de e-mail nesta etapa.
 
 Abrir o link com `GET` não modifica estado: leitores automáticos de e-mail não consomem o código. A página e a resposta de confirmação usam `Cache-Control: no-store` e `Referrer-Policy: no-referrer`.
 
@@ -64,31 +64,35 @@ A exclusão é um comando condicional JPA que revalida UUID, versão, status e p
 
 A resposta contém `scanned`, `deleted`, `skipped`, `failed` e `batchLimitReached`. Lote cheio indica que outra chamada pode ser necessária; não garante que existam mais itens. Falhas individuais não impedem os demais itens e geram `503` com contagens; o chamador pode repetir. Erro ao selecionar candidatos também gera `503`. Nenhum agendador ou broker é iniciado pela aplicação nesta etapa.
 
-## SMTP e execução local
+## SimpleMail e variáveis de ambiente
 
-Com Docker e `.env` preparado conforme [Persistência](users-persistence.md):
+`SimpleMailUserEmailSender` implementa `UserEmailSender` pela [API HTTP do SimpleMail](https://www.simplemail.dev/). Os exemplos públicos documentam requisições JSON `POST` autenticadas pelo header `token`. O adapter envia `recipient`, `sender`, `subject`, `dev_mode` e `variables` do template, incluindo o código em `body_text` e o link de confirmação em `cta_url`. Nenhum SDK Java é presumido: a integração usa Spring WebClient.
+
+Configure em `SIMPLEMAIL_API_URL` o endpoint exato disponibilizado pela sua conta SimpleMail; o exemplo público usa um placeholder para esse endereço. Nenhum endpoint inventado ou dado real da conta fica no código. Resposta `2xx` indica aceitação da requisição, não entrega confirmada na caixa de entrada. Status diferente de `2xx`, timeout e falha de conexão retornam `503` sanitizado. Corpos de resposta e mensagens de exceptions do provedor são descartados; não há repetição automática, evitando envios duplicados.
+
+| Variável | Uso |
+| --- | --- |
+| `SIMPLEMAIL_API_URL` | Obrigatório, endpoint exato da API disponibilizado pela sua conta. |
+| `SIMPLEMAIL_API_KEY` | Obrigatória, chave privada enviada somente pelo header `token`. |
+| `SIMPLEMAIL_SENDER_EMAIL` | Obrigatório, remetente configurado no provedor. |
+| `USERS_PUBLIC_BASE_URL` | Obrigatória, URL pública da aplicação usada nos links de confirmação. |
+| `USERS_VERIFICATION_SECRET` | Obrigatório, pelo menos 32 caracteres. Alterá-lo invalida os resumos de verificação existentes. |
+| `SIMPLEMAIL_DEV_MODE` | Padrão `false`. Configure explicitamente para usar o modo de desenvolvimento do provedor. |
+| `SIMPLEMAIL_TIMEOUT` | Duração positiva; padrão `5s`. |
+
+Endpoint, chave, remetente, URL pública e segredo de verificação não possuem valores padrão na aplicação. Valores vazios ou ausentes impedem a inicialização. URLs remotas exigem HTTPS e rejeitam credenciais embutidas, query e fragmento. HTTP é permitido somente em servidores de desenvolvimento/teste em loopback.
+
+Forneça os valores no ambiente da aplicação, preferencialmente pelo gerenciador de segredos da plataforma de deploy. `.env.example` lista os nomes com campos sensíveis vazios; `.env` e `.env.*` continuam ignorados pelo Git. Compose não exporta `.env` para o processo Java. Usuário e senhas de banco também devem vir de variáveis de ambiente, sem credenciais padrão.
+
+Para execução local, inicie o MySQL com `docker compose --env-file .env up -d mysql`, configure as variáveis obrigatórias no ambiente do processo Java e execute:
 
 ```powershell
-docker compose --env-file .env up -d mysql mailpit
-$env:MYSQL_PASSWORD = 'sua-senha-local'
-$env:USERS_VERIFICATION_SECRET = 'substitua-por-um-segredo-aleatorio-de-pelo-menos-32-caracteres'
 .\mvnw.cmd package '-DskipTests' '-DskipITs'
 java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 ```
 
-Compose não exporta `.env` para o processo Java: configure também no ambiente da aplicação as variáveis alteradas. Mailpit recebe SMTP em `localhost:1025` e permite ler os e-mails em `http://localhost:8025`. Suas portas ficam restritas a `127.0.0.1`.
-
-| Variável | Uso |
-| --- | --- |
-| `USERS_VERIFICATION_SECRET` | Obrigatório, pelo menos 32 caracteres. Alterá-lo invalida códigos emitidos com o segredo anterior. |
-| `USERS_EMAIL_FROM` | Remetente; padrão `no-reply@simubank.local`. |
-| `USERS_PUBLIC_BASE_URL` | URL pública usada nos links; padrão `http://localhost:8080`. |
-| `SMTP_HOST`, `SMTP_PORT` | Padrões `localhost`, `1025`. |
-| `SMTP_USERNAME`, `SMTP_PASSWORD` | Credenciais do servidor configurado; vazias por padrão. |
-| `SMTP_AUTH`, `SMTP_STARTTLS` | `false` por padrão para Mailpit; configure conforme seu provedor. |
-
-Conexão, leitura e escrita SMTP têm timeout de cinco segundos. Configure um servidor SMTP real para entrega externa. Logs SLF4J/Log4j2 registram início, conclusão, ausência, cancelamento e falha conforme a operação, sem e-mail, código, URL de confirmação ou mensagem bruta da dependência.
+SMTP e Mailpit deixam de fazer parte da aplicação. Logs do adapter de e-mail contêm somente provedor, identificador da operação, resultado (`started`, `accepted`, `failed`, `cancelled`) e classe do erro. Não contêm chaves, endereços, códigos, links de confirmação, payloads ou corpos de resposta do provedor. Logs do cliente HTTP e dos codecs são desabilitados na configuração Log4j2 fornecida. Cancelar uma assinatura não revoga uma requisição já aceita pelo provedor.
 
 ## Verificação
 
-Execute `.\mvnw.cmd clean verify` com Java 21 e Docker. Os testes usam bancos MySQL e Mailpit isolados por Testcontainers. Cobrem rotas HTTP, entrega SMTP, estado inicial pendente, confirmação e reutilização, tentativas e expiração, mudança de e-mail, consultas, conflitos, agendamento, cancelamento concorrente, exclusão física e cascata, rollback de ativação com versão obsoleta e isolamento do domínio.
+Execute `.\mvnw.cmd clean verify` com Java 21 e Docker. Os testes usam MySQL isolado por Testcontainers e um servidor HTTP no processo simulando o contrato documentado do SimpleMail; não enviam e-mails reais nem usam credenciais reais. Cobrem rotas HTTP, requisições HTTP ao provedor, estado inicial pendente, confirmação e reutilização, tentativas e expiração, mudança de e-mail, consultas, conflitos, agendamento, cancelamento concorrente, exclusão física e cascata, rollback de ativação com versão obsoleta isolamento do domínio, mapeamento do header/payload e ausência de valores sensíveis nos erros e logs de e-mail. A entrega real com uma conta SimpleMail configurada deve ser validada separadamente.

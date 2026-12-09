@@ -89,17 +89,15 @@ Cancellation does not guarantee JDBC rollback: an initiated write may complete a
 
 ## Run locally
 
-Copy `.env.example` to `.env` and replace the password values. Git ignores `.env`. With Docker available:
+Copy `.env.example` to `.env` and supply the required database username and passwords. Git ignores `.env`. With Docker available:
 
 ```powershell
 docker compose --env-file .env up -d mysql
 ```
 
-Compose uses `.env` for the container but does not export those variables to the Java process. In the session starting the application, set the chosen password and any other values you changed:
+Compose uses `.env` for the container but does not export those variables to the Java process. In the session starting the application, supply the database username/password and all required [SimpleMail variables](users-features.md) through environment variables:
 
 ```powershell
-$env:MYSQL_PASSWORD = 'your-local-password'
-$env:USERS_VERIFICATION_SECRET = 'replace-with-a-random-secret-of-at-least-32-characters'
 .\mvnw.cmd package '-DskipTests' '-DskipITs'
 java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 ```
@@ -109,7 +107,7 @@ java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 | `MYSQL_HOST` | `localhost`. |
 | `MYSQL_PORT` | `3306`. |
 | `MYSQL_DATABASE` | `simubank`. |
-| `MYSQL_USERNAME` | `simubank`. |
+| `MYSQL_USERNAME` | Required, no default. |
 | `MYSQL_PASSWORD` | Set the application user's password. |
 | `MYSQL_ROOT_PASSWORD` | Used only by Compose to create the database. |
 | `MYSQL_URL` | Optional; overrides the JDBC URL built from host, port, and database. |
@@ -129,4 +127,4 @@ Unit tests cover delegation, execution outside reactive threads, logs, normal ab
 
 References: [Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/), [Reactor and blocking calls](https://projectreactor.io/docs/core/release/reference/faq.html#faq.wrap-blocking), [Spring Boot logging](https://docs.spring.io/spring-boot/how-to/logging.html), and [Testcontainers MySQL](https://java.testcontainers.org/modules/databases/mysql/).
 
-See [SMTP configuration and the deletion webhook](users-features.md) for the required verification secret, Mailpit, and bounded processing.
+See [SimpleMail configuration and the deletion webhook](users-features.md) for the required verification secret, environment-only credentials, and bounded processing.
