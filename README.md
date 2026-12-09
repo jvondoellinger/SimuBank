@@ -12,6 +12,7 @@ A arquitetura proposta combina **Domain-Driven Design (DDD), Ports and Adapters,
 - [Arquitetura e organização dos módulos](docs/architecture.md)
 - [Fluxo e organização de uma feature](docs/features.md)
 - [Contratos do módulo compartilhado](docs/shared.md)
+- [E-mail transacional com SendPulse SMTP](docs/sendpulse.md)
 - [Hash de senhas com Argon2id](docs/password-hashing.md)
 - [Senhas nas features de usuários](docs/users-passwords.md)
 - [Core do módulo de usuários](docs/users.md)

@@ -4,7 +4,7 @@
 
 ## Responsibility and dependencies
 
-`shared` is a Maven module for common contracts. The Spring Boot application is in `application` and depends on `shared`. Contracts use Java and Reactor. The module also includes the reusable SimpleMail adapter, with Spring WebClient and SLF4J, plus Argon2id password hashing through Spring Security Crypto and Bouncy Castle. Contracts remain separate from the provider implementation, and shared has no dependency on business modules.
+`shared` is a Maven module for common contracts. The Spring Boot application is in `application` and depends on `shared`. Contracts use Java and Reactor. The module also includes the reusable SendPulse SMTP adapter, with Spring Mail and SLF4J, plus Argon2id password hashing through Spring Security Crypto and Bouncy Castle. Contracts remain separate from the provider implementation, and shared has no dependency on business modules.
 
 Contracts include five interfaces in the agreed order: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>`, and `BaseRepository<T, Id>`, plus read, write, command execution, and query execution exceptions. Shared email delivery adds `EmailSender`, `EmailMessage`, and `EmailDeliveryException`.
 
@@ -89,25 +89,13 @@ A missing record makes `findById` and the query handler complete with `Mono.empt
 
 ## Shared email delivery
 
-`shared.email.EmailSender` is the generic port consumed by any module:
+`shared.email.EmailSender.send(EmailMessage)` returns `Mono<Void>`. `EmailMessage` requires recipient, subject, and body, and supports optional application and action URLs. Its contents are provider-independent and its string representation is redacted.
 
-```java
-public interface EmailSender {
-    Mono<Void> send(EmailMessage message);
-}
-```
+`shared.adapters.email.sendpulse.SendPulseEmailSender` implements the port using Spring Mail/Jakarta Mail and authenticated SMTP. `SendPulseProperties` contains validated settings in one immutable, redacted object; `SendPulseConfiguration` registers it, configures TLS and socket timeouts, and creates a bounded mail scheduler. Blocking SMTP runs outside reactive event-loop threads. Other modules do not import the provider implementation, and architecture tests preserve shared's independence from business modules.
 
-`EmailMessage` contains `recipient`, `subject`, and `body`, with optional `applicationUrl`, `actionText`, and `actionUrl`. The three-argument constructor supports messages without an action. Action text and URL must be supplied together. The model knows nothing about users, verification codes, or the provider. It validates required fields, rejects control characters in headers and credentials in URLs; its `toString()` representation redacts the contents.
+`EmailDeliveryException` represents sanitized technical failure without raw SMTP details or cause. Completion means server acceptance, not inbox delivery. The user-specific `VerificationUserEmailSender` composes its code, text, and link before delegating to the shared port. Public verification URLs still use `USERS_PUBLIC_BASE_URL`.
 
-`shared.configs.SimpleMailProperties` groups the endpoint, API key, sender, development mode, and timeout into one immutable object bound with `@ConfigurationProperties("shared.email.simplemail")`. `SimpleMailConfiguration` registers it with Spring. The adapter constructor receives only `WebClient.Builder` and `SimpleMailProperties`; it does not bind individual properties. Validation occurs when the configuration object is created, and its `toString()` hides all values. Environment variable names and required credentials remain unchanged.
-
-The implementation is explicitly `shared.adapters.email.simplemail.SimpleMailEmailSender`. It maps messages to the SimpleMail HTTP contract, performs reactive delivery, and keeps authentication, timeout, failure translation, and logging in shared. It depends on neither `apis.users` nor any other business module. An architecture test prevents dependencies from shared to `apis`.
-
-`shared.exceptions.EmailDeliveryException` represents technical delivery failure and contains neither provider response content nor a raw provider cause. `Mono<Void>` completes when the provider accepts the request; this does not confirm inbox delivery. Other modules do not import the SimpleMail implementation.
-
-Properties are `shared.email.simplemail.endpoint`, `api-key`, `sender`, `dev-mode`, and `timeout`, configured through `SIMPLEMAIL_API_URL`, `SIMPLEMAIL_API_KEY`, `SIMPLEMAIL_SENDER_EMAIL`, `SIMPLEMAIL_DEV_MODE`, and `SIMPLEMAIL_TIMEOUT`. Endpoint, key, and sender remain required without defaults. They are not written to logs or the repository. See [SimpleMail configuration and behavior](users-features.md#simplemail-and-environment-variables).
-
-In users, `VerificationUserEmailSender` implements the specific `UserEmailSender` port, composes the code/text/link, and delegates an `EmailMessage` to the generic `EmailSender` port. The public verification URL remains under `users.verification.public-base-url`, supplied through `USERS_PUBLIC_BASE_URL`. Other modules can send their own messages without knowing the verification workflow.
+See [SendPulse configuration and behavior](sendpulse.md) for required environment variables, TLS, worker limits, cancellation, and tests. This replaces SimpleMail; its old configuration and HTTP adapter are removed.
 
 ## Scope of this stage
 
