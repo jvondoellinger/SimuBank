@@ -66,7 +66,7 @@ The endpoint does not turn a read into a command merely to reuse the write flow.
 ## Organization example
 
 ```text
-features/
+application/features/
 └── openAccount/
     ├── OpenAccountEndpoint
     ├── OpenAccountRequest

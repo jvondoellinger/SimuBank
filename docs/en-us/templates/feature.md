@@ -12,7 +12,7 @@
 
 - Owning module: [name].
 - Aggregate root: [name].
-- Feature package: `apis/[apiExample]/features/[featureExample]`.
+- Feature package: `apis/[apiExample]/application/features/[featureExample]`.
 
 ## HTTP input
 

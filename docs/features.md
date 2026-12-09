@@ -66,7 +66,7 @@ O endpoint não transforma uma consulta em comando apenas para reutilizar o flux
 ## Organização de exemplo
 
 ```text
-features/
+application/features/
 └── openAccount/
     ├── OpenAccountEndpoint
     ├── OpenAccountRequest

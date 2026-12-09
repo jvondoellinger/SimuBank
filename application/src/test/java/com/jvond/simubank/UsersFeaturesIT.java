@@ -96,7 +96,7 @@ class UsersFeaturesIT {
     }
     @Test void wrongCodesArePersistedAndCannotBypassAttemptLimit() throws Exception {
         String id=create("attempts@example.com");
-        http.patch().uri("/api/users/{id}/status",id).bodyValue(Map.of("action","ACTIVATE")).exchange().expectStatus().isBadRequest();
+        http.patch().uri("/api/users/{id}/status",id).bodyValue(Map.of("action","ACTIVATE")).exchange().expectStatus().isNotFound();
         http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
         String code=readCode(); String wrong=code.equals("00000000")?"11111111":"00000000";
         for(int i=0;i<5;i++) {
@@ -124,11 +124,51 @@ class UsersFeaturesIT {
         http.get().uri("/api/users?status=PENDING&page=0&size=1").exchange().expectStatus().isOk().expectBody().jsonPath("$.users.length()").isEqualTo(1);
         http.get().uri("/api/users?size=101").exchange().expectStatus().isBadRequest();
         http.get().uri("/api/users/{id}",UUID.randomUUID()).exchange().expectStatus().isNotFound();
-        http.patch().uri("/api/users/{id}/status",id).bodyValue(Map.of("action","BLOCK")).exchange().expectStatus().isOk();
+        http.post().uri("/api/users/{id}/block",id).exchange().expectStatus().isOk();
         http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isEqualTo(409);
         http.post().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isAccepted();
         http.delete().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isOk().expectBody().jsonPath("$.user.status").isEqualTo("BLOCKED");
         http.delete().uri("/api/users/{id}",id).exchange().expectStatus().isEqualTo(405);
+    }
+    @Test void blockingAndUnblockingRestorePendingStateWithoutActivating() {
+        String id=create("block-pending@example.invalid");
+        http.post().uri("/api/users/{id}/unblock",id).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users/{id}/block",id).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.user.status").isEqualTo("BLOCKED");
+        assertFalse(user(id).canAccess());
+        http.post().uri("/api/users/{id}/block",id).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users/{id}/deactivate",id).exchange().expectStatus().isEqualTo(409);
+        http.post().uri("/api/users/{id}/unblock",id).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.user.status").isEqualTo("PENDING");
+        assertEquals(UserStatus.PENDING,user(id).getStatus());
+        assertFalse(user(id).canAccess());
+    }
+    @Test void dedicatedOperationsPreserveVerifiedStateAndDeactivateWithoutDeletion() throws Exception {
+        String id=create("block-active@example.invalid");
+        http.post().uri("/api/users/{id}/email-verifications",id).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/{id}/email-verifications/confirm",id).bodyValue(Map.of("code",readCode()))
+                .exchange().expectStatus().isOk();
+        http.post().uri("/api/users/{id}/block",id).exchange().expectStatus().isOk();
+        http.post().uri("/api/users/{id}/unblock",id).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.user.status").isEqualTo("ACTIVE");
+        assertTrue(user(id).canAccess());
+        http.post().uri("/api/users/{id}/deactivate",id).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.user.status").isEqualTo("INACTIVE")
+                .jsonPath("$.user.deactivatedAt").exists();
+        assertFalse(user(id).canAccess());
+        assertTrue(user(id).getDeletionScheduledAt().isEmpty());
+        http.post().uri("/api/users/{id}/deactivate",id).exchange().expectStatus().isEqualTo(409);
+    }
+    @Test void dedicatedOperationsReturnNotFoundAndRejectScheduledUsers() {
+        for(String operation:List.of("block","unblock","deactivate")) {
+            http.post().uri("/api/users/{id}/"+operation,UUID.randomUUID()).exchange().expectStatus().isNotFound();
+        }
+        String id=create("scheduled-operations@example.invalid");
+        http.post().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isAccepted();
+        for(String operation:List.of("block","unblock","deactivate")) {
+            http.post().uri("/api/users/{id}/"+operation,id).exchange().expectStatus().isEqualTo(409);
+        }
+        assertEquals(UserStatus.DELETION_SCHEDULED,user(id).getStatus());
     }
     @Test void webhookDeletesOnlyDueRecordsAndCascadesVerificationData() throws Exception {
         String id=create("due@example.com");
@@ -206,7 +246,7 @@ class UsersFeaturesIT {
         for(String action:new String[]{"BLOCK","DEACTIVATE","SCHEDULE"}) {
             String id=create(action.toLowerCase()+"-password@example.invalid");String original=user(id).getPasswordHash().orElseThrow().value();
             if(action.equals("SCHEDULE")) { http.post().uri("/api/users/{id}/deletion",id).exchange().expectStatus().isAccepted(); }
-            else { http.patch().uri("/api/users/{id}/status",id).bodyValue(Map.of("action",action)).exchange().expectStatus().isOk(); }
+            else { http.post().uri("/api/users/{id}/"+action.toLowerCase(java.util.Locale.ROOT),id).exchange().expectStatus().isOk(); }
             http.put().uri("/api/users/{id}/password",id).bodyValue(Map.of("currentPassword","Test-only password 123!","newPassword","Replacement password 456!"))
                     .exchange().expectStatus().isEqualTo(409);assertEquals(original,user(id).getPasswordHash().orElseThrow().value());
         }
