@@ -128,3 +128,7 @@ Unit tests cover delegation, execution outside reactive threads, logs, normal ab
 References: [Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/), [Reactor and blocking calls](https://projectreactor.io/docs/core/release/reference/faq.html#faq.wrap-blocking), [Spring Boot logging](https://docs.spring.io/spring-boot/how-to/logging.html), and [Testcontainers MySQL](https://java.testcontainers.org/modules/databases/mysql/).
 
 See [SimpleMail configuration and the deletion webhook](users-features.md) for the required verification secret, environment-only credentials, and bounded processing.
+
+## Password credential persistence
+
+Migration `V3__add_user_passwords.sql` adds nullable encoded credentials and their timestamp for existing-record compatibility. New registration features hash before saving; JPA stores only the encoded value. Mapping preserves it across lifecycle changes, and optimistic locking prevents stale password replacement. See [User passwords](users-passwords.md).

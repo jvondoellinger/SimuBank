@@ -6,7 +6,7 @@
 
 O usuário representa uma identidade de acesso ao SimuBank. Ele não representa um cliente bancário: CPF, endereço, contas, saldo e dados cadastrais de cliente pertencem aos respectivos módulos de negócio.
 
-O core contém o agregado `User`, o objeto de valor `Email`, os enums `UserStatus` e `UserOperation`, o snapshot validado `UserState`, exceptions de domínio e a porta `UserRepository`. A persistência já tem um [adaptador MySQL/JPA com logging](users-persistence.md). As [features HTTP](users-features.md) implementam o ciclo de vida, confirmação de e-mail e webhook de exclusão. Autenticação, senha e permissões detalhadas ficam para uma próxima etapa.
+O core contém o agregado `User`, o objeto de valor `Email`, os enums `UserStatus` e `UserOperation`, o snapshot validado `UserState`, exceptions de domínio e a porta `UserRepository`. A persistência já tem um [adaptador MySQL/JPA com logging](users-persistence.md). As [features HTTP](users-features.md) implementam o ciclo de vida, confirmação de e-mail e webhook de exclusão. Criação e troca de credenciais usam o serviço compartilhado de hash; autenticação de sessão e permissões detalhadas ficam para uma próxima etapa.
 
 ## Organização
 
@@ -129,3 +129,7 @@ Os testes cobrem a fronteira exata dos 90 dias, perda de acesso por status, pres
 ## Features implementadas
 
 Veja [Features de usuários e confirmação de e-mail](users-features.md) para rotas, confirmação de e-mail e exclusão física.
+
+## Credenciais de usuário
+
+`User` inclui `PasswordHash` opcional e `passwordUpdatedAt`. Cadastros HTTP novos inicializam a credencial; usuários legados restaurados podem não ter nenhum dos valores. `createPassword` e `changePassword` usam `UserOperation` e o relógio interno. Nenhum dos métodos recebe texto puro ou muda o status. Veja [Senhas de usuários](users-passwords.md) para o contrato completo.

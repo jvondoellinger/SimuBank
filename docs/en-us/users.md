@@ -6,7 +6,7 @@
 
 A user represents an identity for accessing SimuBank. It does not represent a banking customer: taxpayer IDs such as CPF, addresses, accounts, balances, and customer registration data belong to their respective business modules.
 
-The core contains the `User` aggregate, the `Email` value object, the `UserStatus` and `UserOperation` enums, the validated `UserState` snapshot, domain exceptions, and the `UserRepository` port. Persistence now has a [MySQL/JPA adapter with logging](users-persistence.md). The [HTTP features](users-features.md) implement lifecycle operations, email confirmation, and the deletion webhook. Authentication, passwords, and detailed permissions remain deferred.
+The core contains the `User` aggregate, the `Email` value object, the `UserStatus` and `UserOperation` enums, the validated `UserState` snapshot, domain exceptions, and the `UserRepository` port. Persistence now has a [MySQL/JPA adapter with logging](users-persistence.md). The [HTTP features](users-features.md) implement lifecycle operations, email confirmation, and the deletion webhook. Credential creation and changes use the shared password hashing service; session authentication and detailed permissions remain deferred.
 
 ## Organization
 
@@ -129,3 +129,7 @@ Tests cover the exact 90-day boundary, status-based access, state restoration wh
 ## Implemented features
 
 See [User features and email verification](users-features.md) for routes, email confirmation, and physical deletion.
+
+## User credentials
+
+`User` includes an optional `PasswordHash` and `passwordUpdatedAt`. New HTTP registrations initialize the credential; restored legacy users may have neither value. `createPassword` and `changePassword` use `UserOperation` and the internal clock. Neither method accepts plaintext or changes lifecycle status. See [User passwords](users-passwords.md) for the complete contract.

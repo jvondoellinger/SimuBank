@@ -128,3 +128,7 @@ Os testes unitários verificam delegação, execução fora das threads reativas
 Referências: [Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/), [Reactor e chamadas bloqueantes](https://projectreactor.io/docs/core/release/reference/faq.html#faq.wrap-blocking), [logging do Spring Boot](https://docs.spring.io/spring-boot/how-to/logging.html) e [MySQL no Testcontainers](https://java.testcontainers.org/modules/databases/mysql/).
 
 Veja [Configuração SimpleMail e webhook de exclusão](users-features.md) para o segredo obrigatório de verificação, credenciais somente por ambiente e processamento limitado.
+
+## Persistência da credencial de senha
+
+A migration `V3__add_user_passwords.sql` adiciona credencial codificada e data anuláveis para compatibilidade com registros antigos. O cadastro gera o hash antes de salvar; o JPA guarda somente o valor codificado. O mapper o preserva entre mudanças de ciclo de vida e o locking otimista impede substituir uma senha com versão antiga. Veja [Senhas de usuários](users-passwords.md).

@@ -14,12 +14,13 @@ This stage does not implement authentication, as agreed in the scope.
 
 | Method and route | Input | Result |
 | --- | --- | --- |
-| `POST /api/users` | `email`, `displayName` | `201`, `PENDING` user and `Location`. |
+| `POST /api/users` | `email`, `displayName`, `password` | `201`, `PENDING` user and `Location`. |
 | `GET /api/users/{userId}` | UUID | `200` or `404`. |
 | `GET /api/users/by-email?email=...` | Email | `200` or `404`. |
 | `GET /api/users/email-availability?email=...` | Email | `200`, `available`. |
 | `GET /api/users?status=PENDING&page=0&size=20` | Optional status; zero-based page, size from 1 to 100 | `200`, users and page information. |
 | `PUT /api/users/{userId}` | `email`, `displayName` | `200` or `404`. Changing the email returns the user to `PENDING`. |
+| `PUT /api/users/{userId}/password` | `currentPassword`, `newPassword` | `200`, user ID and password timestamp; requires current-password proof. |
 | `PATCH /api/users/{userId}/status` | `action`: `BLOCK`, `UNBLOCK`, or `DEACTIVATE` | `200` or `404`. |
 | `POST /api/users/{userId}/deletion` | No body | `202`, schedules deletion 90 days later. |
 | `DELETE /api/users/{userId}/deletion` | No body | `200`, cancels the schedule and restores the previous status. |
@@ -96,3 +97,5 @@ SMTP and Mailpit are no longer part of the application. Email adapter logs conta
 ## Verification
 
 Run `.\mvnw.cmd clean verify` with Java 21 and Docker. Tests use isolated MySQL through Testcontainers and an in-process HTTP server simulating the documented SimpleMail contract; they send no real email and use no real credentials. They cover HTTP routes, HTTP provider requests, initially pending users, confirmation and replay, attempts and expiration, email changes, queries, conflicts, scheduling, concurrent cancellation, physical deletion and cascading, activation rollback with a stale version, domain isolation, token header/payload mapping, and absence of sensitive values in email errors and logs. Actual delivery through a configured SimpleMail account must be validated separately.
+
+See [User passwords](users-passwords.md) for policy, aggregate operations, current-password verification, and legacy-record migration.
