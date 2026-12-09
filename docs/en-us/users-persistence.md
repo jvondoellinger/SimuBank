@@ -9,19 +9,20 @@ The `users` module uses MySQL 8.4 and Spring Data JPA. The database choice suppo
 ```text
 apis/users/src/main/
 ├── java/com/jvond/simubank/apis/users/
-│   ├── adapters/persistence/jpa/
-│   │   ├── UserJpaEntity.java
-│   │   ├── UserJpaMapper.java
-│   │   ├── JpaUserRepository.java
-│   │   └── JpaUserAdapter.java
+│   ├── adapters/persistence/
+│   │   ├── JpaUserAdapter.java
+│   │   └── jpa/
+│   │       ├── UserJpaEntity.java
+│   │       ├── UserJpaMapper.java
+│   │       └── JpaUserRepository.java
 │   ├── configs/UsersPersistenceConfiguration.java
 │   └── domain/aggregates/UserState.java
 └── resources/db/migration/users/V1__create_users.sql
 ```
 
-`JpaUserAdapter` implements the `UserRepository` port. It maps models, delegates operations to JPA, and handles the reactive contract, logging, and failure translation. It does not implement SQL or `EntityManager` queries.
+`JpaUserAdapter` belongs in `adapters.persistence` and implements the `UserRepository` port. It maps models, delegates operations to JPA, and handles the reactive contract, logging, and failure translation. It does not implement SQL or `EntityManager` queries. The `jpa` subpackage groups the entity, mapper, and Spring Data interface used by the adapter.
 
-`JpaUserRepository` extends `JpaRepository<UserJpaEntity, UUID>` and is package-private inside the adapter. The application should consume the domain port rather than the internal JPA repository.
+`JpaUserRepository` extends `JpaRepository<UserJpaEntity, UUID>`. This interface and the conversion methods in `UserJpaMapper` are public so the adapter in the parent package can use them. They remain persistence details; use cases should consume the domain port rather than the JPA repository directly.
 
 ## JPA delegation
 
