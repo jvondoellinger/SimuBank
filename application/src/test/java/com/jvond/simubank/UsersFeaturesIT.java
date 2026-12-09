@@ -21,7 +21,8 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties="users.verification.secret=integration-test-secret-with-at-least-32-characters")
+        properties={"users.verification.secret=integration-test-secret-with-at-least-32-characters",
+                "shared.password-hashing.pepper=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 class UsersFeaturesIT {
     private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
     private static final Queue<String> EMAIL_REQUESTS = new ConcurrentLinkedQueue<>();

@@ -1,6 +1,7 @@
 package com.jvond.simubank;
 
 import com.jvond.simubank.apis.users.domain.ports.UserRepository;
+import com.jvond.simubank.shared.passwords.PasswordHasher;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -14,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SpringBootTest(properties = {
+        "shared.password-hashing.pepper=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "users.verification.secret=test-verification-secret-with-at-least-32-characters",
         "users.verification.public-base-url=http://localhost:8080",
         "shared.email.simplemail.endpoint=http://localhost:1/test-only",
@@ -39,6 +41,20 @@ class SimubankApplicationTests {
 
     @Autowired
     private UserRepository users;
+
+    @Autowired
+    private PasswordHasher passwords;
+
+    @Test
+    void passwordHashingBeanUsesTheConfiguredArgon2idImplementation() {
+        char[] password = "test-only-password".toCharArray();
+        try {
+            String encoded = passwords.hash(password).block();
+            assertNotNull(encoded);
+            assertEquals(true, encoded.contains("$argon2id$v=19$m=19456,t=2,p=1$"));
+            assertEquals(true, passwords.matches(password, encoded).block());
+        } finally { java.util.Arrays.fill(password, '\0'); }
+    }
 
 	@Test
 	void contextLoads() {
