@@ -18,9 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
         "shared.password-hashing.pepper=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "users.verification.secret=test-verification-secret-with-at-least-32-characters",
         "users.verification.public-base-url=http://localhost:8080",
-        "shared.email.simplemail.endpoint=http://localhost:1/test-only",
-        "shared.email.simplemail.api-key=test-only-api-key",
-        "shared.email.simplemail.sender=sender@example.invalid"
+        "shared.email.sendpulse.host=127.0.0.1",
+        "shared.email.sendpulse.port=1",
+        "shared.email.sendpulse.security=NONE",
+        "shared.email.sendpulse.username=test-only-user",
+        "shared.email.sendpulse.password=test-only-password",
+        "shared.email.sendpulse.sender=sender@example.invalid"
 })
 class SimubankApplicationTests {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17")

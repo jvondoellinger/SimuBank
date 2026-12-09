@@ -6,7 +6,7 @@
 
 Each use case lives in `apis/users/.../application/features/<feature>/`, with its own endpoint, request/response, mapper, command or query, and handler. `UserCommandDispatcher` and `UserQueryDispatcher` route shared contracts to their registered handlers. Every handler returns `Mono<T>`; listing returns `Mono<Pagination<User>>`, which the mapper converts to an HTTP DTO.
 
-The domain owns lifecycle and verification rules. Features consume ports; persistence, SimpleMail HTTP API, and code generation adapters implement those ports. `adapters.persistence.r2dbc` contains R2DBC details used by the adapters in `adapters.persistence`. R2DBC calls are reactive and do not use a persistence scheduler. SimpleMail calls use reactive `WebClient`, with a configurable timeout and no blocking mail scheduler.
+The domain owns lifecycle and verification rules. Features consume ports; persistence, SendPulse SMTP, and code generation adapters implement those ports. `adapters.persistence.r2dbc` contains R2DBC details used by the adapters in `adapters.persistence`. R2DBC calls are reactive and do not use a persistence scheduler. SMTP uses Spring Mail on a dedicated bounded scheduler with configurable timeouts.
 
 This stage does not implement authentication, as agreed in the scope.
 
@@ -39,7 +39,7 @@ There is no immediate deletion route or HTTP `ACTIVATE` action. Missing queries 
 ## Email confirmation
 
 1. Create the user. It starts as `PENDING`, without access.
-2. Request verification through its route. SimpleMail receives the code and a URL containing the user UUID and code.
+2. Request verification through its route. SendPulse receives the code and a URL containing the user UUID and code.
 3. Submit the code to the confirmation route or open the URL and confirm the form. Only valid confirmation changes the user to `ACTIVE`.
 
 The code is an **eight-digit string**, preserving leading zeros, generated with `SecureRandom`. It expires after 15 minutes, permits at most five incorrect attempts, and requires at least one minute between sends. Once attempts are exhausted, a new send is allowed only after the challenge expires. Expired or consumed codes return `410`; attempt or resend limits return `429`. A new send replaces the previous challenge.
@@ -67,38 +67,20 @@ Deletion uses a conditional R2DBC command that rechecks UUID, version, status, a
 
 The response contains `scanned`, `deleted`, `skipped`, `failed`, and `batchLimitReached`. A full batch means another call may be needed; it does not guarantee more items exist. Individual failures do not prevent processing other items and produce `503` with counts; callers may retry. Candidate selection failure also produces `503`. This stage starts no scheduler or message broker inside the application.
 
-## SimpleMail and environment variables
+## SendPulse SMTP and environment variables
 
-`VerificationUserEmailSender` implements `UserEmailSender` and composes an `EmailMessage` for the [shared `EmailSender` port](shared.md#shared-email-delivery). The implementation `shared.adapters.email.simplemail.SimpleMailEmailSender` handles the [SimpleMail HTTP API](https://www.simplemail.dev/). The public examples document JSON `POST` requests authenticated with the `token` header. The adapter supplies `recipient`, `sender`, `subject`, `dev_mode`, and template `variables`, including the code in `body_text` and confirmation link in `cta_url`. No Java SDK is assumed: the integration uses Spring WebClient.
+`VerificationUserEmailSender` composes an `EmailMessage` and delegates to the shared `EmailSender`. `SendPulseEmailSender` sends authenticated UTF-8 MIME email through SendPulse SMTP. See [SendPulse SMTP](sendpulse.md) for required credentials, TLS, timeouts, bounded workers, and local SMTP tests. `USERS_VERIFICATION_SECRET` and `USERS_PUBLIC_BASE_URL` remain required for code digests and confirmation URLs.
 
-Configure the exact endpoint supplied by your SimpleMail account in `SIMPLEMAIL_API_URL`; the public example uses an endpoint placeholder. No guessed endpoint or real account data is embedded in source code. Provider `2xx` means the request was accepted, not confirmed inbox delivery. Non-`2xx`, timeout, and connection failures produce a sanitized `503`. Provider response bodies and exception messages are discarded; no automatic retry is used, avoiding duplicate sends.
-
-| Variable | Usage |
-| --- | --- |
-| `SIMPLEMAIL_API_URL` | Required, exact API endpoint from your account. |
-| `SIMPLEMAIL_API_KEY` | Required, private API key sent only through the `token` header. |
-| `SIMPLEMAIL_SENDER_EMAIL` | Required, sender configured with the provider. |
-| `USERS_PUBLIC_BASE_URL` | Required, public application URL used in confirmation links. |
-| `USERS_VERIFICATION_SECRET` | Required, at least 32 characters. Changing it invalidates existing verification digests. |
-| `SIMPLEMAIL_DEV_MODE` | Default `false`. Set explicitly when using the provider's development mode. |
-| `SIMPLEMAIL_TIMEOUT` | Positive duration; default `5s`. |
-
-Endpoint, key, sender, public URL, and verification secret have no application defaults. Blank or missing values prevent startup. Remote URLs require HTTPS and reject embedded credentials, query parameters, and fragments. HTTP is allowed only for loopback development/test servers.
-
-Provide these values in the application's environment, preferably through the deployment platform's secret manager. `.env.example` lists configuration names with sensitive fields empty; `.env` and `.env.*` remain ignored by Git. Compose does not export `.env` into the Java process. Database username and passwords must also be supplied through environment variables, with no credential defaults.
-
-For local execution, start PostgreSQL with `docker compose --env-file .env up -d postgres`, configure the required variables in the Java process environment, then run:
+For local execution, start PostgreSQL with `docker compose --env-file .env up -d postgres`, configure the required database, SMTP, verification, and pepper variables in the Java process environment, and run:
 
 ```powershell
-.\mvnw.cmd package '-DskipTests' '-DskipITs'
+.\mvnw.cmd -pl application -am package -DskipTests
 java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 ```
 
-SMTP and Mailpit are no longer part of the application. Email adapter logs contain only provider name, operation ID, outcome (`started`, `accepted`, `failed`, `cancelled`), and error class. They do not contain keys, addresses, codes, confirmation links, payloads, or provider response bodies. HTTP client and codec logging is disabled in the supplied Log4j2 configuration. Cancellation cannot revoke a request already accepted by the provider.
-
 ## Verification
 
-Run `.\mvnw.cmd clean verify` with Java 21 and Docker. Tests use isolated PostgreSQL through Testcontainers and an in-process HTTP server simulating the documented SimpleMail contract; they send no real email and use no real credentials. They cover HTTP routes, HTTP provider requests, initially pending users, confirmation and replay, attempts and expiration, email changes, queries, conflicts, scheduling, concurrent cancellation, physical deletion and cascading, activation rollback with a stale version, domain isolation, token header/payload mapping, and absence of sensitive values in email errors and logs. Actual delivery through a configured SimpleMail account must be validated separately.
+Run `.\mvnw.cmd clean verify` with Java 21 and Docker. Tests use isolated PostgreSQL through Testcontainers and authenticated local SMTP through GreenMail; they send no real email and use no real credentials. They cover HTTP routes, SMTP sending, initially pending users, confirmation and replay, attempts and expiration, email changes, queries, conflicts, scheduling, concurrent cancellation, physical deletion and cascading, activation rollback with a stale version, domain isolation, MIME content and authentication, and absence of sensitive values in email errors and logs. Actual delivery through a configured SendPulse account must be validated separately.
 
 See [User passwords](users-passwords.md) for policy, aggregate operations, current-password verification, and legacy-record migration.
 

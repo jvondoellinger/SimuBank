@@ -12,9 +12,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import com.sun.net.httpserver.HttpServer;
+import com.icegreen.greenmail.util.GreenMail;
+import com.icegreen.greenmail.util.ServerSetup;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import java.time.*;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -25,32 +25,27 @@ import static org.junit.jupiter.api.Assertions.*;
                 "shared.password-hashing.pepper=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 class UsersFeaturesIT {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
-    private static final Queue<String> EMAIL_REQUESTS = new ConcurrentLinkedQueue<>();
-    private static final HttpServer MAIL = createMailServer();
-    private static HttpServer createMailServer() {
-        try {
-            HttpServer server=HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
-            server.createContext("/send", exchange -> {
-                EMAIL_REQUESTS.add(new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));
-                exchange.sendResponseHeaders(202,-1);exchange.close();
-            });
-            return server;
-        } catch (java.io.IOException error) { throw new IllegalStateException(error); }
-    }
+    private static final GreenMail MAIL = new GreenMail(new ServerSetup(0, "127.0.0.1", ServerSetup.PROTOCOL_SMTP));
+    private int nextMessage;
     @DynamicPropertySource static void configure(DynamicPropertyRegistry properties) {
-        POSTGRES.start(); MAIL.start();
+        POSTGRES.start();
+        MAIL.setUser("smtp@example.invalid", "test-smtp-user", "test-smtp-password");
+        MAIL.start();
         properties.add("spring.flyway.url", POSTGRES::getJdbcUrl);
         properties.add("spring.r2dbc.url", () -> "r2dbc:postgresql://"+POSTGRES.getHost()+":"+POSTGRES.getMappedPort(5432)+"/"+POSTGRES.getDatabaseName());
         properties.add("spring.r2dbc.username", POSTGRES::getUsername);
         properties.add("spring.r2dbc.password", POSTGRES::getPassword);
         properties.add("spring.flyway.user", POSTGRES::getUsername);
         properties.add("spring.flyway.password", POSTGRES::getPassword);
-        properties.add("shared.email.simplemail.endpoint", () -> "http://127.0.0.1:"+MAIL.getAddress().getPort()+"/send");
-        properties.add("shared.email.simplemail.api-key", () -> "test-only-api-key");
-        properties.add("shared.email.simplemail.sender", () -> "sender@example.invalid");
+        properties.add("shared.email.sendpulse.host", () -> "127.0.0.1");
+        properties.add("shared.email.sendpulse.port", () -> MAIL.getSmtp().getPort());
+        properties.add("shared.email.sendpulse.username", () -> "test-smtp-user");
+        properties.add("shared.email.sendpulse.password", () -> "test-smtp-password");
+        properties.add("shared.email.sendpulse.sender", () -> "sender@example.invalid");
+        properties.add("shared.email.sendpulse.security", () -> "NONE");
         properties.add("users.verification.public-base-url", () -> "http://localhost:8080");
     }
-    @AfterAll static void stop() { MAIL.stop(0); POSTGRES.stop(); }
+    @AfterAll static void stop() { MAIL.stop(); POSTGRES.stop(); }
     @LocalServerPort int port;
     @Autowired UserRepository users;
     @Autowired UserDeletionRepository deletions;
@@ -60,7 +55,8 @@ class UsersFeaturesIT {
     private WebTestClient http;
     @BeforeEach void setup() throws Exception {
         database.sql("DELETE FROM simubank.users").fetch().rowsUpdated().block();
-        EMAIL_REQUESTS.clear();
+        MAIL.purgeEmailFromAllMailboxes();
+        nextMessage=0;
         http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).responseTimeout(Duration.ofSeconds(20)).build();
     }
     @Test void pendingUserReceivesEmailCodeAndOnlyConfirmationActivates() throws Exception {
@@ -321,8 +317,21 @@ class UsersFeaturesIT {
     }
     private User user(String id) { return users.findById(UUID.fromString(id)).block(); }
     private String readCode() {
-        String message=EMAIL_REQUESTS.poll();assertNotNull(message);
-        var code=Pattern.compile("verification code is: ([0-9]{8})").matcher(message);assertTrue(code.find());
-        assertTrue(message.contains("/users/verify?id="));return code.group(1);
+        assertTrue(MAIL.waitForIncomingEmail(2000,nextMessage+1));
+        try {
+            String message=plainText(MAIL.getReceivedMessages()[nextMessage++]);
+            var code=Pattern.compile("verification code is: ([0-9]{8})").matcher(message);assertTrue(code.find());
+            assertTrue(message.contains("/users/verify?id="));return code.group(1);
+        } catch (Exception error) { throw new AssertionError("Could not read the test SMTP message.",error); }
+    }
+    private String plainText(jakarta.mail.Part part) throws Exception {
+        if(part.isMimeType("text/plain")) { return (String)part.getContent(); }
+        if(part.getContent() instanceof jakarta.mail.Multipart multipart) {
+            for(int i=0;i<multipart.getCount();i++) {
+                String text=plainText(multipart.getBodyPart(i));
+                if(!text.isEmpty()) { return text; }
+            }
+        }
+        return "";
     }
 }

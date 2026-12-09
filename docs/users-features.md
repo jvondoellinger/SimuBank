@@ -6,7 +6,7 @@
 
 Cada caso de uso fica em `apis/users/.../application/features/<feature>/`, com endpoint, request/response próprios, mapper, comando ou query e seu handler. `UserCommandDispatcher` e `UserQueryDispatcher` encaminham o contrato compartilhado ao handler registrado. Todos os handlers retornam `Mono<T>`; a listagem retorna `Mono<Pagination<User>>` e o mapper produz o DTO HTTP.
 
-O domínio contém as regras de ciclo de vida e de verificação. Features usam portas; adapters de persistência, API HTTP do SimpleMail e geração de códigos implementam essas portas. A pasta `adapters.persistence.r2dbc` contém apenas os detalhes R2DBC usados pelos adapters em `adapters.persistence`. As chamadas R2DBC são reativas e não utilizam scheduler de persistência. O SimpleMail usa `WebClient` reativo, com timeout configurável e sem scheduler de e-mail bloqueante.
+O domínio contém as regras de ciclo de vida e de verificação. Features usam portas; adapters de persistência, SMTP SendPulse e geração de códigos implementam essas portas. A pasta `adapters.persistence.r2dbc` contém apenas os detalhes R2DBC usados pelos adapters em `adapters.persistence`. As chamadas R2DBC são reativas e não utilizam scheduler de persistência. O SMTP usa Spring Mail em scheduler limitado próprio, com timeouts configuráveis.
 
 Esta etapa não implementa autenticação, conforme o escopo combinado.
 
@@ -39,7 +39,7 @@ Não existe rota para exclusão imediata nem ação HTTP `ACTIVATE`. Uma consult
 ## Confirmação de e-mail
 
 1. Crie o usuário. Ele começa como `PENDING`, sem acesso.
-2. Solicite a verificação na rota correspondente. O SimpleMail recebe o código e uma URL com UUID do usuário e código.
+2. Solicite a verificação na rota correspondente. O SendPulse recebe o código e uma URL com UUID do usuário e código.
 3. Envie o código para a rota de confirmação ou abra a URL e confirme no formulário. Somente a confirmação válida muda o usuário para `ACTIVE`.
 
 O código é uma string de **oito dígitos**, preservando zeros à esquerda, gerada com `SecureRandom`. Vale por 15 minutos, com no máximo cinco tentativas incorretas e intervalo mínimo de um minuto entre envios. Após atingir o limite, novo envio só é permitido quando o desafio expirar. Expirado ou já consumido retorna `410`; limite de tentativas ou de reenvio retorna `429`. Um novo envio substitui o desafio anterior.
@@ -67,38 +67,20 @@ A exclusão é um comando condicional R2DBC que revalida UUID, versão, status e
 
 A resposta contém `scanned`, `deleted`, `skipped`, `failed` e `batchLimitReached`. Lote cheio indica que outra chamada pode ser necessária; não garante que existam mais itens. Falhas individuais não impedem os demais itens e geram `503` com contagens; o chamador pode repetir. Erro ao selecionar candidatos também gera `503`. Nenhum agendador ou broker é iniciado pela aplicação nesta etapa.
 
-## SimpleMail e variáveis de ambiente
+## SendPulse SMTP e variáveis de ambiente
 
-`VerificationUserEmailSender` implementa `UserEmailSender` e monta um `EmailMessage` para a [porta `EmailSender` do shared](shared.md#envio-de-e-mail-compartilhado). A implementação `shared.adapters.email.simplemail.SimpleMailEmailSender` cuida da [API HTTP do SimpleMail](https://www.simplemail.dev/). Os exemplos públicos documentam requisições JSON `POST` autenticadas pelo header `token`. O adapter envia `recipient`, `sender`, `subject`, `dev_mode` e `variables` do template, incluindo o código em `body_text` e o link de confirmação em `cta_url`. Nenhum SDK Java é presumido: a integração usa Spring WebClient.
+`VerificationUserEmailSender` monta um `EmailMessage` e delega ao `EmailSender` do shared. `SendPulseEmailSender` envia e-mail MIME UTF-8 autenticado pelo SMTP do SendPulse. Veja [SendPulse SMTP](sendpulse.md) para credenciais obrigatórias, TLS, timeouts, workers limitados e testes SMTP locais. `USERS_VERIFICATION_SECRET` e `USERS_PUBLIC_BASE_URL` continuam obrigatórios para os resumos de códigos e URLs de confirmação.
 
-Configure em `SIMPLEMAIL_API_URL` o endpoint exato disponibilizado pela sua conta SimpleMail; o exemplo público usa um placeholder para esse endereço. Nenhum endpoint inventado ou dado real da conta fica no código. Resposta `2xx` indica aceitação da requisição, não entrega confirmada na caixa de entrada. Status diferente de `2xx`, timeout e falha de conexão retornam `503` sanitizado. Corpos de resposta e mensagens de exceptions do provedor são descartados; não há repetição automática, evitando envios duplicados.
-
-| Variável | Uso |
-| --- | --- |
-| `SIMPLEMAIL_API_URL` | Obrigatório, endpoint exato da API disponibilizado pela sua conta. |
-| `SIMPLEMAIL_API_KEY` | Obrigatória, chave privada enviada somente pelo header `token`. |
-| `SIMPLEMAIL_SENDER_EMAIL` | Obrigatório, remetente configurado no provedor. |
-| `USERS_PUBLIC_BASE_URL` | Obrigatória, URL pública da aplicação usada nos links de confirmação. |
-| `USERS_VERIFICATION_SECRET` | Obrigatório, pelo menos 32 caracteres. Alterá-lo invalida os resumos de verificação existentes. |
-| `SIMPLEMAIL_DEV_MODE` | Padrão `false`. Configure explicitamente para usar o modo de desenvolvimento do provedor. |
-| `SIMPLEMAIL_TIMEOUT` | Duração positiva; padrão `5s`. |
-
-Endpoint, chave, remetente, URL pública e segredo de verificação não possuem valores padrão na aplicação. Valores vazios ou ausentes impedem a inicialização. URLs remotas exigem HTTPS e rejeitam credenciais embutidas, query e fragmento. HTTP é permitido somente em servidores de desenvolvimento/teste em loopback.
-
-Forneça os valores no ambiente da aplicação, preferencialmente pelo gerenciador de segredos da plataforma de deploy. `.env.example` lista os nomes com campos sensíveis vazios; `.env` e `.env.*` continuam ignorados pelo Git. Compose não exporta `.env` para o processo Java. Usuário e senhas de banco também devem vir de variáveis de ambiente, sem credenciais padrão.
-
-Para execução local, inicie o PostgreSQL com `docker compose --env-file .env up -d postgres`, configure as variáveis obrigatórias no ambiente do processo Java e execute:
+Para execução local, inicie PostgreSQL com `docker compose --env-file .env up -d postgres`, configure no processo Java as variáveis obrigatórias de banco, SMTP, verificação e pepper e execute:
 
 ```powershell
-.\mvnw.cmd package '-DskipTests' '-DskipITs'
+.\mvnw.cmd -pl application -am package -DskipTests
 java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 ```
 
-SMTP e Mailpit deixam de fazer parte da aplicação. Logs do adapter de e-mail contêm somente provedor, identificador da operação, resultado (`started`, `accepted`, `failed`, `cancelled`) e classe do erro. Não contêm chaves, endereços, códigos, links de confirmação, payloads ou corpos de resposta do provedor. Logs do cliente HTTP e dos codecs são desabilitados na configuração Log4j2 fornecida. Cancelar uma assinatura não revoga uma requisição já aceita pelo provedor.
-
 ## Verificação
 
-Execute `.\mvnw.cmd clean verify` com Java 21 e Docker. Os testes usam PostgreSQL isolado por Testcontainers e um servidor HTTP no processo simulando o contrato documentado do SimpleMail; não enviam e-mails reais nem usam credenciais reais. Cobrem rotas HTTP, requisições HTTP ao provedor, estado inicial pendente, confirmação e reutilização, tentativas e expiração, mudança de e-mail, consultas, conflitos, agendamento, cancelamento concorrente, exclusão física e cascata, rollback de ativação com versão obsoleta isolamento do domínio, mapeamento do header/payload e ausência de valores sensíveis nos erros e logs de e-mail. A entrega real com uma conta SimpleMail configurada deve ser validada separadamente.
+Execute `.\mvnw.cmd clean verify` com Java 21 e Docker. Os testes usam PostgreSQL isolado por Testcontainers e SMTP autenticado local com GreenMail; não enviam e-mails reais nem usam credenciais reais. Cobrem rotas HTTP, envios SMTP, estado inicial pendente, confirmação e reutilização, tentativas e expiração, mudança de e-mail, consultas, conflitos, agendamento, cancelamento concorrente, exclusão física e cascata, rollback de ativação com versão obsoleta isolamento do domínio, conteúdo MIME e autenticação e ausência de valores sensíveis nos erros e logs de e-mail. A entrega real com uma conta SendPulse configurada deve ser validada separadamente.
 
 Veja [Senhas de usuários](users-passwords.md) para política, operações do agregado, confirmação da senha atual e migração de registros antigos.
 

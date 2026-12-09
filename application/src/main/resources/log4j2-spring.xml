@@ -6,6 +6,8 @@
         </Console>
     </Appenders>
     <Loggers>
+        <Logger name="org.eclipse.angus.mail" level="OFF"/>
+        <Logger name="jakarta.mail" level="OFF"/>
         <Logger name="io.r2dbc.postgresql" level="OFF"/>
         <Logger name="org.springframework.r2dbc.core" level="OFF"/>
         <Logger name="org.springframework.security.crypto" level="OFF"/>
