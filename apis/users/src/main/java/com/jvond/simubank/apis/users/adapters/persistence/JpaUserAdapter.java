@@ -1,4 +1,7 @@
-package com.jvond.simubank.apis.users.adapters.persistence.jpa;
+package com.jvond.simubank.apis.users.adapters.persistence;
+
+import com.jvond.simubank.apis.users.adapters.persistence.jpa.JpaUserRepository;
+import com.jvond.simubank.apis.users.adapters.persistence.jpa.UserJpaMapper;
 
 import com.jvond.simubank.apis.users.domain.aggregates.User;
 import com.jvond.simubank.apis.users.domain.aggregates.UserStatus;

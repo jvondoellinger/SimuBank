@@ -7,11 +7,11 @@ import com.jvond.simubank.apis.users.domain.valueobjects.Email;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
-final class UserJpaMapper {
+public final class UserJpaMapper {
     private UserJpaMapper() {
     }
 
-    static UserJpaEntity toEntity(User user) {
+    public static UserJpaEntity toEntity(User user) {
         UserState state = user.snapshot();
         UserJpaEntity entity = new UserJpaEntity();
         entity.id = state.id();
@@ -29,7 +29,7 @@ final class UserJpaMapper {
         return entity;
     }
 
-    static User toDomain(UserJpaEntity entity) {
+    public static User toDomain(UserJpaEntity entity) {
         return User.restore(new UserState(entity.id, new Email(entity.email), entity.displayName, entity.status,
                 entity.createdAt, entity.updatedAt, entity.deactivatedAt, entity.deletionRequestedAt,
                 entity.deletionScheduledAt, entity.statusBeforeBlocking, entity.statusBeforeDeletion, entity.version));

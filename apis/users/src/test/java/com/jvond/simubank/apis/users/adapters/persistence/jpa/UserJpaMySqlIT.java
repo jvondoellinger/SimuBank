@@ -1,5 +1,6 @@
 package com.jvond.simubank.apis.users.adapters.persistence.jpa;
 
+import com.jvond.simubank.apis.users.adapters.persistence.JpaUserAdapter;
 import com.jvond.simubank.apis.users.configs.UsersPersistenceConfiguration;
 import com.jvond.simubank.apis.users.domain.aggregates.User;
 import com.jvond.simubank.apis.users.domain.aggregates.UserState;
