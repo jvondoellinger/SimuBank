@@ -17,7 +17,8 @@ apis/users/
     ├── main/java/com/jvond/simubank/apis/users/domain/
     │   ├── aggregates/
     │   │   ├── User.java
-    │   │   └── UserStatus.java
+    │   │   ├── UserStatus.java
+    │   │   └── UserOperation.java
     │   ├── valueobjects/
     │   │   └── Email.java
     │   ├── ports/
@@ -68,6 +69,8 @@ O repositório usa `Email` nas buscas. A unicidade entre usuários deve ser gara
 | `DELETION_SCHEDULED` | Não | Permite cancelar o agendamento; impede ativação, edição de perfil, bloqueio e desativação. |
 
 `canAccess()` só retorna `true` em `ACTIVE`. Isso é uma decisão do domínio, não uma implementação de autenticação ou autorização HTTP. As futuras bordas da aplicação deverão aplicar essa decisão antes de permitir operações que exigem acesso ativo.
+
+As operações e seus status permitidos ficam no enum `UserOperation`. `requireStatus(UserOperation)` consulta essa política sem receber strings ou listas de estados nos pontos de chamada. Veja [Limites de dependências do domínio](domain-boundaries.md) para os testes de isolamento do core.
 
 `activate` permite `PENDING` ou `INACTIVE` para `ACTIVE`. As condições externas de ativação, como confirmar a posse do e-mail, serão verificadas pelo caso de uso futuro.
 

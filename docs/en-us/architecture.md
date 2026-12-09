@@ -74,6 +74,8 @@ Ports express business needs such as account persistence, user lookup, and payme
 
 An abstraction should represent a concrete need. Not every class needs an interface.
 
+Architecture tests prevent each domain from depending on other layers or another module's internal domain. Allowed exceptions are the `shared` module, Java types (including `Optional`), and reactive libraries. See [Domain dependency boundaries](domain-boundaries.md) for the rule's scope and execution.
+
 ### Modules by aggregate root
 
 The initial project guideline is to organize one business module per aggregate root, such as user, account, or payment. This is a project choice for evaluation, not a universal DDD requirement.

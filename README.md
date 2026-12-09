@@ -13,6 +13,7 @@ A arquitetura proposta combina **Domain-Driven Design (DDD), Ports and Adapters,
 - [Fluxo e organização de uma feature](docs/features.md)
 - [Contratos do módulo compartilhado](docs/shared.md)
 - [Core do módulo de usuários](docs/users.md)
+- [Limites de dependências do domínio](docs/domain-boundaries.md)
 - [Modelo de documentação de feature](docs/templates/feature.md)
 
 Esta documentação registra a arquitetura desejada. As estruturas e os exemplos apresentados são propostas, não uma declaração de funcionalidades já implementadas. O conteúdo será refinado em etapas, após revisão.
