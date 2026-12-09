@@ -7,6 +7,9 @@ import com.jvond.simubank.apis.users.domain.aggregates.User;
 import com.jvond.simubank.apis.users.domain.aggregates.UserStatus;
 import com.jvond.simubank.apis.users.domain.exceptions.ImmediateUserDeletionException;
 import com.jvond.simubank.apis.users.domain.ports.UserRepository;
+import com.jvond.simubank.apis.users.domain.ports.UserDeletionRepository;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import com.jvond.simubank.apis.users.domain.valueobjects.Email;
 import com.jvond.simubank.shared.exceptions.RepositoryReadException;
 import com.jvond.simubank.shared.exceptions.RepositoryWriteException;
@@ -28,7 +31,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 @Repository
-public class JpaUserAdapter implements UserRepository {
+public class JpaUserAdapter implements UserRepository, UserDeletionRepository {
     private static final Logger LOG = LoggerFactory.getLogger(JpaUserAdapter.class);
 
     private final JpaUserRepository repository;
@@ -83,6 +86,33 @@ public class JpaUserAdapter implements UserRepository {
     }
 
     @Override
+    public Flux<User> findPage(UserStatus status, int page, int size) {
+        return execute(Operation.FIND_PAGE, () -> {
+            if (page < 0 || size < 1 || size > 100) { throw new IllegalArgumentException("Invalid page bounds."); }
+            PageRequest request = PageRequest.of(page, size, Sort.by("createdAt", "id"));
+            return (status == null ? repository.findAll(request).getContent() : repository.findByStatus(status, request))
+                    .stream().map(UserJpaMapper::toDomain).toList();
+        }).flatMapMany(Flux::fromIterable);
+    }
+
+    @Override
+    public Flux<User> findDueForDeletion(int limit) {
+        return execute(Operation.FIND_DUE_BATCH, () -> {
+            if (limit < 1 || limit > 500) { throw new IllegalArgumentException("Invalid deletion batch size."); }
+            return repository.findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus.DELETION_SCHEDULED,
+                    Instant.now().truncatedTo(ChronoUnit.MICROS), PageRequest.of(0, limit, Sort.by("deletionScheduledAt", "id")))
+                    .stream().map(UserJpaMapper::toDomain).toList();
+        }).flatMapMany(Flux::fromIterable);
+    }
+
+    @Override
+    public Mono<Boolean> deleteIfDue(User candidate) {
+        return execute(Operation.PURGE, () -> candidate.isDeletionDue()
+                && repository.deleteIfDue(candidate.getId(), Objects.requireNonNull(candidate.snapshot().version()),
+                UserStatus.DELETION_SCHEDULED, Instant.now().truncatedTo(ChronoUnit.MICROS)) == 1);
+    }
+
+    @Override
     public Flux<User> findDueForDeletion(Instant cutoff) {
         return execute(Operation.FIND_DUE_FOR_DELETION,
                 () -> repository.findByStatusAndDeletionScheduledAtLessThanEqual(
@@ -115,7 +145,7 @@ public class JpaUserAdapter implements UserRepository {
                         }
                         LOG.error("User persistence operation={} operationId={} outcome=failed errorType={} durationMs={}",
                                 operation, operationId, error.getClass().getName(), elapsed(started));
-                        return operation == Operation.SAVE || operation == Operation.DELETE_BY_ID
+                        return operation == Operation.SAVE || operation == Operation.DELETE_BY_ID || operation == Operation.PURGE
                                 ? new RepositoryWriteException("Could not persist the user.", error)
                                 : new RepositoryReadException("Could not read users.", error);
                     })
@@ -146,6 +176,6 @@ public class JpaUserAdapter implements UserRepository {
 
     private enum Operation {
         SAVE, FIND_BY_ID, FIND_ALL, EXISTS_BY_ID, FIND_BY_EMAIL,
-        EXISTS_BY_EMAIL, FIND_BY_STATUS, FIND_DUE_FOR_DELETION, DELETE_BY_ID
+        EXISTS_BY_EMAIL, FIND_BY_STATUS, FIND_DUE_FOR_DELETION, DELETE_BY_ID, FIND_PAGE, FIND_DUE_BATCH, PURGE
     }
 }

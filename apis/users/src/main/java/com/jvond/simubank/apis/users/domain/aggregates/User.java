@@ -100,6 +100,9 @@ public final class User {
             throw new InvalidUserDataException("Email is required.");
         }
         String validatedName = validateDisplayName(displayName);
+        if (!this.email.equals(email)) {
+            this.status = UserStatus.PENDING;
+        }
         this.email = email;
         this.displayName = validatedName;
         this.updatedAt = now;

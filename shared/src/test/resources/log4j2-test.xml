@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN">
+    <Appenders><Console name="Console"><PatternLayout pattern="%-5level [%t] %c{1.} - %msg%n"/></Console></Appenders>
+    <Loggers>
+        <Logger name="com.jvond.simubank.shared.adapters" level="INFO"/>
+        <Logger name="org.springframework.web.reactive.function.client" level="OFF"/>
+        <Logger name="org.springframework.http.codec" level="OFF"/>
+        <Logger name="reactor.netty.http.client" level="OFF"/>
+        <Root level="WARN"><AppenderRef ref="Console"/></Root>
+    </Loggers>
+</Configuration>

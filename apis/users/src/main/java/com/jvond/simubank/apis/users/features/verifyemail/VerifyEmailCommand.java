@@ -1,0 +1,5 @@
+package com.jvond.simubank.apis.users.features.verifyemail;
+import com.jvond.simubank.apis.users.domain.aggregates.User;
+import com.jvond.simubank.shared.commands.Command;
+import java.util.UUID;
+public record VerifyEmailCommand(UUID userId, String code) implements Command<User> { }

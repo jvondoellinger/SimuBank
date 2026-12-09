@@ -29,6 +29,8 @@ public interface UserRepository extends BaseRepository<User, UUID> {
 
     Flux<User> findByStatus(UserStatus status);
 
+    Flux<User> findPage(UserStatus status, int page, int size);
+
     /**
      * <p><strong>en-US:</strong> Returns only scheduled users whose deletion date is at or before the
      *     cutoff.</p>
