@@ -6,7 +6,7 @@
 
 `shared.passwords.PasswordHasher` provides `Mono<String> hash(char[] password)` and `Mono<Boolean> matches(char[] password, String encodedHash)`. The adapter is `shared.adapters.passwords.argon2.Argon2idPasswordHasher`. It does not modify the caller's array: retain it unchanged until completion, then clear it. Compose the `Mono` in WebFlux features rather than calling `block()`.
 
-The module supplies reusable infrastructure. This stage adds no password field to `User`, authentication, endpoints, or credential storage; password policy belongs to a future use case. There is no decryption operation.
+The module supplies reusable infrastructure. Registration, credential persistence, and current-password changes are described in [User passwords](users-passwords.md). Session authentication and password recovery remain future work. There is no decryption operation.
 
 ## Salt and pepper
 

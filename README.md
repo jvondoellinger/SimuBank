@@ -13,6 +13,7 @@ A arquitetura proposta combina **Domain-Driven Design (DDD), Ports and Adapters,
 - [Fluxo e organização de uma feature](docs/features.md)
 - [Contratos do módulo compartilhado](docs/shared.md)
 - [Hash de senhas com Argon2id](docs/password-hashing.md)
+- [Senhas nas features de usuários](docs/users-passwords.md)
 - [Core do módulo de usuários](docs/users.md)
 - [Features de usuários e confirmação de e-mail](docs/users-features.md)
 - [Persistência MySQL/JPA e logs de usuários](docs/users-persistence.md)

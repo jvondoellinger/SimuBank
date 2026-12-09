@@ -6,7 +6,7 @@
 
 `shared.passwords.PasswordHasher` fornece `Mono<String> hash(char[] password)` e `Mono<Boolean> matches(char[] password, String encodedHash)`. O adapter é `shared.adapters.passwords.argon2.Argon2idPasswordHasher`. O serviço não altera o array do chamador: mantenha-o inalterado até a conclusão e limpe-o depois. Não use `block()` no fluxo de uma feature WebFlux; componha o `Mono`.
 
-O módulo oferece a infraestrutura reutilizável. Esta etapa não adiciona senha ao agregado `User`, autenticação, endpoints ou armazenamento de credenciais; a política de senhas pertence ao futuro caso de uso. Não há operação de descriptografia.
+O módulo oferece infraestrutura reutilizável. Cadastro, persistência de credenciais e troca mediante senha atual estão em [Senhas de usuários](users-passwords.md). Autenticação de sessão e recuperação de senhas permanecem etapas futuras. Não há operação de descriptografia.
 
 ## Salt e pepper
 

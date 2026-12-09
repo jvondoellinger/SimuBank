@@ -14,12 +14,13 @@ Esta etapa não implementa autenticação, conforme o escopo combinado.
 
 | Método e rota | Entrada | Resultado |
 | --- | --- | --- |
-| `POST /api/users` | `email`, `displayName` | `201`, usuário `PENDING` e `Location`. |
+| `POST /api/users` | `email`, `displayName`, `password` | `201`, usuário `PENDING` e `Location`. |
 | `GET /api/users/{userId}` | UUID | `200` ou `404`. |
 | `GET /api/users/by-email?email=...` | E-mail | `200` ou `404`. |
 | `GET /api/users/email-availability?email=...` | E-mail | `200`, `available`. |
 | `GET /api/users?status=PENDING&page=0&size=20` | Status opcional; página a partir de zero, tamanho de 1 a 100 | `200`, usuários e dados da página. |
 | `PUT /api/users/{userId}` | `email`, `displayName` | `200` ou `404`. Alterar o e-mail retorna o usuário a `PENDING`. |
+| `PUT /api/users/{userId}/password` | `currentPassword`, `newPassword` | `200`, ID e data da senha; exige confirmação da senha atual. |
 | `PATCH /api/users/{userId}/status` | `action`: `BLOCK`, `UNBLOCK` ou `DEACTIVATE` | `200` ou `404`. |
 | `POST /api/users/{userId}/deletion` | Sem corpo | `202`, agenda exclusão para 90 dias depois. |
 | `DELETE /api/users/{userId}/deletion` | Sem corpo | `200`, cancela agendamento e restaura o estado anterior. |
@@ -96,3 +97,5 @@ SMTP e Mailpit deixam de fazer parte da aplicação. Logs do adapter de e-mail c
 ## Verificação
 
 Execute `.\mvnw.cmd clean verify` com Java 21 e Docker. Os testes usam MySQL isolado por Testcontainers e um servidor HTTP no processo simulando o contrato documentado do SimpleMail; não enviam e-mails reais nem usam credenciais reais. Cobrem rotas HTTP, requisições HTTP ao provedor, estado inicial pendente, confirmação e reutilização, tentativas e expiração, mudança de e-mail, consultas, conflitos, agendamento, cancelamento concorrente, exclusão física e cascata, rollback de ativação com versão obsoleta isolamento do domínio, mapeamento do header/payload e ausência de valores sensíveis nos erros e logs de e-mail. A entrega real com uma conta SimpleMail configurada deve ser validada separadamente.
+
+Veja [Senhas de usuários](users-passwords.md) para política, operações do agregado, confirmação da senha atual e migração de registros antigos.
