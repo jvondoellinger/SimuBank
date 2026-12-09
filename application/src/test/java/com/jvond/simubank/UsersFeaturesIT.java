@@ -41,9 +41,9 @@ class UsersFeaturesIT {
         properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
         properties.add("spring.datasource.username", MYSQL::getUsername);
         properties.add("spring.datasource.password", MYSQL::getPassword);
-        properties.add("users.email.simplemail.endpoint", () -> "http://127.0.0.1:"+MAIL.getAddress().getPort()+"/send");
-        properties.add("users.email.simplemail.api-key", () -> "test-only-api-key");
-        properties.add("users.email.simplemail.sender", () -> "sender@example.invalid");
+        properties.add("shared.email.simplemail.endpoint", () -> "http://127.0.0.1:"+MAIL.getAddress().getPort()+"/send");
+        properties.add("shared.email.simplemail.api-key", () -> "test-only-api-key");
+        properties.add("shared.email.simplemail.sender", () -> "sender@example.invalid");
         properties.add("users.verification.public-base-url", () -> "http://localhost:8080");
     }
     @AfterAll static void stop() { MAIL.stop(0); MYSQL.stop(); }
