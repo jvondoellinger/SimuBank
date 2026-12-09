@@ -10,8 +10,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.mysql.MySQLContainer;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.sun.net.httpserver.HttpServer;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
         properties={"users.verification.secret=integration-test-secret-with-at-least-32-characters",
                 "shared.password-hashing.pepper=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 class UsersFeaturesIT {
-    private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
     private static final Queue<String> EMAIL_REQUESTS = new ConcurrentLinkedQueue<>();
     private static final HttpServer MAIL = createMailServer();
     private static HttpServer createMailServer() {
@@ -38,25 +38,28 @@ class UsersFeaturesIT {
         } catch (java.io.IOException error) { throw new IllegalStateException(error); }
     }
     @DynamicPropertySource static void configure(DynamicPropertyRegistry properties) {
-        MYSQL.start(); MAIL.start();
-        properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
-        properties.add("spring.datasource.username", MYSQL::getUsername);
-        properties.add("spring.datasource.password", MYSQL::getPassword);
+        POSTGRES.start(); MAIL.start();
+        properties.add("spring.flyway.url", POSTGRES::getJdbcUrl);
+        properties.add("spring.r2dbc.url", () -> "r2dbc:postgresql://"+POSTGRES.getHost()+":"+POSTGRES.getMappedPort(5432)+"/"+POSTGRES.getDatabaseName());
+        properties.add("spring.r2dbc.username", POSTGRES::getUsername);
+        properties.add("spring.r2dbc.password", POSTGRES::getPassword);
+        properties.add("spring.flyway.user", POSTGRES::getUsername);
+        properties.add("spring.flyway.password", POSTGRES::getPassword);
         properties.add("shared.email.simplemail.endpoint", () -> "http://127.0.0.1:"+MAIL.getAddress().getPort()+"/send");
         properties.add("shared.email.simplemail.api-key", () -> "test-only-api-key");
         properties.add("shared.email.simplemail.sender", () -> "sender@example.invalid");
         properties.add("users.verification.public-base-url", () -> "http://localhost:8080");
     }
-    @AfterAll static void stop() { MAIL.stop(0); MYSQL.stop(); }
+    @AfterAll static void stop() { MAIL.stop(0); POSTGRES.stop(); }
     @LocalServerPort int port;
     @Autowired UserRepository users;
     @Autowired UserDeletionRepository deletions;
     @Autowired EmailVerificationRepository verifications;
-    @Autowired JdbcTemplate jdbc;
+    @Autowired DatabaseClient database;
     @Autowired com.jvond.simubank.shared.passwords.PasswordHasher passwords;
     private WebTestClient http;
     @BeforeEach void setup() throws Exception {
-        jdbc.update("DELETE FROM users");
+        database.sql("DELETE FROM simubank.users").fetch().rowsUpdated().block();
         EMAIL_REQUESTS.clear();
         http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).responseTimeout(Duration.ofSeconds(20)).build();
     }
@@ -90,8 +93,8 @@ class UsersFeaturesIT {
         String id=create("expired@example.com");
         http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         String code=readCode();Instant expires=Instant.now().minusSeconds(1);
-        jdbc.update("UPDATE user_email_verifications SET requested_at=?,expires_at=? WHERE user_id=UUID_TO_BIN(?)",
-                java.sql.Timestamp.from(expires.minus(Duration.ofMinutes(15))),java.sql.Timestamp.from(expires),id);
+        database.sql("UPDATE simubank.user_email_verifications SET requested_at=:requested,expires_at=:expires WHERE user_id=:id")
+                .bind("requested",expires.minus(Duration.ofMinutes(15))).bind("expires",expires).bind("id",UUID.fromString(id)).fetch().rowsUpdated().block();
         http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",code)).exchange().expectStatus().isEqualTo(410);
         assertEquals(UserStatus.PENDING,user(id).getStatus());
     }
@@ -235,8 +238,8 @@ class UsersFeaturesIT {
         http.post().uri("/api/users/deletion").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         http.post().uri("/internal/users/deletions/process").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(0);
         Instant now=Instant.now().minusSeconds(1);Instant requested=now.minus(User.DELETION_DELAY);
-        jdbc.update("UPDATE users SET created_at=?, updated_at=?, deletion_requested_at=?, deletion_scheduled_at=?, password_updated_at=? WHERE id=UUID_TO_BIN(?)",
-                java.sql.Timestamp.from(requested.minusSeconds(1)),java.sql.Timestamp.from(requested),java.sql.Timestamp.from(requested),java.sql.Timestamp.from(now),java.sql.Timestamp.from(requested),id);
+        database.sql("UPDATE simubank.users SET created_at=:created, updated_at=:requested, deletion_requested_at=:requested, deletion_scheduled_at=:due, password_updated_at=:requested WHERE id=:id")
+                .bind("created",requested.minusSeconds(1)).bind("requested",requested).bind("due",now).bind("id",UUID.fromString(id)).fetch().rowsUpdated().block();
         http.post().uri("/internal/users/deletions/process").bodyValue(Map.of("batchSize",1)).exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(1);
         assertNull(user(id));assertNull(verifications.findByUserId(UUID.fromString(id)).block());
         http.post().uri("/internal/users/deletions/process").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(0);
@@ -255,7 +258,7 @@ class UsersFeaturesIT {
         var saved=user(id);String encoded=saved.getPasswordHash().orElseThrow().value();
         assertTrue(encoded.contains("$argon2id$"));assertNotEquals("Test-only password 123!",encoded);
         assertTrue(passwords.matches("Test-only password 123!".toCharArray(),encoded).block());
-        assertEquals(encoded,jdbc.queryForObject("SELECT password_hash FROM users WHERE id=UUID_TO_BIN(?)",String.class,id));
+        assertEquals(encoded,database.sql("SELECT password_hash FROM simubank.users WHERE id=:id").bind("id",UUID.fromString(id)).map((row,meta) -> row.get("password_hash",String.class)).one().block());
         http.get().uri("/api/users/by-id?id={id}",id).exchange().expectStatus().isOk().expectBody()
                 .jsonPath("$.user.password").doesNotExist().jsonPath("$.user.passwordHash").doesNotExist();
         http.get().uri("/api/users").exchange().expectStatus().isOk().expectBody().jsonPath("$.pagination.items[0].passwordHash").doesNotExist();

@@ -6,7 +6,7 @@
 
 Cada caso de uso fica em `apis/users/.../application/features/<feature>/`, com endpoint, request/response próprios, mapper, comando ou query e seu handler. `UserCommandDispatcher` e `UserQueryDispatcher` encaminham o contrato compartilhado ao handler registrado. Todos os handlers retornam `Mono<T>`; a listagem retorna `Mono<Pagination<User>>` e o mapper produz o DTO HTTP.
 
-O domínio contém as regras de ciclo de vida e de verificação. Features usam portas; adapters de persistência, API HTTP do SimpleMail e geração de códigos implementam essas portas. A pasta `adapters.persistence.jpa` contém apenas os detalhes JPA usados pelos adapters em `adapters.persistence`. As chamadas JPA são bloqueantes e executadas em scheduler limitado próprio, fora das threads do WebFlux. O SimpleMail usa `WebClient` reativo, com timeout configurável e sem scheduler de e-mail bloqueante.
+O domínio contém as regras de ciclo de vida e de verificação. Features usam portas; adapters de persistência, API HTTP do SimpleMail e geração de códigos implementam essas portas. A pasta `adapters.persistence.r2dbc` contém apenas os detalhes R2DBC usados pelos adapters em `adapters.persistence`. As chamadas R2DBC são reativas e não utilizam scheduler de persistência. O SimpleMail usa `WebClient` reativo, com timeout configurável e sem scheduler de e-mail bloqueante.
 
 Esta etapa não implementa autenticação, conforme o escopo combinado.
 
@@ -63,7 +63,7 @@ curl -X POST http://localhost:8080/internal/users/deletions/process \
 
 O endpoint não recebe IDs para exclusão nem datas de corte. Seleciona somente `DELETION_SCHEDULED` cujo prazo de 90 dias venceu no relógio do servidor. `UserDeletionRepository` é a porta específica; `BaseRepository.deleteById` continua proibido.
 
-A exclusão é um comando condicional JPA que revalida UUID, versão, status e prazo no banco. Cancelamento ou alteração concorrente faz o candidato ser ignorado. Chamadas repetidas ou simultâneas não removem o mesmo usuário duas vezes. A chave estrangeira de `user_email_verifications` usa `ON DELETE CASCADE` para remover também o desafio.
+A exclusão é um comando condicional R2DBC que revalida UUID, versão, status e prazo no banco. Cancelamento ou alteração concorrente faz o candidato ser ignorado. Chamadas repetidas ou simultâneas não removem o mesmo usuário duas vezes. A chave estrangeira de `user_email_verifications` usa `ON DELETE CASCADE` para remover também o desafio.
 
 A resposta contém `scanned`, `deleted`, `skipped`, `failed` e `batchLimitReached`. Lote cheio indica que outra chamada pode ser necessária; não garante que existam mais itens. Falhas individuais não impedem os demais itens e geram `503` com contagens; o chamador pode repetir. Erro ao selecionar candidatos também gera `503`. Nenhum agendador ou broker é iniciado pela aplicação nesta etapa.
 
@@ -87,7 +87,7 @@ Endpoint, chave, remetente, URL pública e segredo de verificação não possuem
 
 Forneça os valores no ambiente da aplicação, preferencialmente pelo gerenciador de segredos da plataforma de deploy. `.env.example` lista os nomes com campos sensíveis vazios; `.env` e `.env.*` continuam ignorados pelo Git. Compose não exporta `.env` para o processo Java. Usuário e senhas de banco também devem vir de variáveis de ambiente, sem credenciais padrão.
 
-Para execução local, inicie o MySQL com `docker compose --env-file .env up -d mysql`, configure as variáveis obrigatórias no ambiente do processo Java e execute:
+Para execução local, inicie o PostgreSQL com `docker compose --env-file .env up -d postgres`, configure as variáveis obrigatórias no ambiente do processo Java e execute:
 
 ```powershell
 .\mvnw.cmd package '-DskipTests' '-DskipITs'
@@ -98,7 +98,7 @@ SMTP e Mailpit deixam de fazer parte da aplicação. Logs do adapter de e-mail c
 
 ## Verificação
 
-Execute `.\mvnw.cmd clean verify` com Java 21 e Docker. Os testes usam MySQL isolado por Testcontainers e um servidor HTTP no processo simulando o contrato documentado do SimpleMail; não enviam e-mails reais nem usam credenciais reais. Cobrem rotas HTTP, requisições HTTP ao provedor, estado inicial pendente, confirmação e reutilização, tentativas e expiração, mudança de e-mail, consultas, conflitos, agendamento, cancelamento concorrente, exclusão física e cascata, rollback de ativação com versão obsoleta isolamento do domínio, mapeamento do header/payload e ausência de valores sensíveis nos erros e logs de e-mail. A entrega real com uma conta SimpleMail configurada deve ser validada separadamente.
+Execute `.\mvnw.cmd clean verify` com Java 21 e Docker. Os testes usam PostgreSQL isolado por Testcontainers e um servidor HTTP no processo simulando o contrato documentado do SimpleMail; não enviam e-mails reais nem usam credenciais reais. Cobrem rotas HTTP, requisições HTTP ao provedor, estado inicial pendente, confirmação e reutilização, tentativas e expiração, mudança de e-mail, consultas, conflitos, agendamento, cancelamento concorrente, exclusão física e cascata, rollback de ativação com versão obsoleta isolamento do domínio, mapeamento do header/payload e ausência de valores sensíveis nos erros e logs de e-mail. A entrega real com uma conta SimpleMail configurada deve ser validada separadamente.
 
 Veja [Senhas de usuários](users-passwords.md) para política, operações do agregado, confirmação da senha atual e migração de registros antigos.
 

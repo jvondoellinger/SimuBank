@@ -6,7 +6,7 @@
 
 A user represents an identity for accessing SimuBank. It does not represent a banking customer: taxpayer IDs such as CPF, addresses, accounts, balances, and customer registration data belong to their respective business modules.
 
-The core contains the `User` aggregate, the `Email` value object, the `UserStatus` and `UserOperation` enums, the validated `UserState` snapshot, domain exceptions, and the `UserRepository` port. Persistence now has a [MySQL/JPA adapter with logging](users-persistence.md). The [HTTP features](users-features.md) implement lifecycle operations, email confirmation, and the deletion webhook. Credential creation and changes use the shared password hashing service; session authentication and detailed permissions remain deferred.
+The core contains the `User` aggregate, the `Email` value object, the `UserStatus` and `UserOperation` enums, the validated `UserState` snapshot, domain exceptions, and the `UserRepository` port. Persistence now has a [PostgreSQL/R2DBC adapter with logging](users-persistence.md). The [HTTP features](users-features.md) implement lifecycle operations, email confirmation, and the deletion webhook. Credential creation and changes use the shared password hashing service; session authentication and detailed permissions remain deferred.
 
 ## Organization
 
@@ -31,7 +31,7 @@ apis/users/
     └── test/
 ```
 
-`simubank-users` depends on `simubank-shared`. The application depends on `simubank-users`. The domain does not depend on Spring or JPA; the adapter and configuration use those dependencies. Reactive types belong in the port; the aggregate enforces its rules synchronously without I/O.
+`simubank-users` depends on `simubank-shared`. The application depends on `simubank-users`. The domain does not depend on Spring or R2DBC; the adapter and configuration use those dependencies. Reactive types belong in the port; the aggregate enforces its rules synchronously without I/O.
 
 Module identification and events with Spring Modulith remain an architectural proposal. This core does not introduce integration with that library.
 
@@ -118,11 +118,11 @@ The repository extends the shared contract, retaining `save`, `findById`, `findA
 
 Missing results are not errors. Technical failures follow shared `RepositoryReadException` and `RepositoryWriteException` contracts. `ImmediateUserDeletionException` represents a domain rule violation, not a technical write failure.
 
-`JpaUserAdapter` implements the port and preserves these semantics, delegating lookups to Spring Data JPA. A database constraint enforces email uniqueness. See [Persistence and logging](users-persistence.md) for mapping, transactions, and tests.
+`R2dbcUserAdapter` implements the port and preserves these semantics, delegating lookups to Spring Data R2DBC. A database constraint enforces email uniqueness. See [Persistence and logging](users-persistence.md) for mapping, transactions, and tests.
 
 ## Verification
 
-From the root, run `.\mvnw.cmd clean verify` on Windows or `./mvnw clean verify` in other environments, using Java 21 with Docker running for MySQL tests.
+From the root, run `.\mvnw.cmd clean verify` on Windows or `./mvnw clean verify` in other environments, using Java 21 with Docker running for PostgreSQL tests.
 
 Tests cover the exact 90-day boundary, status-based access, state restoration when canceling deletion or unblocking, the inherited delete prohibition, email validation and normalization, and invalid changes rejected without partial mutation.
 

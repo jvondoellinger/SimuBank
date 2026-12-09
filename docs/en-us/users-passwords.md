@@ -41,7 +41,7 @@ Session authentication remains outside this stage, as previously scoped. Changes
 
 ## Persistence and migration
 
-`V3__add_user_passwords.sql` adds `password_hash` and `password_updated_at` to `users`. The hash uses ASCII `VARCHAR(512)` with binary collation; the timestamp uses `DATETIME(6)`. The JPA mapper preserves the value and normalizes timestamp precision. The adapter continues to delegate writes to JPA and protect changes with optimistic locking.
+PostgreSQL baseline `V1__create_users_and_email_verifications.sql` creates `password_hash` (`VARCHAR(512)`) and `password_updated_at` (`TIMESTAMP(6) WITH TIME ZONE`) in the `simubank` schema. The R2DBC mapper preserves the value and normalizes timestamp precision. The adapter delegates writes to Spring Data R2DBC with optimistic locking. The MySQL V3 migration remains historical only.
 
 Migration leaves both fields null for existing records, without generating default passwords or invented hashes. New HTTP registrations always initialize a credential before saving. Existing users without credentials cannot use the change route: they require a trustworthy recovery flow to be defined later. The initial-credential domain operation is available for that future use case.
 

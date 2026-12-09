@@ -16,7 +16,7 @@ The proposed architecture combines **Domain-Driven Design (DDD), Ports and Adapt
 - [Passwords in user features](docs/en-us/users-passwords.md)
 - [Users module core](docs/en-us/users.md)
 - [User features and email verification](docs/en-us/users-features.md)
-- [User MySQL/JPA persistence and logging](docs/en-us/users-persistence.md)
+- [User PostgreSQL/R2DBC persistence and logging](docs/en-us/users-persistence.md)
 - [Domain dependency boundaries](docs/en-us/domain-boundaries.md)
 - [Feature documentation template](docs/en-us/templates/feature.md)
 

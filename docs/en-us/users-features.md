@@ -6,7 +6,7 @@
 
 Each use case lives in `apis/users/.../application/features/<feature>/`, with its own endpoint, request/response, mapper, command or query, and handler. `UserCommandDispatcher` and `UserQueryDispatcher` route shared contracts to their registered handlers. Every handler returns `Mono<T>`; listing returns `Mono<Pagination<User>>`, which the mapper converts to an HTTP DTO.
 
-The domain owns lifecycle and verification rules. Features consume ports; persistence, SimpleMail HTTP API, and code generation adapters implement those ports. `adapters.persistence.jpa` contains JPA details used by the adapters in `adapters.persistence`. Blocking JPA calls run on a dedicated bounded scheduler outside WebFlux threads. SimpleMail calls use reactive `WebClient`, with a configurable timeout and no blocking mail scheduler.
+The domain owns lifecycle and verification rules. Features consume ports; persistence, SimpleMail HTTP API, and code generation adapters implement those ports. `adapters.persistence.r2dbc` contains R2DBC details used by the adapters in `adapters.persistence`. R2DBC calls are reactive and do not use a persistence scheduler. SimpleMail calls use reactive `WebClient`, with a configurable timeout and no blocking mail scheduler.
 
 This stage does not implement authentication, as agreed in the scope.
 
@@ -63,7 +63,7 @@ curl -X POST http://localhost:8080/internal/users/deletions/process \
 
 The endpoint accepts neither deletion IDs nor cutoff dates. It selects only `DELETION_SCHEDULED` users whose 90-day deadline has elapsed according to server time. `UserDeletionRepository` is the dedicated port; `BaseRepository.deleteById` remains prohibited.
 
-Deletion uses a conditional JPA command that rechecks UUID, version, status, and deadline in the database. Concurrent cancellation or changes cause a candidate to be skipped. Repeated or concurrent calls cannot remove the same user twice. The `user_email_verifications` foreign key uses `ON DELETE CASCADE` to remove the challenge too.
+Deletion uses a conditional R2DBC command that rechecks UUID, version, status, and deadline in the database. Concurrent cancellation or changes cause a candidate to be skipped. Repeated or concurrent calls cannot remove the same user twice. The `user_email_verifications` foreign key uses `ON DELETE CASCADE` to remove the challenge too.
 
 The response contains `scanned`, `deleted`, `skipped`, `failed`, and `batchLimitReached`. A full batch means another call may be needed; it does not guarantee more items exist. Individual failures do not prevent processing other items and produce `503` with counts; callers may retry. Candidate selection failure also produces `503`. This stage starts no scheduler or message broker inside the application.
 
@@ -87,7 +87,7 @@ Endpoint, key, sender, public URL, and verification secret have no application d
 
 Provide these values in the application's environment, preferably through the deployment platform's secret manager. `.env.example` lists configuration names with sensitive fields empty; `.env` and `.env.*` remain ignored by Git. Compose does not export `.env` into the Java process. Database username and passwords must also be supplied through environment variables, with no credential defaults.
 
-For local execution, start MySQL with `docker compose --env-file .env up -d mysql`, configure the required variables in the Java process environment, then run:
+For local execution, start PostgreSQL with `docker compose --env-file .env up -d postgres`, configure the required variables in the Java process environment, then run:
 
 ```powershell
 .\mvnw.cmd package '-DskipTests' '-DskipITs'
@@ -98,7 +98,7 @@ SMTP and Mailpit are no longer part of the application. Email adapter logs conta
 
 ## Verification
 
-Run `.\mvnw.cmd clean verify` with Java 21 and Docker. Tests use isolated MySQL through Testcontainers and an in-process HTTP server simulating the documented SimpleMail contract; they send no real email and use no real credentials. They cover HTTP routes, HTTP provider requests, initially pending users, confirmation and replay, attempts and expiration, email changes, queries, conflicts, scheduling, concurrent cancellation, physical deletion and cascading, activation rollback with a stale version, domain isolation, token header/payload mapping, and absence of sensitive values in email errors and logs. Actual delivery through a configured SimpleMail account must be validated separately.
+Run `.\mvnw.cmd clean verify` with Java 21 and Docker. Tests use isolated PostgreSQL through Testcontainers and an in-process HTTP server simulating the documented SimpleMail contract; they send no real email and use no real credentials. They cover HTTP routes, HTTP provider requests, initially pending users, confirmation and replay, attempts and expiration, email changes, queries, conflicts, scheduling, concurrent cancellation, physical deletion and cascading, activation rollback with a stale version, domain isolation, token header/payload mapping, and absence of sensitive values in email errors and logs. Actual delivery through a configured SimpleMail account must be validated separately.
 
 See [User passwords](users-passwords.md) for policy, aggregate operations, current-password verification, and legacy-record migration.
 

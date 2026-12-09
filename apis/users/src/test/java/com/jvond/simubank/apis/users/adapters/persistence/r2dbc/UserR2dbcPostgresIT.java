@@ -1,6 +1,6 @@
-package com.jvond.simubank.apis.users.adapters.persistence.jpa;
+package com.jvond.simubank.apis.users.adapters.persistence.r2dbc;
 
-import com.jvond.simubank.apis.users.adapters.persistence.JpaUserAdapter;
+import com.jvond.simubank.apis.users.adapters.persistence.R2dbcUserAdapter;
 import com.jvond.simubank.apis.users.configs.UsersPersistenceConfiguration;
 import com.jvond.simubank.apis.users.domain.aggregates.User;
 import com.jvond.simubank.apis.users.domain.aggregates.UserState;
@@ -9,66 +9,55 @@ import com.jvond.simubank.apis.users.domain.exceptions.ImmediateUserDeletionExce
 import com.jvond.simubank.apis.users.domain.ports.UserRepository;
 import com.jvond.simubank.apis.users.domain.valueobjects.Email;
 import com.jvond.simubank.shared.exceptions.RepositoryWriteException;
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
-import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
-import org.springframework.orm.jpa.JpaTransactionManager;
-import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
-import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.EnableTransactionManagement;
-import org.testcontainers.mysql.MySQLContainer;
+import org.junit.jupiter.api.*;
+import org.springframework.context.annotation.*;
+import org.springframework.data.r2dbc.repository.config.EnableR2dbcRepositories;
+import org.springframework.data.r2dbc.config.AbstractR2dbcConfiguration;
+import org.springframework.r2dbc.connection.R2dbcTransactionManager;
+import org.springframework.transaction.ReactiveTransactionManager;
+import io.r2dbc.spi.*;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import reactor.test.StepVerifier;
 
-import javax.sql.DataSource;
-import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Properties;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class UserJpaMySqlIT {
-    private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
+class UserR2dbcPostgresIT {
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17")
             .withDatabaseName("simubank_test");
     private static AnnotationConfigApplicationContext context;
     private static UserRepository users;
-    private static JpaUserRepository jpa;
+    private static R2dbcUserRepository r2dbc;
 
     @BeforeAll
-    static void startMySql() {
-        MYSQL.start();
+    static void startPostgres() {
+        POSTGRES.start();
         context = new AnnotationConfigApplicationContext(DatabaseConfiguration.class);
         users = context.getBean(UserRepository.class);
-        jpa = context.getBean(JpaUserRepository.class);
+        r2dbc = context.getBean(R2dbcUserRepository.class);
     }
 
     @BeforeEach
     void resetDatabase() {
-        // Test-only fixture cleanup bypasses the user-facing deletion contract.
-        jpa.deleteAllInBatch();
+        // en-US: Test fixture cleanup bypasses the public deletion contract.
+        // pt-BR: A limpeza dos testes ignora o contrato público de exclusão.
+        r2dbc.deleteAll().block();
     }
 
     @AfterAll
-    static void stopMySql() {
+    static void stopPostgres() {
         if (context != null) {
             context.close();
         }
-        MYSQL.stop();
+        POSTGRES.stop();
     }
 
     @Test
-    void migrationsJpaValidationAndCanonicalEmailQueriesWorkOnMySql() {
+    void migrationsAndCanonicalEmailQueriesWorkOnPostgres() {
         User original = user("  USER@Example.com ");
         User saved = users.save(original).block();
         assertNotNull(saved);
@@ -104,7 +93,7 @@ class UserJpaMySqlIT {
                     assertInstanceOf(RepositoryWriteException.class, error);
                     assertNotNull(error.getCause());
                 }).verify();
-        assertEquals(1, jpa.count());
+        assertEquals(1, r2dbc.count().block());
     }
 
     @Test
@@ -163,7 +152,7 @@ class UserJpaMySqlIT {
         User saved = users.save(user("user@example.com")).block();
         StepVerifier.create(users.deleteById(saved.getId()))
                 .expectError(ImmediateUserDeletionException.class).verify();
-        assertTrue(jpa.existsById(saved.getId()));
+        assertTrue(r2dbc.existsById(saved.getId()).block());
     }
 
     @Test
@@ -207,44 +196,87 @@ class UserJpaMySqlIT {
         assertEquals("winning-test-hash",users.findById(saved.getId()).block().getPasswordHash().orElseThrow().value());
     }
 
+    @Test
+    void challengeCannotBeSavedAfterTheUserEmailHasChanged() {
+        var port=context.getBean(com.jvond.simubank.apis.users.domain.ports.EmailVerificationRepository.class);
+        var saved=users.save(user("before@example.invalid")).block();
+        var stale=users.findById(saved.getId()).block();
+        saved.updateEmail(new Email("after@example.invalid"));
+        users.save(saved).block();
+        var challenge=com.jvond.simubank.apis.users.domain.entities.EmailVerification.issue(
+                stale.getId(),stale.getEmail(),"a".repeat(64));
+        StepVerifier.create(port.save(stale,challenge)).expectError(RepositoryWriteException.class).verify();
+        assertNull(port.findByUserId(saved.getId()).block());
+        assertEquals("after@example.invalid",users.findById(saved.getId()).block().getEmail().value());
+    }
+
+    @Test
+    void concurrentConfirmationsHaveOneWinnerAndConsumeTheChallengeAtomically() {
+        var port=context.getBean(com.jvond.simubank.apis.users.domain.ports.EmailVerificationRepository.class);
+        var saved=users.save(user("concurrent-verification@example.invalid")).block();
+        port.save(saved,com.jvond.simubank.apis.users.domain.entities.EmailVerification.issue(
+                saved.getId(),saved.getEmail(),"a".repeat(64))).block();
+        var first=users.findById(saved.getId()).block();
+        var second=users.findById(saved.getId()).block();
+        var firstCode=port.findByUserId(saved.getId()).block();
+        var secondCode=port.findByUserId(saved.getId()).block();
+        assertTrue(firstCode.verify(first.getEmail(),"a".repeat(64)));
+        assertTrue(secondCode.verify(second.getEmail(),"a".repeat(64)));
+        first.activate(); second.activate();
+        var results=reactor.core.publisher.Mono.zip(port.complete(first,firstCode).materialize(),
+                port.complete(second,secondCode).materialize()).block();
+        assertNotEquals(results.getT1().isOnNext(),results.getT2().isOnNext());
+        var failure=results.getT1().isOnError()?results.getT1().getThrowable():results.getT2().getThrowable();
+        assertInstanceOf(RepositoryWriteException.class,failure);
+        assertEquals(UserStatus.ACTIVE,users.findById(saved.getId()).block().getStatus());
+        assertNotNull(port.findByUserId(saved.getId()).block().snapshot().consumedAt());
+    }
+
+    @Test
+    void nativeUuidTimeZoneAndPrivateSchemaAreUsedWithoutPublicTables() {
+        var database=context.getBean(org.springframework.r2dbc.core.DatabaseClient.class);
+        var tables=database.sql("SELECT count(*) AS total FROM information_schema.tables "
+                +"WHERE table_schema='public' AND table_name IN ('users','user_email_verifications')")
+                .map((row,metadata)->row.get("total",Long.class)).one().block();
+        assertEquals(0L,tables);
+        var type=database.sql("SELECT data_type FROM information_schema.columns "
+                +"WHERE table_schema='simubank' AND table_name='users' AND column_name='id'")
+                .map((row,metadata)->row.get("data_type",String.class)).one().block();
+        assertEquals("uuid",type);
+        var timestamp=Instant.parse("2026-01-01T00:00:00.123456Z");
+        var original=User.restore(new UserState(UUID.randomUUID(),new Email("timezone@example.invalid"),"Time",
+                UserStatus.PENDING,timestamp,timestamp,null,null,null,null,null,null,null,null));
+        var saved=users.save(original).block();
+        assertEquals(timestamp,users.findById(saved.getId()).block().getCreatedAt());
+    }
+
     private static User user(String email) {
         return User.register(UUID.randomUUID(), new Email(email), "Test User");
     }
 
     @Configuration(proxyBeanMethods = false)
-    @EnableTransactionManagement
-    @EnableJpaRepositories(basePackageClasses = JpaUserRepository.class)
-    @Import({UsersPersistenceConfiguration.class, JpaUserAdapter.class, UserVerificationJpaTransactions.class, com.jvond.simubank.apis.users.adapters.persistence.JpaEmailVerificationAdapter.class})
-    static class DatabaseConfiguration {
-        @Bean(destroyMethod = "close")
-        HikariDataSource dataSource() {
-            HikariConfig config = new HikariConfig();
-            config.setJdbcUrl(MYSQL.getJdbcUrl());
-            config.addDataSourceProperty("connectionTimeZone", "UTC");
-            config.addDataSourceProperty("forceConnectionTimeZoneToSession", "true");
-            config.setUsername(MYSQL.getUsername());
-            config.setPassword(MYSQL.getPassword());
-            config.setMaximumPoolSize(4);
-            return new HikariDataSource(config);
+    @EnableR2dbcRepositories(basePackageClasses = R2dbcUserRepository.class)
+    @Import({UsersPersistenceConfiguration.class, R2dbcUserAdapter.class, UserVerificationR2dbcTransactions.class,
+            com.jvond.simubank.apis.users.adapters.persistence.R2dbcEmailVerificationAdapter.class})
+    static class DatabaseConfiguration extends AbstractR2dbcConfiguration {
+        @Bean
+        @Override
+        public ConnectionFactory connectionFactory() {
+            Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                    .locations("classpath:db/migration/postgresql/users").schemas("simubank").defaultSchema("simubank")
+                    .load().migrate();
+            return ConnectionFactories.get(ConnectionFactoryOptions.builder()
+                    .option(ConnectionFactoryOptions.DRIVER, "postgresql")
+                    .option(ConnectionFactoryOptions.HOST, POSTGRES.getHost())
+                    .option(ConnectionFactoryOptions.PORT, POSTGRES.getMappedPort(5432))
+                    .option(ConnectionFactoryOptions.DATABASE, POSTGRES.getDatabaseName())
+                    .option(ConnectionFactoryOptions.USER, POSTGRES.getUsername())
+                    .option(ConnectionFactoryOptions.PASSWORD, POSTGRES.getPassword()).build());
         }
 
         @Bean
-        LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource dataSource) {
-            Flyway.configure().dataSource(dataSource).locations("classpath:db/migration/users").load().migrate();
-            LocalContainerEntityManagerFactoryBean factory = new LocalContainerEntityManagerFactoryBean();
-            factory.setDataSource(dataSource);
-            factory.setPackagesToScan(UserJpaEntity.class.getPackageName());
-            factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
-            Properties properties = new Properties();
-            properties.setProperty("hibernate.hbm2ddl.auto", "validate");
-            properties.setProperty("hibernate.jdbc.time_zone", "UTC");
-            factory.setJpaProperties(properties);
-            return factory;
-        }
-
-        @Bean
-        PlatformTransactionManager transactionManager(EntityManagerFactory factory) {
-            return new JpaTransactionManager(factory);
+        ReactiveTransactionManager transactionManager(ConnectionFactory factory) {
+            return new R2dbcTransactionManager(factory);
         }
     }
 }

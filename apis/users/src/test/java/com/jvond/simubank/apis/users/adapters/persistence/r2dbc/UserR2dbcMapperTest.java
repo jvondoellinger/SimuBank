@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.users.adapters.persistence.jpa;
+package com.jvond.simubank.apis.users.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.users.domain.aggregates.User;
 import com.jvond.simubank.apis.users.domain.aggregates.UserState;
@@ -12,15 +12,15 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class UserJpaMapperTest {
+class UserR2dbcMapperTest {
     @Test
     void persistenceRoundTripPreservesBlockAndScheduledDeletionHistory() {
         User user = User.register(UUID.randomUUID(), new Email("user@example.com"), "Test User");
         user.block();
         user.scheduleDeletion();
-        UserJpaEntity entity = UserJpaMapper.toEntity(user);
+        UserR2dbcEntity entity = UserR2dbcMapper.toEntity(user);
         entity.version = 3L;
-        User restored = UserJpaMapper.toDomain(entity);
+        User restored = UserR2dbcMapper.toDomain(entity);
 
         assertEquals(UserStatus.DELETION_SCHEDULED, restored.getStatus());
         assertFalse(restored.canAccess());
@@ -38,12 +38,12 @@ class UserJpaMapperTest {
                 UserStatus.DELETION_SCHEDULED, requested, requested, null, requested,
                 requested.plus(User.DELETION_DELAY), null, UserStatus.PENDING, 0L, null, null));
 
-        UserJpaEntity entity = UserJpaMapper.toEntity(user);
+        UserR2dbcEntity entity = UserR2dbcMapper.toEntity(user);
         assertEquals(requested.truncatedTo(ChronoUnit.MICROS), entity.deletionRequestedAt);
         assertEquals(requested.plus(User.DELETION_DELAY).truncatedTo(ChronoUnit.MICROS), entity.deletionScheduledAt);
         assertEquals(0, entity.deletionRequestedAt.getNano() % 1000);
         assertEquals(entity.deletionRequestedAt.plus(User.DELETION_DELAY), entity.deletionScheduledAt);
         assertEquals(requested.truncatedTo(ChronoUnit.MICROS), entity.createdAt);
-        assertDoesNotThrow(() -> UserJpaMapper.toDomain(entity));
+        assertDoesNotThrow(() -> UserR2dbcMapper.toDomain(entity));
     }
 }

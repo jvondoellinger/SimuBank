@@ -6,7 +6,7 @@
 
 SimuBank represents a simulated but functional banking system. The code organization should support banking operations with explicit business rules, replaceable integrations, and features grouped in their own packages.
 
-This architecture evolves in stages. The users module uses MySQL with Spring Data JPA and SLF4J + Log4j2 logging, as described in [Users persistence and logging](users-persistence.md). The payment provider, broker, and deployment strategy have not been selected yet.
+This architecture evolves in stages. The users module uses PostgreSQL with Spring Data R2DBC and SLF4J + Log4j2 logging, as described in [Users persistence and logging](users-persistence.md). The payment provider, broker, and deployment strategy have not been selected yet.
 
 ## Development structure
 

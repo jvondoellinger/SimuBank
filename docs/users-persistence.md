@@ -1,134 +1,83 @@
-# Persistência e logs do módulo de usuários
+# Persistência PostgreSQL/R2DBC e Supabase
 
 **Português (Brasil)** | [English (US)](en-us/users-persistence.md)
 
 ## Estrutura
 
-O módulo `users` usa MySQL 8.4 e Spring Data JPA. A escolha do banco atende à estrutura SQL definida para o projeto. O domínio continua independente de JPA, Spring e logging.
+O módulo `users` usa PostgreSQL com Spring Data R2DBC. Os adaptadores continuam em `adapters.persistence`; entidades de persistência, mappers, repositórios Spring Data e transações ficam em `adapters.persistence.r2dbc`. O domínio e suas portas permanecem independentes dessas implementações.
 
-```text
-apis/users/src/main/
-├── java/com/jvond/simubank/apis/users/
-│   ├── adapters/persistence/
-│   │   ├── JpaUserAdapter.java
-│   │   └── jpa/
-│   │       ├── UserJpaEntity.java
-│   │       ├── UserJpaMapper.java
-│   │       └── JpaUserRepository.java
-│   ├── configs/UsersPersistenceConfiguration.java
-│   └── domain/aggregates/UserState.java
-└── resources/db/migration/users/V1__create_users.sql
-```
+- `R2dbcUserAdapter` implementa `UserRepository` e `UserDeletionRepository`.
+- `R2dbcEmailVerificationAdapter` implementa `EmailVerificationRepository`.
+- `R2dbcUserRepository` e `R2dbcEmailVerificationRepository` estendem `R2dbcRepository`.
+- `UserR2dbcMapper` e `EmailVerificationR2dbcMapper` traduzem snapshots e entidades de persistência.
+- `UserVerificationR2dbcTransactions` compõe operações com `TransactionalOperator`.
+- `PersistenceOperations` registra os resultados e traduz falhas técnicas.
 
-`JpaUserAdapter` fica em `adapters.persistence` e implementa a porta `UserRepository`. Ele converte os modelos, delega as operações ao JPA e trata o contrato reativo, os logs e a tradução de falhas. Não implementa SQL ou consultas com `EntityManager`. O subpacote `jpa` reúne a entidade, o mapper e a interface Spring Data usados pelo adaptador.
+As operações padrão são delegadas ao Spring Data. Consultas especiais ficam nas interfaces dos repositórios: paginação ordenada, seleção de lote vencido, lock e exclusão condicional. SQL não fica no adaptador nem nas features.
 
-`JpaUserRepository` estende `JpaRepository<UserJpaEntity, UUID>`. Essa interface e os métodos de conversão de `UserJpaMapper` são públicos para permitir o uso pelo adaptador no pacote pai. Continuam sendo detalhes da persistência; os casos de uso devem consumir a porta de domínio, não o repositório JPA diretamente.
+## Fluxo reativo
 
-## Delegação ao JPA
+O driver `r2dbc-postgresql` executa I/O não bloqueante. As operações são adiadas até a assinatura, sem `Mono.fromCallable`, scheduler de persistência ou adaptação de chamadas JDBC. As consultas múltiplas retornam `Flux`; a feature de página reúne somente os itens limitados pela consulta e retorna `Pagination<User>`.
 
-| Porta de domínio | Operação JPA |
+A aplicação não chama `block()` nem `subscribe()` manualmente. O Flyway utiliza JDBC apenas na inicialização para executar migrations. Não há JPA, Hibernate ou Hikari no fluxo de requisições.
+
+## Concorrência e transações
+
+As entidades de persistência usam `@Version` do Spring Data. Uma versão nula identifica um registro novo, mesmo com UUID gerado pela aplicação. Uma atualização com versão obsoleta falha; não recria uma linha removida. Use o agregado emitido por `save`, que contém a versão atualizada.
+
+Ao salvar um desafio de e-mail, uma transação bloqueia o usuário com `SELECT ... FOR UPDATE`, confere a versão lida pelo caso de uso e salva o desafio com sua própria versão. A ativação e o consumo do código ocorrem na mesma transação reativa. Uma falha em qualquer gravação reverte ambas, inclusive quando a versão do desafio está desatualizada.
+
+A exclusão física usa um único `DELETE` condicionado a UUID, versão, `DELETION_SCHEDULED` e prazo vencido. Uma alteração concorrente ou cancelamento torna o candidato inelegível. A chave estrangeira remove o desafio com `ON DELETE CASCADE`. `deleteById` continua rejeitando exclusão imediata.
+
+Paginação usa `ORDER BY created_at, id`, `LIMIT` e `OFFSET`. O deslocamento é calculado como `long`, evitando overflow de `int`. O lote de exclusão ordena por prazo e UUID. Índices compostos cobrem a ordenação de páginas, páginas filtradas por status e lotes vencidos; a unicidade de e-mail tem seu próprio índice.
+
+## Migrations e dados existentes
+
+O Flyway usa `classpath:db/migration/postgresql/users` e o schema `simubank`. A baseline PostgreSQL `V1__create_users_and_email_verifications.sql` inclui usuários, desafios, credenciais opcionais, restrições e índices. UUID é nativo; datas usam `TIMESTAMP(6) WITH TIME ZONE`. Os mappers truncam instantes para microssegundos, preservando o prazo de 90 dias em relação à solicitação persistida.
+
+As migrations MySQL antigas são mantidas como histórico, em outro diretório; a aplicação não as executa. Essa baseline cria um banco PostgreSQL novo. Não migra registros MySQL nem transforma tabelas PostgreSQL existentes em outro schema. Dados existentes exigem uma migração de dados separada, com verificação de UUIDs, datas, versões e hashes. O volume MySQL anterior não é removido.
+
+`simubank` é um schema próprio, fora do `public` normalmente exposto na Data API do Supabase. Não o adicione aos schemas expostos nem conceda acesso a `anon`/`authenticated` para essa integração de backend. Se a arquitetura passar a expor tabelas pela Data API, privilégios e RLS precisam ser definidos para esse novo fluxo.
+
+## Configuração
+
+| Variável | Uso |
 | --- | --- |
-| `save` | `saveAndFlush` herdado. |
-| `findById` | `findById` herdado. |
-| `findAll` | `findAll` herdado. |
-| `existsById` | `existsById` herdado. |
-| `findByEmail` | Assinatura derivada `findByEmail(String)`. |
-| `existsByEmail` | Assinatura derivada `existsByEmail(String)`. |
-| `findByStatus` | Assinatura derivada `findByStatus(UserStatus)`. |
-| `findDueForDeletion` | Assinatura derivada `findByStatusAndDeletionScheduledAtLessThanEqual`. |
-| `deleteById` | Rejeição com `ImmediateUserDeletionException`, sem chamar o JPA. |
+| `DB_R2DBC_URL` | URL reativa; padrão local `r2dbc:postgresql://localhost:5432/simubank`. |
+| `DB_JDBC_URL` | URL JDBC do mesmo banco, usada apenas pelo Flyway; padrão local `jdbc:postgresql://localhost:5432/simubank`. |
+| `DB_USERNAME`, `DB_PASSWORD` | Credenciais obrigatórias, sem valores sensíveis padrão. |
+| `DB_POOL_SIZE` | Máximo de conexões R2DBC; padrão 5, tamanho inicial 0. |
+| `DB_MIGRATION_USERNAME`, `DB_MIGRATION_PASSWORD` | Credenciais opcionais de migration; quando ausentes, usam as credenciais do banco acima. |
+| `DB_DATABASE`, `DB_PORT` | Inicialização e porta local do Compose; padrões `simubank` e `5432`. |
 
-As buscas por agendamento sempre filtram `DELETION_SCHEDULED` e o prazo. Resultados ausentes completam vazios; verificações de existência emitem `false`. Nenhum desses casos é erro.
-
-`saveAndFlush` permite identificar falhas de gravação antes de emitir sucesso. O repositório Spring Data controla a transação; o resultado é emitido após o retorno da chamada transacionada. O adaptador não usa `@Transactional` sobre um método que apenas devolve `Mono`.
-
-## JPA bloqueante e contrato reativo
-
-JPA/JDBC é bloqueante. Cada operação é adiada até a assinatura e executada em `Mono.fromCallable(...).subscribeOn(...)`, usando um scheduler `boundedElastic` dedicado chamado `users-jpa`.
-
-`UsersPersistenceConfiguration` limita threads e fila. O limite padrão é de 10 threads, acompanhando o tamanho padrão do pool Hikari, e 1.000 tarefas enfileiradas por thread. Saturação do scheduler é propagada como falha, não como sucesso vazio.
-
-Os métodos que retornam `Flux` obtêm uma lista do JPA no worker e depois emitem seus elementos. Isso não é streaming do banco. `findPage` e o lote de exclusão usam paginação do Spring Data para limitar as leituras. Não há `block()` ou `subscribe()` manual no código de produção.
-
-## Estado persistido e concorrência
-
-`UserJpaEntity` guarda identidade, e-mail canônico, nome de exibição, status, datas, estados anteriores ao bloqueio e à exclusão agendada, e uma versão para locking otimista.
-
-O agregado fornece `snapshot()` e `restore(UserState)`. `UserState` valida os dados reconstruídos, incluindo o prazo completo de 90 dias, histórico de bloqueio, datas consistentes e versão não negativa. Restaurar não executa `activate`, `block` ou `scheduleDeletion` e não reinicia as datas.
-
-Uma coluna `@Version` impede que uma cópia desatualizada sobrescreva outra alteração já salva. O domínio carrega a versão como dado, sem importar anotações JPA. Use o usuário emitido por `save`, pois ele contém a versão atualizada.
-
-O banco armazena datas UTC com precisão de microssegundos (`DATETIME(6)`). O mapper normaliza todas as datas para essa precisão; o prazo persistido permanece de 90 dias em relação à solicitação persistida. O limite de uma busca por agendamentos também é truncado para microssegundos para evitar arredondamento para uma data posterior à solicitada.
-
-## Schema
-
-Flyway executa `V1__create_users.sql`; o Hibernate apenas valida o schema (`ddl-auto=validate`). A tabela `users` possui UUID binário, restrição única em `email`, validação dos valores de status, consistência básica das datas e índice em `(status, deletion_scheduled_at)`.
-
-A unicidade é garantida pelo banco, inclusive quando duas solicitações concorrem. O adaptador traduz falhas de leitura para `RepositoryReadException` e de gravação para `RepositoryWriteException`, preservando a causa. A rejeição de exclusão imediata preserva a exception de domínio.
-
-A [camada de features](users-features.md) adiciona confirmação de e-mail e webhook de exclusão física. A migration `V2__create_user_email_verifications.sql` armazena desafios versionados com chave estrangeira `ON DELETE CASCADE`.
-
-## Logging
-
-A API de logs é SLF4J e o backend é Log4j2. O starter padrão de Logback é excluído dos caminhos relevantes. A configuração da aplicação fica em `application/src/main/resources/log4j2-spring.xml`, com saída no console e timestamp UTC.
-
-Cada assinatura recebe um `operationId` próprio, usado em todos os logs daquela tentativa:
-
-| Evento | Nível | Significado |
-| --- | --- | --- |
-| `started` | INFO | A assinatura iniciou a tentativa, antes de enfileirar o trabalho. |
-| `completed` | INFO | A operação terminou com resultado; inclui quantidade e duração. |
-| `not_found` | INFO | Consulta vazia ou existência `false`; inclui quantidade zero. |
-| `failed` | ERROR | Falha de execução; inclui tipo da exception e duração. |
-| `rejected` | WARN | Tentativa de excluir diretamente, sem acesso ao banco. |
-| `cancelled` | WARN | A assinatura foi cancelada; trabalho JDBC em andamento ainda pode terminar. |
-
-Não são registrados nome, e-mail, senha, entidade completa ou mensagem bruta da exception de banco. As falhas preservam a causa no objeto de erro retornado, mas o log do adaptador registra apenas o tipo da exception. Logs Hibernate de bind e erro JDBC que podem expor valores são desabilitados na configuração fornecida.
-
-O cancelamento não é uma garantia de rollback do JDBC: uma gravação iniciada pode concluir mesmo após o cancelamento da assinatura. A emissão de uma lista por `Flux` ocorre depois da leitura JPA completa, e o log de conclusão se refere a essa leitura.
-
-## Executar localmente
-
-Copie `.env.example` para `.env` e forneça o usuário e as senhas obrigatórios do banco. O arquivo `.env` é ignorado pelo Git. Com Docker disponível:
+Não coloque usuário e senha dentro das URLs. `.env.example` contém apenas placeholders e parâmetros locais. O Compose lê `.env`; o processo Java deve receber as variáveis pelo ambiente ou configuração da IDE. Spring Boot não carrega `.env` automaticamente.
 
 ```powershell
-docker compose --env-file .env up -d mysql
-```
-
-O Compose usa o `.env` para o container, mas não exporta essas variáveis para o processo Java. Na sessão que inicia a aplicação, forneça usuário/senha de banco e todas as [variáveis obrigatórias do SimpleMail](users-features.md) por variáveis de ambiente:
-
-```powershell
-.\mvnw.cmd package '-DskipTests' '-DskipITs'
+docker compose --env-file .env up -d postgres
+.\mvnw.cmd -pl application -am package -DskipTests
 java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 ```
 
-| Variável | Padrão ou uso |
-| --- | --- |
-| `MYSQL_HOST` | `localhost`. |
-| `MYSQL_PORT` | `3306`. |
-| `MYSQL_DATABASE` | `simubank`. |
-| `MYSQL_USERNAME` | Obrigatório, sem valor padrão. |
-| `MYSQL_PASSWORD` | Defina a senha do usuário da aplicação. |
-| `MYSQL_ROOT_PASSWORD` | Usada apenas pelo Compose para criar o banco. |
-| `MYSQL_URL` | Opcional; substitui a URL JDBC montada com host, porta e banco. |
-| `MYSQL_POOL_SIZE` | `10`; também define a concorrência do scheduler de persistência. |
+## Conectar ao Supabase
 
-O MySQL do Compose usa volume nomeado para os dados e expõe a porta somente em `127.0.0.1`. Alterar credenciais de inicialização no `.env` não altera usuários já criados em um volume existente.
+No painel do projeto, abra **Connect** e copie os dados de conexão. Use conexão direta para backend persistente com acesso IPv6, ou o pooler em **Session mode** quando precisar de IPv4. O host e o usuário do pooler são específicos do projeto; copie-os do painel.
 
-## Verificação
+Configure `DB_R2DBC_URL` com o formato `r2dbc:postgresql://<host>:5432/postgres?sslMode=VERIFY_FULL` e `DB_JDBC_URL` com `jdbc:postgresql://<host>:5432/postgres?sslmode=verify-full`. Configure credenciais separadamente. O endpoint JDBC de migrations deve suportar sessão completa; prefira a conexão direta, ou Session mode quando a rede exigir IPv4. Não use o pooler em Transaction mode nesta configuração: os padrões do driver usam prepared statements e as migrations precisam de semântica de sessão.
 
-```powershell
-.\mvnw.cmd clean verify
-```
+A identidade de migrations precisa poder criar o schema e seus objetos; a identidade de execução precisa de acesso às tabelas desse schema. Um papel separado de execução pode receber somente os privilégios necessários. O acesso usa credenciais PostgreSQL, não a chave da Data API, e não integra Supabase Auth. O usuário do SimuBank continua sendo o agregado do projeto.
 
-Docker deve estar em execução. Testcontainers cria bancos MySQL 8.4 isolados com portas dinâmicas; os testes não usam o volume do Compose nem credenciais da aplicação.
+A integração hospedada exige os dados do seu projeto. Os testes deste PR usam PostgreSQL real local via Testcontainers; não acessam nem modificam um projeto Supabase.
 
-Os testes unitários verificam delegação, execução fora das threads reativas, logs, ausência normal de dados, falhas, cancelamento, proteção de exclusão e mapeamento de estado. Os testes MySQL verificam migração, consultas, unicidade, locking otimista e histórico do agregado. O teste da aplicação valida autoconfiguração, migração, injeção da porta e binding SLF4J para Log4j2, também com MySQL real. Os testes de arquitetura continuam verificando o isolamento do domínio.
+## Logs e falhas
 
-Referências: [Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/), [Reactor e chamadas bloqueantes](https://projectreactor.io/docs/core/release/reference/faq.html#faq.wrap-blocking), [logging do Spring Boot](https://docs.spring.io/spring-boot/how-to/logging.html) e [MySQL no Testcontainers](https://java.testcontainers.org/modules/databases/mysql/).
+SLF4J + Log4j2 registram início, sucesso, ausência, rejeição, erro e cancelamento com operação, ID de correlação e duração. Leituras múltiplas contam os elementos emitidos sem armazenar a consulta inteira. Ausência não é erro. Falhas são traduzidas para `RepositoryReadException` ou `RepositoryWriteException`, preservando a causa; exclusão imediata preserva sua exception de domínio.
 
-Veja [Configuração SimpleMail e webhook de exclusão](users-features.md) para o segredo obrigatório de verificação, credenciais somente por ambiente e processamento limitado.
+Logs não incluem e-mail, nome, códigos, hashes, senha, entidade completa ou mensagem bruta do banco. Os loggers do driver e do cliente SQL que poderiam expor valores ficam desabilitados. O tratamento HTTP reconhece unicidade PostgreSQL por SQLSTATE `23505` e locking otimista como conflito `409`, sem expor detalhes SQL.
 
-## Persistência da credencial de senha
+Cancelar uma assinatura é propagado ao driver e registrado; isso não promete desfazer uma instrução autocommit que o banco já tenha concluído. Operações compostas usam transação reativa para preservar sua atomicidade.
 
-A migration `V3__add_user_passwords.sql` adiciona credencial codificada e data anuláveis para compatibilidade com registros antigos. O cadastro gera o hash antes de salvar; o JPA guarda somente o valor codificado. O mapper o preserva entre mudanças de ciclo de vida e o locking otimista impede substituir uma senha com versão antiga. Veja [Senhas de usuários](users-passwords.md).
+## Validação
+
+Execute `.\mvnw.cmd clean verify` com Java 21 e Docker. Os testes usam PostgreSQL 17 isolado, sem credenciais reais nem o volume local. Cobrem mapeamento, execução reativa, delegação, logs sem dados pessoais, falhas, cancelamento, unicidade, versões obsoletas, paginação, rollback de ativação, exclusão concorrente e cascata. As features HTTP e os limites do domínio continuam testados.
+
+Referências: [Spring Data R2DBC](https://docs.spring.io/spring-data/relational/reference/r2dbc.html), [driver PostgreSQL](https://github.com/pgjdbc/r2dbc-postgresql), [conexões Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres).
