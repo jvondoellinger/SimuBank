@@ -2,6 +2,7 @@ package com.jvond.simubank.shared.adapters.email.simplemail;
 
 import com.jvond.simubank.shared.exceptions.EmailDeliveryException;
 import com.jvond.simubank.shared.email.EmailMessage;
+import com.jvond.simubank.shared.configs.SimpleMailProperties;
 import com.sun.net.httpserver.HttpServer;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.*;
@@ -45,7 +46,7 @@ class SimpleMailEmailSenderTest {
     }
     @AfterEach void stop() { server.stop(0); }
     private SimpleMailEmailSender adapter(URI url,String key) {
-        return new SimpleMailEmailSender(WebClient.builder(),url,key,SENDER,false,Duration.ofSeconds(3));
+        return new SimpleMailEmailSender(WebClient.builder(),new SimpleMailProperties(url,key,SENDER,false,Duration.ofSeconds(3)));
     }
     @Test void sendsDocumentedJsonAndTokenHeaderWithoutEmbeddingCredentialsInPayload() {
         StepVerifier.create(adapter(endpoint,API_KEY).send(message())).verifyComplete();
