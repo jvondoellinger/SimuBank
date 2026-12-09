@@ -6,7 +6,7 @@
 
 A user represents an identity for accessing SimuBank. It does not represent a banking customer: taxpayer IDs such as CPF, addresses, accounts, balances, and customer registration data belong to their respective business modules.
 
-This core contains the `User` aggregate, the `Email` value object, the `UserStatus` enum, domain exceptions, and the `UserRepository` port. Authentication, passwords, detailed permissions, endpoints, handlers, persistence, and background processing are deferred until dependencies are defined.
+The core contains the `User` aggregate, the `Email` value object, the `UserStatus` and `UserOperation` enums, the validated `UserState` snapshot, domain exceptions, and the `UserRepository` port. Persistence now has a [MySQL/JPA adapter with logging](users-persistence.md). Authentication, passwords, detailed permissions, endpoints, handlers, and background processing remain deferred.
 
 ## Organization
 
@@ -18,7 +18,8 @@ apis/users/
     │   ├── aggregates/
     │   │   ├── User.java
     │   │   ├── UserStatus.java
-    │   │   └── UserOperation.java
+    │   │   ├── UserOperation.java
+    │   │   └── UserState.java
     │   ├── valueobjects/
     │   │   └── Email.java
     │   ├── ports/
@@ -30,7 +31,7 @@ apis/users/
     └── test/
 ```
 
-`simubank-users` depends on `simubank-shared`. The application depends on `simubank-users`. The domain has no Spring dependency or database adapter. Reactive types belong in the port; the aggregate enforces its rules synchronously without I/O.
+`simubank-users` depends on `simubank-shared`. The application depends on `simubank-users`. The domain does not depend on Spring or JPA; the adapter and configuration use those dependencies. Reactive types belong in the port; the aggregate enforces its rules synchronously without I/O.
 
 Module identification and events with Spring Modulith remain an architectural proposal. This core does not introduce integration with that library.
 
@@ -47,6 +48,7 @@ Module identification and events with Spring Modulith remain an architectural pr
 | `deactivatedAt` | Most recent explicit deactivation; remains available after reactivation. |
 | `deletionRequestedAt` | Deletion request timestamp while a schedule exists. |
 | `deletionScheduledAt` | Timestamp from which deletion can be processed. |
+| `version` | Optional persisted-state version carried by `UserState` for concurrency control. |
 
 Optional timestamps are exposed as `Optional<Instant>`. States preceding a block or deletion schedule are retained internally to restore the user correctly. No public setters allow arbitrary status changes or earlier deletion.
 
@@ -115,10 +117,10 @@ The repository extends the shared contract, retaining `save`, `findById`, `findA
 
 Missing results are not errors. Technical failures follow shared `RepositoryReadException` and `RepositoryWriteException` contracts. `ImmediateUserDeletionException` represents a domain rule violation, not a technical write failure.
 
-There is no repository implementation at this stage; lookup and uniqueness semantics are requirements for future adapters.
+`JpaUserAdapter` implements the port and preserves these semantics, delegating lookups to Spring Data JPA. A database constraint enforces email uniqueness. See [Persistence and logging](users-persistence.md) for mapping, transactions, and tests.
 
 ## Verification
 
-From the root, run `.\mvnw.cmd clean verify` on Windows or `./mvnw clean verify` in other environments, using Java 21.
+From the root, run `.\mvnw.cmd clean verify` on Windows or `./mvnw clean verify` in other environments, using Java 21 with Docker running for MySQL tests.
 
 Tests cover the exact 90-day boundary, status-based access, state restoration when canceling deletion or unblocking, the inherited delete prohibition, email validation and normalization, and invalid changes rejected without partial mutation.
