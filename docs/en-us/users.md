@@ -6,7 +6,7 @@
 
 A user represents an identity for accessing SimuBank. It does not represent a banking customer: taxpayer IDs such as CPF, addresses, accounts, balances, and customer registration data belong to their respective business modules.
 
-The core contains the `User` aggregate, the `Email` value object, the `UserStatus` and `UserOperation` enums, the validated `UserState` snapshot, domain exceptions, and the `UserRepository` port. Persistence now has a [MySQL/JPA adapter with logging](users-persistence.md). Authentication, passwords, detailed permissions, endpoints, handlers, and background processing remain deferred.
+The core contains the `User` aggregate, the `Email` value object, the `UserStatus` and `UserOperation` enums, the validated `UserState` snapshot, domain exceptions, and the `UserRepository` port. Persistence now has a [MySQL/JPA adapter with logging](users-persistence.md). The [HTTP features](users-features.md) implement lifecycle operations, email confirmation, and the deletion webhook. Authentication, passwords, and detailed permissions remain deferred.
 
 ## Organization
 
@@ -58,7 +58,7 @@ Optional timestamps are exposed as `Optional<Instant>`. States preceding a block
 
 Validation accepts conventional ASCII addresses with at least two domain labels, limits the address to 254 characters and its local part to 64, and rejects empty parts, whitespace, and invalid domain labels. This does not verify delivery or address ownership; international addresses and special formats are outside this stage.
 
-The repository uses `Email` for lookups. Cross-user uniqueness must be enforced by the use case and an atomic constraint in the future persistence adapter; an isolated `existsByEmail` lookup does not eliminate race conditions.
+The repository uses `Email` for lookups. Cross-user uniqueness is enforced by the use case and an atomic constraint in the persistence adapter; an isolated `existsByEmail` lookup does not eliminate race conditions.
 
 ## Status and behavior
 
@@ -74,11 +74,11 @@ The repository uses `Email` for lookups. Cross-user uniqueness must be enforced 
 
 Operations and their allowed states are defined in the `UserOperation` enum. `requireStatus(UserOperation)` checks this policy without strings or state lists at call sites. See [Domain dependency boundaries](domain-boundaries.md) for core isolation tests.
 
-`activate` allows `PENDING` or `INACTIVE` to become `ACTIVE`. External activation conditions, such as verifying email ownership, will be checked by the future use case.
+`activate` allows `PENDING` or `INACTIVE` to become `ACTIVE`. The email verification feature checks ownership before calling this operation; no HTTP action bypasses confirmation.
 
 `unblock` restores the state preceding the block. A user blocked while pending returns to `PENDING` without automatically gaining access.
 
-`updateProfile` changes email and display name only in `PENDING` or `ACTIVE`. Invalid changes do not partially mutate the aggregate. New email ownership verification and session effects will be defined with authentication.
+`updateProfile` changes email and display name only in `PENDING` or `ACTIVE`. Invalid changes do not partially mutate the aggregate. Changing the canonical email sets the status to `PENDING` and requires fresh email confirmation.
 
 ## Deletion and deactivation
 
@@ -102,7 +102,7 @@ Because `UserRepository` extends `BaseRepository<User, UUID>`, it overrides inhe
 
 Future adapters must preserve this protection. A Java interface cannot technically prevent an adapter from overriding a default method; therefore, the contract prohibits using such an override to delete users, and every adapter implementation must be checked for compliance.
 
-The core does not include physical removal, a purge job, or an alternative deletion port. Even after 90 days, `deleteById` remains forbidden. Future processing will require a restricted contract that validates eligibility before removal.
+`deleteById` remains forbidden after 90 days. The dedicated `UserDeletionRepository` port and [deletion webhook](users-features.md) handle physical removal with atomic eligibility checks.
 
 ## UserRepository port
 
@@ -112,6 +112,7 @@ The repository extends the shared contract, retaining `save`, `findById`, `findA
 | --- | --- | --- |
 | `findByEmail(Email)` | `Mono<User>` | Looks up the canonical email; completes empty when no user exists. |
 | `existsByEmail(Email)` | `Mono<Boolean>` | Indicates whether the canonical email is in use. |
+| `findPage(UserStatus, int, int)` | `Flux<User>` | Database pagination; optional status, zero-based page, size from 1 to 100. |
 | `findByStatus(UserStatus)` | `Flux<User>` | Looks up users by status; can complete empty. |
 | `findDueForDeletion(Instant)` | `Flux<User>` | Looks up only `DELETION_SCHEDULED` users whose scheduled timestamp is at or before the cutoff. Does not remove data. |
 
@@ -124,3 +125,7 @@ Missing results are not errors. Technical failures follow shared `RepositoryRead
 From the root, run `.\mvnw.cmd clean verify` on Windows or `./mvnw clean verify` in other environments, using Java 21 with Docker running for MySQL tests.
 
 Tests cover the exact 90-day boundary, status-based access, state restoration when canceling deletion or unblocking, the inherited delete prohibition, email validation and normalization, and invalid changes rejected without partial mutation.
+
+## Implemented features
+
+See [User features and email verification](users-features.md) for routes, email confirmation, and physical deletion.

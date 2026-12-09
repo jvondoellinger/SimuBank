@@ -4,9 +4,9 @@
 
 ## Responsabilidade e dependências
 
-`shared` é um módulo Maven de contratos comuns. A aplicação Spring Boot fica em `application` e depende de `shared`. O módulo compartilhado depende apenas do Reactor Core para os tipos reativos; não inclui implementações, beans Spring ou integrações de persistência.
+`shared` é um módulo Maven de contratos comuns. A aplicação Spring Boot fica em `application` e depende de `shared`. Os contratos usam Java e Reactor. O módulo também inclui o adapter reutilizável SimpleMail, com Spring WebClient e SLF4J. Os contratos permanecem separados da implementação do provedor, e o shared não depende de módulos de negócio.
 
-Os contratos incluem cinco interfaces, na ordem definida: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>` e `BaseRepository<T, Id>`, além das exceptions de leitura, gravação e execução de comandos e queries.
+Os contratos incluem cinco interfaces, na ordem definida: `Command<T>`, `CommandHandler<T>`, `Query<T>`, `QueryHandler<T>` e `BaseRepository<T, Id>`, além das exceptions de leitura, gravação e execução de comandos e queries. O envio compartilhado adiciona `EmailSender`, `EmailMessage` e `EmailDeliveryException`.
 
 ## Command e CommandHandler
 
@@ -87,11 +87,33 @@ As exceptions são emitidas pelo canal `onError`, por exemplo com `Mono.error(..
 
 Não encontrar dados completa `findById` e o handler de query com `Mono.empty()`, completa `findAll` com um fluxo vazio, e faz `existsById` emitir `false`. Excluir um identificador inexistente também completa normalmente. Não há exception de “não encontrado”, nem conversão de resultado vazio em erro.
 
+## Envio de e-mail compartilhado
+
+`shared.email.EmailSender` é a porta genérica consumida por qualquer módulo:
+
+```java
+public interface EmailSender {
+    Mono<Void> send(EmailMessage message);
+}
+```
+
+`EmailMessage` contém `recipient`, `subject` e `body`, com `applicationUrl`, `actionText` e `actionUrl` opcionais. O construtor de três argumentos permite mensagens sem ação. Texto e URL da ação devem ser fornecidos juntos. O modelo não conhece usuários, códigos de verificação ou o provedor. Valida campos obrigatórios, rejeita caracteres de controle nos cabeçalhos e credenciais em URLs; sua representação `toString()` oculta o conteúdo.
+
+`shared.configs.SimpleMailProperties` agrupa endpoint, chave, remetente, modo de desenvolvimento e timeout em um objeto imutável vinculado por `@ConfigurationProperties("shared.email.simplemail")`. `SimpleMailConfiguration` registra esse objeto no Spring. O construtor do adapter recebe somente `WebClient.Builder` e `SimpleMailProperties`, sem vincular propriedades individuais. A validação ocorre ao criar o objeto de configuração, e seu `toString()` oculta todos os valores. Os nomes das variáveis de ambiente e a obrigatoriedade das credenciais permanecem iguais.
+
+A implementação é explicitamente `shared.adapters.email.simplemail.SimpleMailEmailSender`. Ela converte a mensagem para o contrato HTTP do SimpleMail, executa o envio reativo e mantém autenticação, timeout, tradução de falhas e logs no shared. Não depende de `apis.users` nem de qualquer outro módulo de negócio. Um teste de arquitetura impede dependências do shared para `apis`.
+
+`shared.exceptions.EmailDeliveryException` representa falha técnica de envio e não contém corpo de resposta ou causa bruta do provedor. `Mono<Void>` completa quando o provedor aceita a requisição; isso não confirma entrega na caixa de entrada. Os demais módulos não importam a implementação SimpleMail.
+
+As propriedades são `shared.email.simplemail.endpoint`, `api-key`, `sender`, `dev-mode` e `timeout`, configuradas pelas variáveis `SIMPLEMAIL_API_URL`, `SIMPLEMAIL_API_KEY`, `SIMPLEMAIL_SENDER_EMAIL`, `SIMPLEMAIL_DEV_MODE` e `SIMPLEMAIL_TIMEOUT`. Endpoint, chave e remetente continuam obrigatórios, sem valores padrão. Não são gravados em logs ou no repositório. Veja [configuração e comportamento do SimpleMail](users-features.md#simplemail-e-variáveis-de-ambiente).
+
+No módulo de usuários, `VerificationUserEmailSender` implementa a porta específica `UserEmailSender`, monta código/texto/link e delega `EmailMessage` à porta genérica `EmailSender`. A URL pública da verificação permanece sob `users.verification.public-base-url`, fornecida por `USERS_PUBLIC_BASE_URL`. Outros módulos podem enviar suas próprias mensagens sem conhecer o fluxo de verificação.
+
 ## Limites desta etapa
 
 - Sem implementações de handlers ou repositórios.
 - Sem descoberta, registro ou despacho automático de comandos e queries.
-- Sem interfaces extras de agregados, eventos ou serviços.
+- Sem interfaces extras de agregados ou eventos.
 - Exceptions específicas de registro e despacho de handlers ainda não foram especificadas; nenhuma é adicionada nesta etapa.
 
 ## Build

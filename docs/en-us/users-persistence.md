@@ -48,7 +48,7 @@ JPA/JDBC is blocking. Each operation is deferred until subscription and runs thr
 
 `UsersPersistenceConfiguration` limits threads and queue size. Defaults are 10 threads, matching the default Hikari pool size, and 1,000 queued tasks per thread. Scheduler saturation propagates as failure rather than empty success.
 
-Methods returning `Flux` retrieve a JPA list on the worker and then emit its elements. This is not database streaming and does not introduce pagination. Production code contains no manual `block()` or `subscribe()` calls.
+Methods returning `Flux` retrieve a JPA list on the worker and then emit its elements. This is not database streaming. `findPage` and the deletion batch use Spring Data pagination to limit reads. Production code contains no manual `block()` or `subscribe()` calls.
 
 ## Persisted state and concurrency
 
@@ -66,7 +66,7 @@ Flyway executes `V1__create_users.sql`; Hibernate only validates the schema (`dd
 
 The database enforces uniqueness even for concurrent requests. The adapter translates read failures into `RepositoryReadException` and write failures into `RepositoryWriteException`, preserving their causes. Immediate deletion rejection retains the domain exception.
 
-This stage does not add physical removal, a purge job, or automatic access restoration. Scheduling and blocking remain governed by aggregate rules.
+The [features layer](users-features.md) adds email confirmation and a physical deletion webhook. Migration `V2__create_user_email_verifications.sql` stores versioned verification challenges with an `ON DELETE CASCADE` foreign key.
 
 ## Logging
 
@@ -89,16 +89,15 @@ Cancellation does not guarantee JDBC rollback: an initiated write may complete a
 
 ## Run locally
 
-Copy `.env.example` to `.env` and replace the password values. Git ignores `.env`. With Docker available:
+Copy `.env.example` to `.env` and supply the required database username and passwords. Git ignores `.env`. With Docker available:
 
 ```powershell
 docker compose --env-file .env up -d mysql
 ```
 
-Compose uses `.env` for the container but does not export those variables to the Java process. In the session starting the application, set the chosen password and any other values you changed:
+Compose uses `.env` for the container but does not export those variables to the Java process. In the session starting the application, supply the database username/password and all required [SimpleMail variables](users-features.md) through environment variables:
 
 ```powershell
-$env:MYSQL_PASSWORD = 'your-local-password'
 .\mvnw.cmd package '-DskipTests' '-DskipITs'
 java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 ```
@@ -108,7 +107,7 @@ java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 | `MYSQL_HOST` | `localhost`. |
 | `MYSQL_PORT` | `3306`. |
 | `MYSQL_DATABASE` | `simubank`. |
-| `MYSQL_USERNAME` | `simubank`. |
+| `MYSQL_USERNAME` | Required, no default. |
 | `MYSQL_PASSWORD` | Set the application user's password. |
 | `MYSQL_ROOT_PASSWORD` | Used only by Compose to create the database. |
 | `MYSQL_URL` | Optional; overrides the JDBC URL built from host, port, and database. |
@@ -127,3 +126,5 @@ Docker must be running. Testcontainers creates isolated MySQL 8.4 databases on d
 Unit tests cover delegation, execution outside reactive threads, logs, normal absence, failures, cancellation, deletion protection, and state mapping. MySQL tests cover migrations, queries, uniqueness, optimistic locking, and aggregate history. The application test verifies auto-configuration, migration, port injection, and the SLF4J-to-Log4j2 binding, also using real MySQL. Architecture tests continue to enforce domain isolation.
 
 References: [Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/), [Reactor and blocking calls](https://projectreactor.io/docs/core/release/reference/faq.html#faq.wrap-blocking), [Spring Boot logging](https://docs.spring.io/spring-boot/how-to/logging.html), and [Testcontainers MySQL](https://java.testcontainers.org/modules/databases/mysql/).
+
+See [SimpleMail configuration and the deletion webhook](users-features.md) for the required verification secret, environment-only credentials, and bounded processing.

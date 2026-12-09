@@ -48,7 +48,7 @@ JPA/JDBC é bloqueante. Cada operação é adiada até a assinatura e executada 
 
 `UsersPersistenceConfiguration` limita threads e fila. O limite padrão é de 10 threads, acompanhando o tamanho padrão do pool Hikari, e 1.000 tarefas enfileiradas por thread. Saturação do scheduler é propagada como falha, não como sucesso vazio.
 
-Os métodos que retornam `Flux` obtêm uma lista do JPA no worker e depois emitem seus elementos. Isso não é streaming do banco e não introduz paginação. Não há `block()` ou `subscribe()` manual no código de produção.
+Os métodos que retornam `Flux` obtêm uma lista do JPA no worker e depois emitem seus elementos. Isso não é streaming do banco. `findPage` e o lote de exclusão usam paginação do Spring Data para limitar as leituras. Não há `block()` ou `subscribe()` manual no código de produção.
 
 ## Estado persistido e concorrência
 
@@ -66,7 +66,7 @@ Flyway executa `V1__create_users.sql`; o Hibernate apenas valida o schema (`ddl-
 
 A unicidade é garantida pelo banco, inclusive quando duas solicitações concorrem. O adaptador traduz falhas de leitura para `RepositoryReadException` e de gravação para `RepositoryWriteException`, preservando a causa. A rejeição de exclusão imediata preserva a exception de domínio.
 
-Não há remoção física, purge job ou liberação automática de acesso nesta etapa. O agendamento e os bloqueios permanecem sujeitos às regras do agregado.
+A [camada de features](users-features.md) adiciona confirmação de e-mail e webhook de exclusão física. A migration `V2__create_user_email_verifications.sql` armazena desafios versionados com chave estrangeira `ON DELETE CASCADE`.
 
 ## Logging
 
@@ -89,16 +89,15 @@ O cancelamento não é uma garantia de rollback do JDBC: uma gravação iniciada
 
 ## Executar localmente
 
-Copie `.env.example` para `.env` e substitua os valores de senha. O arquivo `.env` é ignorado pelo Git. Com Docker disponível:
+Copie `.env.example` para `.env` e forneça o usuário e as senhas obrigatórios do banco. O arquivo `.env` é ignorado pelo Git. Com Docker disponível:
 
 ```powershell
 docker compose --env-file .env up -d mysql
 ```
 
-O Compose usa o `.env` para o container, mas não exporta essas variáveis para o processo Java. Na sessão que inicia a aplicação, defina a senha escolhida e os demais valores que tiver alterado:
+O Compose usa o `.env` para o container, mas não exporta essas variáveis para o processo Java. Na sessão que inicia a aplicação, forneça usuário/senha de banco e todas as [variáveis obrigatórias do SimpleMail](users-features.md) por variáveis de ambiente:
 
 ```powershell
-$env:MYSQL_PASSWORD = 'your-local-password'
 .\mvnw.cmd package '-DskipTests' '-DskipITs'
 java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 ```
@@ -108,7 +107,7 @@ java -jar application/target/simubank-application-0.0.1-SNAPSHOT.jar
 | `MYSQL_HOST` | `localhost`. |
 | `MYSQL_PORT` | `3306`. |
 | `MYSQL_DATABASE` | `simubank`. |
-| `MYSQL_USERNAME` | `simubank`. |
+| `MYSQL_USERNAME` | Obrigatório, sem valor padrão. |
 | `MYSQL_PASSWORD` | Defina a senha do usuário da aplicação. |
 | `MYSQL_ROOT_PASSWORD` | Usada apenas pelo Compose para criar o banco. |
 | `MYSQL_URL` | Opcional; substitui a URL JDBC montada com host, porta e banco. |
@@ -127,3 +126,5 @@ Docker deve estar em execução. Testcontainers cria bancos MySQL 8.4 isolados c
 Os testes unitários verificam delegação, execução fora das threads reativas, logs, ausência normal de dados, falhas, cancelamento, proteção de exclusão e mapeamento de estado. Os testes MySQL verificam migração, consultas, unicidade, locking otimista e histórico do agregado. O teste da aplicação valida autoconfiguração, migração, injeção da porta e binding SLF4J para Log4j2, também com MySQL real. Os testes de arquitetura continuam verificando o isolamento do domínio.
 
 Referências: [Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/), [Reactor e chamadas bloqueantes](https://projectreactor.io/docs/core/release/reference/faq.html#faq.wrap-blocking), [logging do Spring Boot](https://docs.spring.io/spring-boot/how-to/logging.html) e [MySQL no Testcontainers](https://java.testcontainers.org/modules/databases/mysql/).
+
+Veja [Configuração SimpleMail e webhook de exclusão](users-features.md) para o segredo obrigatório de verificação, credenciais somente por ambiente e processamento limitado.

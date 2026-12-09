@@ -6,7 +6,7 @@
 
 O usuário representa uma identidade de acesso ao SimuBank. Ele não representa um cliente bancário: CPF, endereço, contas, saldo e dados cadastrais de cliente pertencem aos respectivos módulos de negócio.
 
-O core contém o agregado `User`, o objeto de valor `Email`, os enums `UserStatus` e `UserOperation`, o snapshot validado `UserState`, exceptions de domínio e a porta `UserRepository`. A persistência já tem um [adaptador MySQL/JPA com logging](users-persistence.md). Autenticação, senha, permissões detalhadas, endpoints, handlers e processamento em segundo plano ficam para uma próxima etapa.
+O core contém o agregado `User`, o objeto de valor `Email`, os enums `UserStatus` e `UserOperation`, o snapshot validado `UserState`, exceptions de domínio e a porta `UserRepository`. A persistência já tem um [adaptador MySQL/JPA com logging](users-persistence.md). As [features HTTP](users-features.md) implementam o ciclo de vida, confirmação de e-mail e webhook de exclusão. Autenticação, senha e permissões detalhadas ficam para uma próxima etapa.
 
 ## Organização
 
@@ -58,7 +58,7 @@ As datas opcionais são expostas por `Optional<Instant>`. Os estados anteriores 
 
 A validação aceita o formato convencional ASCII com domínio composto por ao menos dois rótulos, limita o endereço a 254 caracteres e a parte local a 64, e rejeita partes vazias, espaços e rótulos de domínio inválidos. Não é uma verificação de entrega ou de propriedade do endereço; endereços internacionais e formatos especiais não fazem parte desta etapa.
 
-O repositório usa `Email` nas buscas. A unicidade entre usuários deve ser garantida pelo caso de uso e por restrição atômica no futuro adaptador de persistência; uma consulta `existsByEmail` isolada não elimina condições de corrida.
+O repositório usa `Email` nas buscas. A unicidade entre usuários é garantida pelo caso de uso e por restrição atômica no adaptador de persistência; uma consulta `existsByEmail` isolada não elimina condições de corrida.
 
 ## Status e comportamento
 
@@ -74,11 +74,11 @@ O repositório usa `Email` nas buscas. A unicidade entre usuários deve ser gara
 
 As operações e seus status permitidos ficam no enum `UserOperation`. `requireStatus(UserOperation)` consulta essa política sem receber strings ou listas de estados nos pontos de chamada. Veja [Limites de dependências do domínio](domain-boundaries.md) para os testes de isolamento do core.
 
-`activate` permite `PENDING` ou `INACTIVE` para `ACTIVE`. As condições externas de ativação, como confirmar a posse do e-mail, serão verificadas pelo caso de uso futuro.
+`activate` permite `PENDING` ou `INACTIVE` para `ACTIVE`. A feature de confirmação de e-mail verifica a posse antes dessa operação; nenhuma ação HTTP permite contornar a confirmação.
 
 `unblock` restaura o status anterior ao bloqueio. Um usuário bloqueado quando ainda estava pendente volta a `PENDING`, sem ganhar acesso automaticamente.
 
-`updateProfile` altera e-mail e nome de exibição apenas em `PENDING` ou `ACTIVE`. Uma alteração inválida não modifica parcialmente o agregado. Verificação de posse de um novo e-mail e efeitos sobre sessões serão definidos junto da autenticação.
+`updateProfile` altera e-mail e nome de exibição apenas em `PENDING` ou `ACTIVE`. Uma alteração inválida não modifica parcialmente o agregado. Alterar o e-mail canônico define o status como `PENDING` e exige nova confirmação de e-mail.
 
 ## Exclusão e desativação
 
@@ -102,7 +102,7 @@ Como `UserRepository` estende `BaseRepository<User, UUID>`, ele sobrescreve o m�
 
 Os futuros adaptadores devem preservar esse bloqueio. Uma interface Java não impede tecnicamente que um adaptador sobrescreva um método padrão; por isso, o contrato proíbe usar essa sobrescrita para excluir usuários e sua conformidade deverá ser verificada na implementação de cada adaptador.
 
-O core não inclui remoção física, job de expurgo ou porta alternativa de exclusão. Mesmo após os 90 dias, `deleteById` permanece proibido. O processamento futuro precisará de um contrato restrito que valide a elegibilidade antes da remoção.
+`deleteById` continua proibido após 90 dias. A porta específica `UserDeletionRepository` e o [webhook de exclusão](users-features.md) realizam remoção física com verificação atômica de elegibilidade.
 
 ## Porta UserRepository
 
@@ -112,6 +112,7 @@ O repositório estende o contrato compartilhado, mantendo `save`, `findById`, `f
 | --- | --- | --- |
 | `findByEmail(Email)` | `Mono<User>` | Busca pelo e-mail canônico; completa vazio se não houver usuário. |
 | `existsByEmail(Email)` | `Mono<Boolean>` | Indica se o e-mail canônico está em uso. |
+| `findPage(UserStatus, int, int)` | `Flux<User>` | Busca paginada no banco; status opcional, página a partir de zero, tamanho de 1 a 100. |
 | `findByStatus(UserStatus)` | `Flux<User>` | Busca usuários pelo status; pode completar vazio. |
 | `findDueForDeletion(Instant)` | `Flux<User>` | Busca somente usuários em `DELETION_SCHEDULED` cuja data agendada seja igual ou anterior ao limite. Não remove dados. |
 
@@ -124,3 +125,7 @@ Resultados ausentes não são erro. Falhas técnicas seguem `RepositoryReadExcep
 Na raiz, execute `.\mvnw.cmd clean verify` no Windows ou `./mvnw clean verify` em outros ambientes, com Java 21 e Docker em execução para os testes MySQL.
 
 Os testes cobrem a fronteira exata dos 90 dias, perda de acesso por status, preservação do estado ao cancelar exclusão ou desbloquear, proibição do delete herdado, validação e normalização do e-mail e rejeição de alterações inválidas sem mutação parcial.
+
+## Features implementadas
+
+Veja [Features de usuários e confirmação de e-mail](users-features.md) para rotas, confirmação de e-mail e exclusão física.
