@@ -6,6 +6,7 @@
         </Console>
     </Appenders>
     <Loggers>
+        <Logger name="org.springframework.security.crypto" level="OFF"/>
         <Logger name="org.springframework.http.codec" level="OFF"/>
         <Logger name="org.springframework.web.reactive.function.client" level="OFF"/>
         <Logger name="reactor.netty.http.client" level="OFF"/>
