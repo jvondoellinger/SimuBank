@@ -1,0 +1,48 @@
+# Módulo de autenticação
+
+**Português (Brasil)** | [English (US)](en-us/authentication.md)
+
+O módulo autentica credenciais Argon2id com salt e pepper usando Users. Cadastro cria PENDING, solicita confirmação de e-mail e só ACTIVE pode iniciar sessão. Firebase permanece previsto para login social.
+
+Cada sessão possui UUID e número sequencial atribuído pelo Redis. Cada token possui jti individual, tipo, versão da conta, emissão e expiração. O JWT interno é assinado HS256 e criptografado JWE DIR/A256GCM com chaves independentes. Os cookies de acesso e renovação são HttpOnly, Secure, SameSite=Lax, Path=/ e prefixo __Host-. O corpo HTTP contém apenas os horários de renovação e expiração.
+
+O cliente chama a renovação após 10 minutos. O Redis compartilhado utiliza Lua atômico para substituir o par anterior, validar sessões, revogar tokens e expulsar a sessão mais antiga quando o limite for atingido. Cada jti revogado permanece na blacklist até expirar. A versão e o estado da conta são consultados em acessos protegidos. Falhas do Redis impedem acesso.
+
+## Rotas
+
+- POST /api/authentication/register — cadastro e solicitação de confirmação
+- POST /api/authentication/login — login e cookies
+- POST /api/authentication/refresh — rotação
+- POST /api/authentication/logout — revogação e remoção dos cookies
+- GET /api/authentication/sessions — lista sessões
+- DELETE /api/authentication/sessions/{id} — revoga sessão própria
+- POST /api/users/deletion/cancellation — solicita código
+- POST /api/users/deletion/cancellation/confirm — confirma código e restaura estado prévio
+
+Conta DELETION_SCHEDULED não inicia sessão normal. O código de cancelamento possui propósito separado, vinculado à versão da conta, e-mail e usuário. Validade de 15 minutos, intervalo de reenvio de um minuto, 3 solicitações e 5 tentativas por hora. O limite afeta o desafio. Após confirmar, o usuário pode fazer login se ACTIVE.
+
+Rotas protegidas de Users exigem propriedade do recurso ou ID administrativo configurado. Operações autenticadas que alteram estado exigem Origin permitida. O limite IP usa endereço da conexão, sem confiar em cabeçalhos arbitrários. A infraestrutura de proxy deve fornecer endereços confiáveis para limitar clientes individualmente. O webhook QStash mantém autenticação por assinatura.
+
+## Configuração
+
+| Variável de ambiente | Padrão |
+| --- | --- |
+| AUTH_ISSUER / AUTH_AUDIENCE | simubank / simubank-api |
+| AUTH_SIGNING_KEY / AUTH_ENCRYPTION_KEY | chaves independentes Base64 de 32 bytes |
+| AUTH_ACCESS_LIFETIME | 15m |
+| AUTH_RENEW_AFTER | 10m |
+| AUTH_REFRESH_LIFETIME | 7d |
+| AUTH_MAX_SESSION_LIFETIME | 30d |
+| AUTH_MAX_ACTIVE_SESSIONS | 3 |
+| AUTH_REDIS_URL | redis://localhost:6379 |
+| AUTH_ACCESS_COOKIE / AUTH_REFRESH_COOKIE | __Host-simubank-access / __Host-simubank-refresh |
+| AUTH_COOKIE_SECURE / AUTH_COOKIE_SAME_SITE | true / Lax |
+| AUTH_ALLOWED_ORIGINS | https://localhost |
+| AUTH_RATE_MAX_REQUESTS / AUTH_RATE_WINDOW | 20 / 1m |
+| AUTH_ADMINISTRATOR_IDS | vazio |
+
+Em produção use HTTPS, Redis rediss:// compartilhado, origens exatas do frontend e segredos fora do Git. Para HTTP local, configure explicitamente nomes sem __Host-, Secure=false e origem local.
+
+Erros incluem INVALID_TOKEN, EXPIRED_TOKEN, TOKEN_REVOKED, INVALID_CREDENTIALS, EMAIL_NOT_VERIFIED, ACCOUNT_UNAVAILABLE, SESSION_NOT_FOUND, RENEWAL_NOT_DUE, TOO_MANY_ATTEMPTS, ACCESS_DENIED e AUTHENTICATION_UNAVAILABLE.
+
+Referências: [Nimbus JOSE JWT](https://connect2id.com/products/nimbus-jose-jwt/examples/signed-and-encrypted-jwt), [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
