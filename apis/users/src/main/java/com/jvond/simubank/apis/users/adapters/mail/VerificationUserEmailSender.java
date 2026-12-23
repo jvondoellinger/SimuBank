@@ -39,4 +39,19 @@ public final class VerificationUserEmailSender implements UserEmailSender {
                     publicBaseUrl, "Verify email", link));
         });
     }
+
+    @Override
+    public Mono<Void> sendPasswordRecovery(Email email, String code) {
+        return Mono.defer(() -> sender.send(new EmailMessage(email.value(), "Reset your SimuBank password",
+                "Your SimuBank password recovery code is: " + code
+                        + "\nThis code expires in 15 minutes and can only be used once. If you did not request it, ignore this email.",
+                publicBaseUrl, null, null)));
+    }
+
+    @Override
+    public Mono<Void> sendPasswordRecovered(Email email) {
+        return Mono.defer(() -> sender.send(new EmailMessage(email.value(), "Your SimuBank password was reset",
+                "Your SimuBank password has been reset. If you did not make this change, contact support.",
+                publicBaseUrl, null, null)));
+    }
 }

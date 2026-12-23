@@ -13,6 +13,8 @@ class HmacVerificationCodesTest {
         assertNotEquals(digest,codes.digest(UUID.randomUUID(),email,"00000001"));
         assertNotEquals(digest,codes.digest(id,new Email("two@example.com"),"00000001"));
         assertNotEquals(digest,codes.digest(id,email,"00000002"));
+        assertNotEquals(digest,codes.passwordRecoveryDigest(id,email,"00000001"));
+        assertEquals(codes.passwordRecoveryDigest(id,email,"00000001"),codes.passwordRecoveryDigest(id,email,"00000001"));
         assertThrows(IllegalArgumentException.class,()->new HmacVerificationCodes("short"));
     }
 }
