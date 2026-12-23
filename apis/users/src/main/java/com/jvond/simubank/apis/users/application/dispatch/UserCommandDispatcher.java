@@ -12,8 +12,8 @@ import com.jvond.simubank.apis.users.application.features.deactivateuser.Deactiv
 import com.jvond.simubank.apis.users.application.features.deactivateuser.DeactivateUserHandler;
 import com.jvond.simubank.apis.users.application.features.scheduledeletion.ScheduleDeletionHandler;
 import com.jvond.simubank.apis.users.application.features.scheduledeletion.ScheduleDeletionCommand;
-import com.jvond.simubank.apis.users.application.features.canceldeletion.CancelDeletionHandler;
-import com.jvond.simubank.apis.users.application.features.canceldeletion.CancelDeletionCommand;
+import com.jvond.simubank.apis.users.application.features.requestdeletioncancellation.*;
+import com.jvond.simubank.apis.users.application.features.confirmdeletioncancellation.*;
 import com.jvond.simubank.apis.users.application.features.requestverification.RequestVerificationHandler;
 import com.jvond.simubank.apis.users.application.features.requestverification.RequestVerificationCommand;
 import com.jvond.simubank.apis.users.application.features.verifyemail.VerifyEmailHandler;
@@ -35,7 +35,7 @@ import org.springframework.stereotype.Component;
 @Component
 public final class UserCommandDispatcher {
     private final java.util.Map<Class<?>, CommandHandler<?>> handlers;
-    public UserCommandDispatcher(CreateUserHandler createUser, UpdateUserEmailHandler updateUserEmail, BlockUserHandler blockUser, UnblockUserHandler unblockUser, DeactivateUserHandler deactivateUser, ScheduleDeletionHandler scheduleDeletion, CancelDeletionHandler cancelDeletion, RequestVerificationHandler requestVerification, VerifyEmailHandler verifyEmail, ProcessDeletionsHandler processDeletions, ChangeUserPasswordHandler changeUserPassword, RequestPasswordRecoveryHandler requestPasswordRecovery, ConfirmPasswordRecoveryHandler confirmPasswordRecovery) {
+    public UserCommandDispatcher(CreateUserHandler createUser, UpdateUserEmailHandler updateUserEmail, BlockUserHandler blockUser, UnblockUserHandler unblockUser, DeactivateUserHandler deactivateUser, ScheduleDeletionHandler scheduleDeletion, RequestDeletionCancellationHandler requestDeletionCancellation, ConfirmDeletionCancellationHandler confirmDeletionCancellation, RequestVerificationHandler requestVerification, VerifyEmailHandler verifyEmail, ProcessDeletionsHandler processDeletions, ChangeUserPasswordHandler changeUserPassword, RequestPasswordRecoveryHandler requestPasswordRecovery, ConfirmPasswordRecoveryHandler confirmPasswordRecovery) {
         handlers = java.util.Map.ofEntries(java.util.Map.entry(ChangeUserPasswordCommand.class, changeUserPassword),
                 java.util.Map.entry(RequestPasswordRecoveryCommand.class, requestPasswordRecovery),
                 java.util.Map.entry(ConfirmPasswordRecoveryCommand.class, confirmPasswordRecovery),
@@ -45,7 +45,8 @@ public final class UserCommandDispatcher {
                 java.util.Map.entry(UnblockUserCommand.class, unblockUser),
                 java.util.Map.entry(DeactivateUserCommand.class, deactivateUser),
                 java.util.Map.entry(ScheduleDeletionCommand.class, scheduleDeletion),
-                java.util.Map.entry(CancelDeletionCommand.class, cancelDeletion),
+                java.util.Map.entry(RequestDeletionCancellationCommand.class, requestDeletionCancellation),
+                java.util.Map.entry(ConfirmDeletionCancellationCommand.class, confirmDeletionCancellation),
                 java.util.Map.entry(RequestVerificationCommand.class, requestVerification),
                 java.util.Map.entry(VerifyEmailCommand.class, verifyEmail),
                 java.util.Map.entry(ProcessDeletionsCommand.class, processDeletions));
