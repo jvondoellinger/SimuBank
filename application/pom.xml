@@ -46,6 +46,11 @@
         </dependency>
         <dependency>
             <groupId>com.jvond</groupId>
+            <artifactId>simubank-authentication</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.jvond</groupId>
             <artifactId>simubank-users</artifactId>
             <version>${project.version}</version>
         </dependency>

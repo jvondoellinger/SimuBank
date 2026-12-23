@@ -17,6 +17,7 @@
 	<modules>
 		<module>shared</module>
 		<module>apis/users</module>
+		<module>apis/authentication</module>
 		<module>application</module>
 	</modules>
 	<url/>
