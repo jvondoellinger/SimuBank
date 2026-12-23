@@ -14,6 +14,6 @@ public final class RevokeUserSessionHandler implements CommandHandler<Void> {
     }
     @Override public Mono<Void> handle(Command<Void> input) {
         RevokeUserSessionCommand operation = (RevokeUserSessionCommand) input;
-        return authentication.authenticate(operation.accessToken()).map(administrators::require).flatMap(token -> authentication.revokeForUser(operation.userId(), operation.sessionId()));
+        return Mono.fromCallable(() -> administrators.require(operation.token())).flatMap(token -> authentication.revokeForUser(operation.userId(), operation.sessionId()));
     }
 }

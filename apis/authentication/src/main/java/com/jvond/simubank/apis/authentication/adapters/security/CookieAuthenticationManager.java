@@ -12,6 +12,7 @@ import reactor.core.publisher.Mono;
 import java.util.List;
 
 @Component
+@org.springframework.context.annotation.Primary
 public final class CookieAuthenticationManager implements ReactiveAuthenticationManager {
     private final AuthenticationService authentication;
     private final AuthenticationAdministrators administrators;

@@ -11,6 +11,6 @@ public final class RevokeSessionHandler implements CommandHandler<Boolean> {
     public RevokeSessionHandler(AuthenticationService authentication) { this.authentication = authentication; }
     @Override public Mono<Boolean> handle(Command<Boolean> input) {
         RevokeSessionCommand command = (RevokeSessionCommand) input;
-        return authentication.authenticate(command.accessToken()).flatMap(token -> authentication.revoke(token, command.sessionId()).thenReturn(token.sessionId().equals(command.sessionId())));
+        return authentication.revoke(command.token(), command.sessionId()).thenReturn(command.token().sessionId().equals(command.sessionId()));
     }
 }

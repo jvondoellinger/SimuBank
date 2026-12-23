@@ -13,15 +13,6 @@ public final class AuthenticationHttp {
     public AuthenticationHttp(AuthenticationCookieProperties settings) {
         this.settings = settings;
     }
-    public String access(ServerWebExchange exchange) { return read(exchange, settings.accessCookie()); }
-    public String refresh(ServerWebExchange exchange) { return read(exchange, settings.refreshCookie()); }
-
-    private String read(ServerWebExchange exchange, String name) {
-        var cookies = exchange.getRequest().getCookies().get(name);
-        if (cookies == null || cookies.size() != 1) return null;
-        return cookies.getFirst().getValue();
-    }
-
     public ResponseEntity<TokenTiming> response(ServerWebExchange exchange, IssuedTokens tokens) {
         set(exchange, settings.accessCookie(), tokens.access(), Duration.between(Instant.now(), tokens.accessExpiresAt()));
         set(exchange, settings.refreshCookie(), tokens.refresh(), Duration.between(Instant.now(), tokens.refreshExpiresAt()));

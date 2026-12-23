@@ -11,6 +11,6 @@ public final class RefreshHandler implements CommandHandler<AuthenticationServic
     public RefreshHandler(AuthenticationService authentication) { this.authentication = authentication; }
     @Override public Mono<AuthenticationService.IssuedTokens> handle(Command<AuthenticationService.IssuedTokens> input) {
         RefreshCommand command = (RefreshCommand) input;
-        return authentication.refresh(command.refreshToken());
+        return authentication.refresh(command.token());
     }
 }

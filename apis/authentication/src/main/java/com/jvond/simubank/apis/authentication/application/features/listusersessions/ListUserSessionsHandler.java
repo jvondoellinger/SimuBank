@@ -14,6 +14,6 @@ public final class ListUserSessionsHandler implements QueryHandler<java.util.Lis
     }
     @Override public Mono<java.util.List<AuthenticationService.SessionView>> handle(Query<java.util.List<AuthenticationService.SessionView>> input) {
         ListUserSessionsQuery operation = (ListUserSessionsQuery) input;
-        return authentication.authenticate(operation.accessToken()).map(administrators::require).flatMap(token -> authentication.listForUser(token, operation.userId()));
+        return Mono.fromCallable(() -> administrators.require(operation.token())).flatMap(token -> authentication.listForUser(token, operation.userId()));
     }
 }
