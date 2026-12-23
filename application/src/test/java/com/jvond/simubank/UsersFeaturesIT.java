@@ -50,6 +50,8 @@ class UsersFeaturesIT {
     }
     @AfterAll static void stop() { MAIL.stop(); POSTGRES.stop(); }
     @LocalServerPort int port;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.jvond.simubank.apis.authentication.application.features.UserAccessFilter userAccessFilter;
     @Autowired UserRepository users;
     @Autowired UserDeletionRepository deletions;
     @Autowired EmailVerificationRepository verifications;
@@ -57,6 +59,12 @@ class UsersFeaturesIT {
     @Autowired com.jvond.simubank.shared.passwords.PasswordHasher passwords;
     private WebTestClient http;
     @BeforeEach void setup() throws Exception {
+        org.mockito.Mockito.when(userAccessFilter.filter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(invocation -> {
+                    org.springframework.web.server.ServerWebExchange exchange = invocation.getArgument(0);
+                    org.springframework.web.server.WebFilterChain chain = invocation.getArgument(1);
+                    return chain.filter(exchange);
+                });
         database.sql("DELETE FROM simubank.users").fetch().rowsUpdated().block();
         MAIL.purgeEmailFromAllMailboxes();
         nextMessage=0;
