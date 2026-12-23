@@ -1,35 +1,20 @@
 package com.jvond.simubank.apis.authentication.application.http;
 
-import com.jvond.simubank.apis.authentication.adapters.redis.AuthenticationRateLimiter;
 import com.jvond.simubank.apis.authentication.application.services.AuthenticationService.IssuedTokens;
 import com.jvond.simubank.apis.authentication.configs.AuthenticationCookieProperties;
-import com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
-import reactor.core.publisher.Mono;
 import java.time.*;
-import static com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException.Reason.*;
 
 @Component
 public final class AuthenticationHttp {
     private final AuthenticationCookieProperties settings;
-    private final AuthenticationRateLimiter rateLimiter;
-    private final ClientAddress clientAddress;
-    public AuthenticationHttp(AuthenticationCookieProperties settings, AuthenticationRateLimiter rateLimiter, ClientAddress clientAddress) {
+    public AuthenticationHttp(AuthenticationCookieProperties settings) {
         this.settings = settings;
-        this.rateLimiter = rateLimiter;
-        this.clientAddress = clientAddress;
     }
     public String access(ServerWebExchange exchange) { return read(exchange, settings.accessCookie()); }
     public String refresh(ServerWebExchange exchange) { return read(exchange, settings.refreshCookie()); }
-
-    public Mono<Void> check(ServerWebExchange exchange, String operation) {
-        String origin = exchange.getRequest().getHeaders().getOrigin();
-        if (origin == null || !settings.allowedOrigins().contains(origin))
-            return Mono.error(new AuthenticationException(ACCESS_DENIED));
-        return rateLimiter.check(operation, clientAddress.resolve(exchange.getRequest()));
-    }
 
     private String read(ServerWebExchange exchange, String name) {
         var cookies = exchange.getRequest().getCookies().get(name);

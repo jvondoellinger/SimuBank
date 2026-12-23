@@ -17,6 +17,6 @@ public final class RefreshEndpoint {
     }
     @PostMapping("/api/authentication/refresh")
     public Mono<ResponseEntity<AuthenticationHttp.TokenTiming>> execute(ServerWebExchange exchange) {
-        return http.check(exchange, "refresh").then(commands.handle(new RefreshCommand(http.refresh(exchange)))).map(tokens -> http.response(exchange, tokens));
+        return commands.handle(new RefreshCommand(http.refresh(exchange))).map(tokens -> http.response(exchange, tokens));
     }
 }

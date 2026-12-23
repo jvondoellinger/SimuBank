@@ -17,6 +17,6 @@ public final class LoginEndpoint {
     }
     @PostMapping("/api/authentication/login")
     public Mono<ResponseEntity<AuthenticationHttp.TokenTiming>> execute(@jakarta.validation.Valid @RequestBody LoginRequest request, ServerWebExchange exchange) {
-        return http.check(exchange, "login").then(commands.handle(LoginMapper.toCommand(request))).map(tokens -> http.response(exchange, tokens));
+        return commands.handle(LoginMapper.toCommand(request)).map(tokens -> http.response(exchange, tokens));
     }
 }

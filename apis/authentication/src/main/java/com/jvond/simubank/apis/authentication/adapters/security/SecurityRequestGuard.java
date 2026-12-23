@@ -1,0 +1,61 @@
+package com.jvond.simubank.apis.authentication.adapters.security;
+
+import com.jvond.simubank.apis.authentication.adapters.redis.AuthenticationRateLimiter;
+import com.jvond.simubank.apis.authentication.application.http.ClientAddress;
+import com.jvond.simubank.apis.authentication.configs.AuthenticationCookieProperties;
+import com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.server.PathContainer;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.*;
+import reactor.core.publisher.Mono;
+import java.util.Set;
+import java.util.stream.Collectors;
+import static com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException.Reason.*;
+
+@Component
+public final class SecurityRequestGuard {
+    public static final Set<String> CODE_ROUTES = Set.of("/api/users/email-verifications",
+            "/api/users/email-verifications/confirm", "/api/users/password-recovery",
+            "/api/users/password-recovery/confirm", "/api/users/deletion/cancellation",
+            "/api/users/deletion/cancellation/confirm", "/users/verify");
+    private final AuthenticationCookieProperties properties;
+    private final AuthenticationRateLimiter limiter;
+    private final ClientAddress addresses;
+    private final SecurityErrorWriter errors;
+
+    public SecurityRequestGuard(AuthenticationCookieProperties properties, AuthenticationRateLimiter limiter,
+                                ClientAddress addresses, SecurityErrorWriter errors) {
+        this.properties = properties; this.limiter = limiter; this.addresses = addresses; this.errors = errors;
+    }
+
+    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        var request = exchange.getRequest();
+        HttpMethod method = request.getMethod();
+        if (method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS)
+            return chain.filter(exchange);
+        String path = request.getPath().pathWithinApplication().elements().stream()
+                .map(element -> element instanceof PathContainer.PathSegment segment ? segment.valueToMatch() : element.value())
+                .collect(Collectors.joining());
+        if (method == HttpMethod.POST && path.equals("/internal/users/deletions/process")) return chain.filter(exchange);
+
+        boolean code = method == HttpMethod.POST && CODE_ROUTES.contains(path);
+        if (!code) {
+            String origin = request.getHeaders().getOrigin();
+            if (origin == null || !properties.allowedOrigins().contains(origin)) return errors.write(exchange, ACCESS_DENIED);
+        }
+        String bucket = rateBucket(method, path, code);
+        if (bucket == null) return chain.filter(exchange);
+        return limiter.check(bucket, addresses.resolve(request)).then(Mono.defer(() -> chain.filter(exchange)))
+                .onErrorResume(AuthenticationException.class, error -> errors.write(exchange, error.reason()));
+    }
+
+    private String rateBucket(HttpMethod method, String path, boolean code) {
+        if (code || path.equals("/api/users/register")) return path;
+        if (path.startsWith("/api/authentication/")) {
+            if (method == HttpMethod.DELETE) return "session-revocation";
+            if (method == HttpMethod.POST) return path;
+        }
+        return null;
+    }
+}

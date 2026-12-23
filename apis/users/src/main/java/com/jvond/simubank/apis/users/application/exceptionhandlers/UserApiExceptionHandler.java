@@ -16,7 +16,9 @@ public final class UserApiExceptionHandler {
     public ResponseEntity<ProblemDetail> handle(Exception error, ServerWebExchange exchange) {
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         String code = "INTERNAL_ERROR";
-        if (error instanceof InvalidCurrentPasswordException) {
+        if (error instanceof UserAccessDeniedException) {
+            status = HttpStatus.FORBIDDEN; code = "ACCESS_DENIED";
+        } else if (error instanceof InvalidCurrentPasswordException) {
             status = HttpStatus.FORBIDDEN; code = "INVALID_CURRENT_PASSWORD";
         } else if (error instanceof VerificationException verification) {
             code = verification.getReason().name();

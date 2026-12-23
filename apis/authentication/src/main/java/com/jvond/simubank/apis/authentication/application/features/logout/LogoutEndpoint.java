@@ -17,6 +17,6 @@ public final class LogoutEndpoint {
     }
     @PostMapping("/api/authentication/logout")
     public Mono<ResponseEntity<Void>> execute(ServerWebExchange exchange) {
-        return http.check(exchange, "logout").then(commands.handle(new LogoutCommand(http.access(exchange), http.refresh(exchange)))).then(Mono.fromSupplier(() -> { http.clear(exchange); return ResponseEntity.noContent().<Void>build(); }));
+        return commands.handle(new LogoutCommand(http.access(exchange), http.refresh(exchange))).then(Mono.fromSupplier(() -> { http.clear(exchange); return ResponseEntity.noContent().<Void>build(); }));
     }
 }
