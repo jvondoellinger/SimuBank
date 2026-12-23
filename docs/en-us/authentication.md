@@ -21,7 +21,7 @@ The client calls refresh after 10 minutes. Shared Redis uses atomic Lua operatio
 
 DELETION_SCHEDULED accounts cannot start a normal session. Cancellation codes have a separate purpose, bound to account version, email and user. Validity is 15 minutes, resend interval one minute, 3 requests and 5 attempts per hour. The limit applies to the challenge. After confirmation the user may log in if ACTIVE.
 
-Protected Users routes require ownership or configured administrator ID. Authenticated state-changing operations require an allowed Origin. IP limits use the connection address and disregard arbitrary headers. Proxy infrastructure must establish trusted client addresses for individual client limits. The QStash webhook retains signature authentication.
+Protected Users routes require ownership or configured administrator ID. Authenticated state-changing operations require an allowed Origin. IP limits use the connection address and disregard arbitrary headers. For Render, configure AUTH_TRUSTED_PROXY_CIDRS with verified ingress networks. Only peers in those networks may supply the authorized header (CF-Connecting-IP by default). Render documents Cloudflare protection of this header for public services. The QStash webhook retains signature authentication.
 
 ## Configuration
 
@@ -40,9 +40,11 @@ Protected Users routes require ownership or configured administrator ID. Authent
 | AUTH_ALLOWED_ORIGINS | https://localhost |
 | AUTH_RATE_MAX_REQUESTS / AUTH_RATE_WINDOW | 20 / 1m |
 | AUTH_ADMINISTRATOR_IDS | empty |
+| AUTH_TRUSTED_PROXY_CIDRS | empty |
+| AUTH_TRUSTED_CLIENT_IP_HEADER | CF-Connecting-IP |
 
 Use HTTPS, shared rediss:// Redis, exact frontend origins, and secrets outside Git in production. For local HTTP explicitly configure names without __Host-, Secure=false and local origin.
 
 Errors include INVALID_TOKEN, EXPIRED_TOKEN, TOKEN_REVOKED, INVALID_CREDENTIALS, EMAIL_NOT_VERIFIED, ACCOUNT_UNAVAILABLE, SESSION_NOT_FOUND, RENEWAL_NOT_DUE, TOO_MANY_ATTEMPTS, ACCESS_DENIED and AUTHENTICATION_UNAVAILABLE.
 
-References: [Nimbus JOSE JWT](https://connect2id.com/products/nimbus-jose-jwt/examples/signed-and-encrypted-jwt), [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+References: [Nimbus JOSE JWT](https://connect2id.com/products/nimbus-jose-jwt/examples/signed-and-encrypted-jwt), [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html), and [Render client IP guidance](https://render.com/articles/host-pocketbase-on-render).

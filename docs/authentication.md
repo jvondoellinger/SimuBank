@@ -21,7 +21,7 @@ O cliente chama a renovação após 10 minutos. O Redis compartilhado utiliza Lu
 
 Conta DELETION_SCHEDULED não inicia sessão normal. O código de cancelamento possui propósito separado, vinculado à versão da conta, e-mail e usuário. Validade de 15 minutos, intervalo de reenvio de um minuto, 3 solicitações e 5 tentativas por hora. O limite afeta o desafio. Após confirmar, o usuário pode fazer login se ACTIVE.
 
-Rotas protegidas de Users exigem propriedade do recurso ou ID administrativo configurado. Operações autenticadas que alteram estado exigem Origin permitida. O limite IP usa endereço da conexão, sem confiar em cabeçalhos arbitrários. A infraestrutura de proxy deve fornecer endereços confiáveis para limitar clientes individualmente. O webhook QStash mantém autenticação por assinatura.
+Rotas protegidas de Users exigem propriedade do recurso ou ID administrativo configurado. Operações autenticadas que alteram estado exigem Origin permitida. O limite IP usa endereço da conexão, sem confiar em cabeçalhos arbitrários. Para Render, configure AUTH_TRUSTED_PROXY_CIDRS com as redes de ingresso verificadas. Somente conexões dessas redes podem fornecer o cabeçalho autorizado (CF-Connecting-IP por padrão). O Render documenta a proteção desse cabeçalho pela Cloudflare em serviços públicos. O webhook QStash mantém autenticação por assinatura.
 
 ## Configuração
 
@@ -40,9 +40,11 @@ Rotas protegidas de Users exigem propriedade do recurso ou ID administrativo con
 | AUTH_ALLOWED_ORIGINS | https://localhost |
 | AUTH_RATE_MAX_REQUESTS / AUTH_RATE_WINDOW | 20 / 1m |
 | AUTH_ADMINISTRATOR_IDS | vazio |
+| AUTH_TRUSTED_PROXY_CIDRS | vazio |
+| AUTH_TRUSTED_CLIENT_IP_HEADER | CF-Connecting-IP |
 
 Em produção use HTTPS, Redis rediss:// compartilhado, origens exatas do frontend e segredos fora do Git. Para HTTP local, configure explicitamente nomes sem __Host-, Secure=false e origem local.
 
 Erros incluem INVALID_TOKEN, EXPIRED_TOKEN, TOKEN_REVOKED, INVALID_CREDENTIALS, EMAIL_NOT_VERIFIED, ACCOUNT_UNAVAILABLE, SESSION_NOT_FOUND, RENEWAL_NOT_DUE, TOO_MANY_ATTEMPTS, ACCESS_DENIED e AUTHENTICATION_UNAVAILABLE.
 
-Referências: [Nimbus JOSE JWT](https://connect2id.com/products/nimbus-jose-jwt/examples/signed-and-encrypted-jwt), [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+Referências: [Nimbus JOSE JWT](https://connect2id.com/products/nimbus-jose-jwt/examples/signed-and-encrypted-jwt), [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) e [Render e IP de origem](https://render.com/articles/host-pocketbase-on-render).
