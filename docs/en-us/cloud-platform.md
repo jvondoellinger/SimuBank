@@ -46,7 +46,7 @@ flowchart LR
 
 The diagram represents planned integrations. API instances should keep durable state in external services; instance shutdown or creation must not determine the progress of a job or saga.
 
-A scheduled deletion routine may invoke processing for due users. The backend still checks status and the full 90-day deadline in the database before deleting records. A job trigger does not authorize early deletion. Frequency, retries, and delivery limits will be defined when integrating QStash.
+The deletion job is configured to run in Upstash QStash every hour (`0 * * * *`), calling `POST /internal/users/deletions/process` with a signed JWT and a batch of up to 500. The application rechecks status and each user’s 30-day deadline in the database. Schedule setup and signing key rotation are described in [Physical deletion webhook](users-features.md#physical-deletion-webhook).
 
 ## Hosting and messaging
 
@@ -94,11 +94,12 @@ Free plans will be used without adding payment methods. For social sign-in, Fire
 
 ## Implementation status
 
-This document records decisions and future behavior. It does not provision services, add credentials, or enable authentication, caching, messaging, sagas, scheduling, or telemetry exports.
+This document records the architecture and integration status. The deletion job requires configuration of its external schedule and deployed public URL.
 
 - PostgreSQL/R2DBC migration was integrated through [PR #23](https://github.com/jvondoellinger/SimuBank/pull/23). Hosted connectivity requires the Supabase project's environment settings.
 - Current email code uses **SendPulse SMTP**, integrated through [PR #24](https://github.com/jvondoellinger/SimuBank/pull/24), preserving the shared `EmailSender` port. Adapting the SendPulse adapter to the REST API and validating delivery on Render remain pending.
 - SLF4J + Log4j2 logging and New Relic agent setup were integrated through [PR #25](https://github.com/jvondoellinger/SimuBank/pull/25), with log forwarding, logging metrics, and tracing enabled in configuration. Hosted ingestion requires the rotated license and connected validation; dashboards and alerts remain to be configured.
+- The deletion processing endpoint validates QStash signatures and the 30-day deadline. The job setup script prepares the hourly schedule, which depends on the public Render URL and regional QStash credentials.
 - Docker packaging, Render deployment, and RabbitMQ/CloudAMQP integration still need implementation and validation.
 - Automatic Google `ACTIVE` registration still needs contracts, an external identity association, and the Firebase flow implementation.
 - `Intent` exists; persisted idempotency and its application in features remain pending. Repeated event, job, or saga-step delivery must be handled when those flows are implemented.

@@ -46,7 +46,7 @@ flowchart LR
 
 O diagrama representa integrações planejadas. As instâncias da API devem manter o estado durável nos serviços externos; o encerramento ou a criação de uma instância não deve controlar o andamento de um job ou saga.
 
-O agendamento de uma rotina de exclusão pode chamar o processamento de usuários vencidos. O backend continua sendo responsável por conferir status e prazo de 90 dias no banco antes de excluir os dados. O disparo do job não autoriza antecipar a exclusão. Frequência, retentativas e limites de entrega serão definidos ao implementar a integração com QStash.
+O job de exclusão foi definido para execução no Upstash QStash a cada hora (`0 * * * *`), chamando `POST /internal/users/deletions/process` com assinatura JWT e lote de até 500. A aplicação revalida status e prazo individual de 30 dias no banco. A configuração do agendamento e a rotação das chaves estão descritas em [Exclusão definitiva por webhook](users-features.md#exclusão-definitiva-por-webhook).
 
 ## Hospedagem e mensageria
 
@@ -94,11 +94,12 @@ Os planos gratuitos serão usados sem adicionar meios de pagamento. Para login s
 
 ## Situação da implementação
 
-Este documento registra decisões e comportamentos futuros. Não provisiona serviços, não adiciona credenciais e não ativa autenticação, cache, mensageria, sagas, agendamentos ou exportação de telemetria.
+Este documento registra a arquitetura e a situação das integrações. O job de exclusão exige configurar o agendamento externo e a URL pública implantada.
 
 - A migração do banco para PostgreSQL/R2DBC foi integrada pelo [PR #23](https://github.com/jvondoellinger/SimuBank/pull/23). A conexão hospedada depende das variáveis do projeto Supabase.
 - O código atual usa **SendPulse SMTP**, integrado pelo [PR #24](https://github.com/jvondoellinger/SimuBank/pull/24), preservando a porta compartilhada `EmailSender`. A adaptação para a API REST do SendPulse e a validação da entrega no Render ainda estão pendentes.
 - Logs SLF4J + Log4j2 e a preparação do agente New Relic foram integrados pelo [PR #25](https://github.com/jvondoellinger/SimuBank/pull/25), com encaminhamento de logs, métricas de logging e tracing habilitados na configuração. A ingestão hospedada depende da nova licença e de validação conectada; dashboards e alertas ainda serão configurados.
+- A rota de processamento de exclusões valida assinaturas QStash e o prazo de 30 dias. O script de configuração do job prepara o agendamento horário, que depende da URL pública no Render e das credenciais da região do QStash.
 - O empacotamento Docker, a implantação no Render e a integração do RabbitMQ/CloudAMQP ainda precisam ser implementados e validados.
 - A criação automática `ACTIVE` pelo Google ainda precisa de contratos, vínculo de identidade externa e implementação do fluxo Firebase.
 - A classe `Intent` existe; persistência e aplicação da idempotência nas features continuam pendentes. Entregas repetidas de eventos, jobs ou etapas de saga precisarão ser tratadas ao implementar esses fluxos.

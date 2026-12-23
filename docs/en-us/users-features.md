@@ -24,7 +24,7 @@ This stage does not implement authentication, as agreed in the scope.
 | `POST /api/users/block` | `userId` in the JSON body | `200` or `404`. |
 | `POST /api/users/unblock` | `userId` in the JSON body | `200` or `404`. |
 | `POST /api/users/deactivate` | `userId` in the JSON body | `200` or `404`. |
-| `POST /api/users/deletion` | `userId` in the JSON body | `202`, schedules deletion 90 days later. |
+| `POST /api/users/deletion` | `userId` in the JSON body | `202`, schedules deletion 30 days later. |
 | `DELETE /api/users/deletion?id=...` | UUID in the URL | `200`, cancels the schedule and restores the previous status. |
 | `POST /api/users/email-verifications` | `userId` in the JSON body | `202`, sends email and returns only `expiresAt`. |
 | `POST /api/users/email-verifications/confirm` | `userId`, `code`, an eight-digit string | `200`, `ACTIVE` user. |
@@ -54,18 +54,41 @@ Opening the link with `GET` does not mutate state: automated email readers do no
 
 ## Physical deletion webhook
 
-A cron job, messaging consumer, or other process may call:
+Upstash QStash triggers `POST /internal/users/deletions/process` every hour (CRON `0 * * * *`) with body `{"batchSize":500}`. Each user's deadline is 30 full days from their request. The schedule is external to the Java process and can wake the free Render Web Service. Temporary failures receive up to three retries, and later runs can recover pending deletions. The basic usage is 24 deliveries per day plus retries.
 
-```sh
-curl -X POST http://localhost:8080/internal/users/deletions/process \
-  -H 'Content-Type: application/json' -d '{"batchSize":100}'
+The endpoint receives the JWT signature in `Upstash-Signature` and verifies HMAC-SHA-256 (`HS256`), issuer `Upstash`, exact destination URL, expiration, initial validity time, and SHA-256 of the raw HTTP body before dispatching the command. Requests without a valid signature receive `401`. The configured URL is used for verification instead of trusting the request's host or proxy headers. The deadline is always checked in the database regardless of authentication or repeated deliveries.
+
+### Job configuration
+
+In the QStash dashboard, select a region and copy its current and next signing keys. Configure the backend:
+
+| Variable | Purpose |
+| --- | --- |
+| `QSTASH_CURRENT_SIGNING_KEY` | Current key for JWT signature verification. |
+| `QSTASH_NEXT_SIGNING_KEY` | Next key for rotation without a downtime window. |
+| `QSTASH_DELETION_WEBHOOK_URL` | Exact public HTTPS URL, including `/internal/users/deletions/process`. |
+
+Keep keys out of Git and logs, including local environments. If a key or URL is missing, the webhook rejects calls. After deploying the API, configure `QSTASH_TOKEN` and, where needed, `QSTASH_URL` with the official endpoint for the same region in the administrative environment, then run the provided script:
+
+```powershell
+.\scripts\configure-deletion-job.ps1
 ```
 
-The endpoint accepts neither deletion IDs nor cutoff dates. It selects only `DELETION_SCHEDULED` users whose 90-day deadline has elapsed according to server time. `UserDeletionRepository` is the dedicated port; `BaseRepository.deleteById` remains prohibited.
+The script creates or updates schedule `simubank-user-deletion-hourly`, using `POST`, batch size 500, and a 120-second timeout to accommodate Render Free startup. Repeating it updates the schedule with the same ID. Check the URL, frequency, and deliveries in the dashboard. The endpoint accepts a signed empty body with default batch size 100, or `batchSize` from 1 to 500.
+
+### Webhook signing key rotation
+
+The current key signs messages. The application also accepts valid signatures made with the next key to prepare for rotation. Using **Roll keys** in the regional QStash dashboard promotes the next key to current and creates a new next key. Update both deployment environment variables to the active pair shown in the dashboard. If a key is compromised, rotate and update the variables promptly. Verification rejects expired, tampered, or out-of-pair signatures. The QStash IP list can provide additional protection when updated and when source IPs are verified correctly; the signature authenticates requests.
+
+See [QStash signature verification](https://upstash.com/docs/qstash/howto/signature), [key rotation](https://upstash.com/docs/qstash/howto/roll-signing-keys), [schedule creation](https://upstash.com/docs/qstash/api-reference/schedules/create-a-schedule), and [IPv4 addresses](https://upstash.com/docs/api-reference/qstash/get-qstash-ipv4-addresses).
+
+### Processing and consistency
+
+The endpoint accepts neither deletion IDs nor cutoff dates. It selects only `DELETION_SCHEDULED` users whose 30-day deadline has elapsed according to server time. `UserDeletionRepository` is the dedicated port; `BaseRepository.deleteById` remains prohibited.
 
 Deletion uses a conditional R2DBC command that rechecks UUID, version, status, and deadline in the database. Concurrent cancellation or changes cause a candidate to be skipped. Repeated or concurrent calls cannot remove the same user twice. The `user_email_verifications` foreign key uses `ON DELETE CASCADE` to remove the challenge too.
 
-The response contains `scanned`, `deleted`, `skipped`, `failed`, and `batchLimitReached`. A full batch means another call may be needed; it does not guarantee more items exist. Individual failures do not prevent processing other items and produce `503` with counts; callers may retry. Candidate selection failure also produces `503`. This stage starts no scheduler or message broker inside the application.
+The response contains `scanned`, `deleted`, `skipped`, `failed`, and `batchLimitReached`. A full batch signals that further calls may be needed; remaining users stay eligible for later runs. Individual failures do not prevent other items and return `503` with counts; QStash can retry. Candidate selection failure also returns `503`.
 
 ## SendPulse SMTP and environment variables
 
