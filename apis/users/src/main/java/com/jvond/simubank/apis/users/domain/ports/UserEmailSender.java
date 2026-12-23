@@ -10,6 +10,7 @@ import java.util.UUID;
  */
 public interface UserEmailSender {
     Mono<Void> sendVerification(UUID userId, Email email, String code);
+    Mono<Void> sendDeletionCancellation(Email email, String code);
     Mono<Void> sendPasswordRecovery(Email email, String code);
     Mono<Void> sendPasswordRecovered(Email email);
 }

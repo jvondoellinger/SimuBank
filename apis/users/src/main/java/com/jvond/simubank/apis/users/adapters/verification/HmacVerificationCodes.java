@@ -30,6 +30,10 @@ public final class HmacVerificationCodes implements VerificationCodes {
     public String passwordRecoveryDigest(UUID userId, Email email, String code) {
         return digestValue("password-recovery:" + userId + ":" + email.value() + ":" + code);
     }
+    @Override
+    public String deletionCancellationDigest(UUID userId, Email email, String code) {
+        return digestValue("deletion-cancellation:" + userId + ":" + email.value() + ":" + code);
+    }
     private String digestValue(String value) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");

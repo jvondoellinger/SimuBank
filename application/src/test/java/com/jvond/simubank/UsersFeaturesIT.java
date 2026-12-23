@@ -130,7 +130,12 @@ class UsersFeaturesIT {
         http.post().uri("/api/users/block").bodyValue(Map.of("userId",id)).exchange().expectStatus().isOk();
         http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isEqualTo(409);
         http.post().uri("/api/users/deletion").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
-        http.delete().uri("/api/users/deletion?id={id}",id).exchange().expectStatus().isOk().expectBody().jsonPath("$.user.status").isEqualTo("BLOCKED");
+        http.post().uri("/api/users/deletion/cancellation").bodyValue(Map.of("email","lifecycle@example.com"))
+                .exchange().expectStatus().isAccepted();
+        String cancellation = cancellationCode();
+        http.post().uri("/api/users/deletion/cancellation/confirm").bodyValue(Map.of("email","lifecycle@example.com","code",cancellation))
+                .exchange().expectStatus().isNoContent();
+        assertEquals(UserStatus.BLOCKED,user(id).getStatus());
         http.delete().uri("/api/users?id={id}",id).exchange().expectStatus().isEqualTo(405);
     }
     @Test void blockingAndUnblockingRestorePendingStateWithoutActivating() {
@@ -222,12 +227,11 @@ class UsersFeaturesIT {
                 .exchange().expectStatus().isBadRequest();
         http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("code","12345678"))
                 .exchange().expectStatus().isBadRequest();
-        http.method(org.springframework.http.HttpMethod.DELETE).uri("/api/users/deletion").bodyValue(Map.of())
-                .exchange().expectStatus().isBadRequest();
-        http.delete().uri("/api/users/deletion?id=not-a-uuid")
-                .exchange().expectStatus().isBadRequest();
         http.delete().uri("/api/users/deletion?id="+UUID.randomUUID())
-                .exchange().expectStatus().isNotFound();
+                .exchange().expectStatus().isEqualTo(405);
+        http.post().uri("/api/users/deletion/cancellation/confirm")
+                .bodyValue(Map.of("email","missing@example.com","code","12345678"))
+                .exchange().expectStatus().isBadRequest();
         http.get().uri("/api/users/by-id").exchange().expectStatus().isBadRequest();
         http.get().uri("/api/users/by-id?id=not-a-uuid").exchange().expectStatus().isBadRequest();
     }
@@ -456,6 +460,15 @@ class UsersFeaturesIT {
         assertTrue(match.find()); return match.group(1);
     }
     private User user(String id) { return users.findById(UUID.fromString(id)).block(); }
+    private String cancellationCode() {
+        assertTrue(MAIL.waitForIncomingEmail(2000,nextMessage+1));
+        try {
+            String message=plainText(MAIL.getReceivedMessages()[nextMessage++]);
+            var match=Pattern.compile("deletion cancellation code is: ([0-9]{8})").matcher(message);
+            assertTrue(match.find());
+            return match.group(1);
+        } catch (Exception error) { throw new AssertionError("Could not read cancellation email.",error); }
+    }
     private String readCode() {
         assertTrue(MAIL.waitForIncomingEmail(2000,nextMessage+1));
         try {
