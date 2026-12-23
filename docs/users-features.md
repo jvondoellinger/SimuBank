@@ -8,13 +8,14 @@ Cada caso de uso fica em `apis/users/.../application/features/<feature>/`, com e
 
 O domínio contém as regras de ciclo de vida e de verificação. Features usam portas; adapters de persistência, SMTP SendPulse e geração de códigos implementam essas portas. A pasta `adapters.persistence.r2dbc` contém apenas os detalhes R2DBC usados pelos adapters em `adapters.persistence`. As chamadas R2DBC são reativas e não utilizam scheduler de persistência. O SMTP usa Spring Mail em scheduler limitado próprio, com timeouts configuráveis.
 
-As rotas de dados de usuários são protegidas pelo [módulo de autenticação](authentication.md), que valida a sessão e a propriedade do recurso.
+O [módulo de autenticação](authentication.md) protege as rotas com Spring Security. Users realiza cadastro, confirmação e recuperação, e verifica a propriedade do recurso a partir da identidade `CurrentActor` do shared.
 
 ## Rotas
 
 | Método e rota | Entrada | Resultado |
 | --- | --- | --- |
-| `POST /api/users` | `email`, `displayName`, `password` | `201`, usuário `PENDING` e `Location`. |
+| `POST /api/users/register` | `email`, `displayName`, `password` | `201`, cadastro público PENDING e solicitação de confirmação. |
+| `POST /api/users` | `email`, `displayName`, `password` | `201`, criação administrativa de usuário PENDING e Location. |
 | `GET /api/users/by-id?id=...` | UUID | `200` ou `404`. |
 | `GET /api/users/by-email?email=...` | E-mail | `200` ou `404`. |
 | `GET /api/users/email-availability?email=...` | E-mail | `200`, `available`. |
