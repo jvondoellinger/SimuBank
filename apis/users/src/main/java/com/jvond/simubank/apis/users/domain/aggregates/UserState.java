@@ -37,7 +37,7 @@ public record UserState(UUID id, Email email, String displayName, UserStatus sta
                     || statusBeforeDeletion == UserStatus.DELETION_SCHEDULED
                     || deletionRequestedAt.isBefore(createdAt) || deletionRequestedAt.isAfter(updatedAt)
                     || !deletionScheduledAt.equals(deletionRequestedAt.plus(User.DELETION_DELAY))) {
-                throw new InvalidUserDataException("Scheduled deletion must preserve its previous state and 90-day delay.");
+                throw new InvalidUserDataException("Scheduled deletion must preserve its previous state and 30-day delay.");
             }
         } else if (deletionRequestedAt != null || deletionScheduledAt != null || statusBeforeDeletion != null) {
             throw new InvalidUserDataException("Only scheduled users may contain deletion scheduling data.");

@@ -12,6 +12,6 @@ public class ImmediateUserDeletionException extends IllegalStateException {
     private static final long serialVersionUID = 1L;
 
     public ImmediateUserDeletionException() {
-        super("Immediate user deletion is not allowed. Schedule deletion after 90 days or deactivate the user.");
+        super("Immediate user deletion is not allowed. Schedule deletion after 30 days or deactivate the user.");
     }
 }

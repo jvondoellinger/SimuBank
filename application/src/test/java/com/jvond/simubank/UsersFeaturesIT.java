@@ -22,7 +22,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties={"users.verification.secret=integration-test-secret-with-at-least-32-characters",
-                "shared.password-hashing.pepper=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+                "shared.password-hashing.pepper=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "users.deletion.webhook.current-signing-key=integration-current-signing-key",
+                "users.deletion.webhook.next-signing-key=integration-next-signing-key",
+                "users.deletion.webhook.url=https://simubank.example.invalid/internal/users/deletions/process"})
 class UsersFeaturesIT {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
     private static final GreenMail MAIL = new GreenMail(new ServerSetup(0, "127.0.0.1", ServerSetup.PROTOCOL_SMTP));
@@ -232,15 +235,58 @@ class UsersFeaturesIT {
         String id=create("due@example.com");
         http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         http.post().uri("/api/users/deletion").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
-        http.post().uri("/internal/users/deletions/process").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(0);
+        signedDeletionRequest("").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(0);
         Instant now=Instant.now().minusSeconds(1);Instant requested=now.minus(User.DELETION_DELAY);
         database.sql("UPDATE simubank.users SET created_at=:created, updated_at=:requested, deletion_requested_at=:requested, deletion_scheduled_at=:due, password_updated_at=:requested WHERE id=:id")
                 .bind("created",requested.minusSeconds(1)).bind("requested",requested).bind("due",now).bind("id",UUID.fromString(id)).fetch().rowsUpdated().block();
-        http.post().uri("/internal/users/deletions/process").bodyValue(Map.of("batchSize",1)).exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(1);
+        signedDeletionRequest("{\"batchSize\":1}").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(1);
         assertNull(user(id));assertNull(verifications.findByUserId(UUID.fromString(id)).block());
-        http.post().uri("/internal/users/deletions/process").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(0);
-        http.post().uri("/internal/users/deletions/process").bodyValue(Map.of("batchSize",501)).exchange().expectStatus().isBadRequest();
+        signedDeletionRequest("").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(0);
+        signedDeletionRequest("{\"batchSize\":501}").exchange().expectStatus().isBadRequest();
     }
+    @Test void hourlyWebhookRejectsUnsignedAndDeletesOnlyExpiredRequests() throws Exception {
+        String due = create("hourly-due@example.invalid");
+        String pending = create("hourly-pending@example.invalid");
+        for (String id : List.of(due, pending)) {
+            http.post().uri("/api/users/deletion").bodyValue(Map.of("userId", id))
+                    .exchange().expectStatus().isAccepted();
+        }
+        Instant requestedAt = Instant.now().minus(Duration.ofDays(30)).minusSeconds(1);
+        database.sql("""
+                UPDATE simubank.users SET created_at=:created, updated_at=:requested,
+                    deletion_requested_at=:requested, deletion_scheduled_at=:due, password_updated_at=:requested
+                WHERE id=:id
+                """).bind("created", requestedAt.minusSeconds(1)).bind("requested", requestedAt)
+                .bind("due", requestedAt.plus(Duration.ofDays(30))).bind("id", UUID.fromString(due))
+                .fetch().rowsUpdated().block();
+        http.post().uri("/internal/users/deletions/process").exchange().expectStatus().isUnauthorized();
+        assertNotNull(user(due));
+        signedDeletionRequest("{\"batchSize\":500}").exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.deleted").isEqualTo(1);
+        assertNull(user(due));
+        assertNotNull(user(pending));
+        signedDeletionRequest("{\"batchSize\":500}").exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.deleted").isEqualTo(0);
+    }
+
+    private WebTestClient.RequestHeadersSpec<?> signedDeletionRequest(String body) throws Exception {
+        var encoder = Base64.getUrlEncoder().withoutPadding();
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        long now = Instant.now().getEpochSecond();
+        String header = encoder.encodeToString(json.writeValueAsBytes(Map.of("alg", "HS256")));
+        byte[] rawBody = body.getBytes(StandardCharsets.UTF_8);
+        String claims = encoder.encodeToString(json.writeValueAsBytes(Map.of(
+                "iss", "Upstash", "sub", "https://simubank.example.invalid/internal/users/deletions/process",
+                "exp", now + 60, "nbf", now - 60,
+                "body", encoder.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(rawBody)))));
+        String message = header + "." + claims;
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec("integration-current-signing-key".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = message + "." + encoder.encodeToString(mac.doFinal(message.getBytes(StandardCharsets.US_ASCII)));
+        var request = http.post().uri("/internal/users/deletions/process").header("Upstash-Signature", signature);
+        return body.isEmpty() ? request : request.contentType(org.springframework.http.MediaType.APPLICATION_JSON).bodyValue(rawBody);
+    }
+
     @Test void cancellationMakesPreviouslySelectedCandidateIneligibleForPhysicalDeletion() {
         Instant due=Instant.now().minusSeconds(1);Instant requested=due.minus(User.DELETION_DELAY);
         User saved=users.save(User.restore(new UserState(UUID.randomUUID(),new Email("race@example.com"),"Race",UserStatus.DELETION_SCHEDULED,
