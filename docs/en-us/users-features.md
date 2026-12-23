@@ -8,13 +8,14 @@ Each use case lives in `apis/users/.../application/features/<feature>/`, with it
 
 The domain owns lifecycle and verification rules. Features consume ports; persistence, SendPulse SMTP, and code generation adapters implement those ports. `adapters.persistence.r2dbc` contains R2DBC details used by the adapters in `adapters.persistence`. R2DBC calls are reactive and do not use a persistence scheduler. SMTP uses Spring Mail on a dedicated bounded scheduler with configurable timeouts.
 
-User data routes are protected by the [authentication module](authentication.md), which validates sessions and resource ownership.
+The [authentication module](authentication.md) protects routes through Spring Security. Users owns registration, verification and recovery, and checks ownership using the shared `CurrentActor` identity.
 
 ## Routes
 
 | Method and route | Input | Result |
 | --- | --- | --- |
-| `POST /api/users` | `email`, `displayName`, `password` | `201`, `PENDING` user and `Location`. |
+| `POST /api/users/register` | `email`, `displayName`, `password` | `201`, public PENDING registration and verification request. |
+| `POST /api/users` | `email`, `displayName`, `password` | `201`, administrative PENDING user creation and Location. |
 | `GET /api/users/by-id?id=...` | UUID | `200` or `404`. |
 | `GET /api/users/by-email?email=...` | Email | `200` or `404`. |
 | `GET /api/users/email-availability?email=...` | Email | `200`, `available`. |

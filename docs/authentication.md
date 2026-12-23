@@ -2,7 +2,7 @@
 
 **Português (Brasil)** | [English (US)](en-us/authentication.md)
 
-O módulo autentica via contrato reativo `AuthenticationAccounts` do shared. Users implementa o contrato e mantém os dispatchers, hash Argon2id com salt e pepper, agregados e erros internos sob sua responsabilidade. O cadastro retorna o resultado síncrono da criação e da solicitação de confirmação. O status e a versão são consultados pelo mesmo contrato para rejeitar sessões obsoletas imediatamente. Cadastro cria PENDING, solicita confirmação de e-mail e só ACTIVE pode iniciar sessão. Firebase permanece previsto para login social.
+Authentication cuida do login, emissão e renovação de sessões, rate limiting e proteção HTTP. Users realiza o cadastro em `POST /api/users/register` e os desafios de e-mail. O contrato reativo `AccountIdentityLookup` do shared fornece apenas a validação de credenciais e o estado mínimo da identidade (ID, versão e permissão de acesso). O hash Argon2id com salt e pepper permanece em Users. Apenas contas ACTIVE iniciam sessão; Firebase permanece previsto para login social.
 
 Cada sessão possui UUID e número sequencial atribuído pelo Redis. Cada token possui jti individual, tipo, versão da conta, emissão e expiração. O JWT interno é assinado HS256 e criptografado JWE DIR/A256GCM com chaves independentes. Os cookies de acesso e renovação são HttpOnly, Secure, SameSite=Lax, Path=/ e prefixo __Host-. O corpo HTTP contém apenas os horários de renovação e expiração.
 
@@ -10,7 +10,7 @@ O cliente chama a renovação após 10 minutos. O Redis compartilhado utiliza Lu
 
 ## Rotas
 
-- POST /api/authentication/register — cadastro e solicitação de confirmação
+- POST /api/users/register — cadastro e solicitação de confirmação
 - POST /api/authentication/login — login e cookies
 - POST /api/authentication/refresh — rotação
 - POST /api/authentication/logout — revogação e remoção dos cookies
@@ -23,7 +23,7 @@ O cliente chama a renovação após 10 minutos. O Redis compartilhado utiliza Lu
 
 Conta DELETION_SCHEDULED não inicia sessão normal. O código de cancelamento possui propósito separado, vinculado à versão da conta, e-mail e usuário. Validade de 15 minutos, intervalo de reenvio de um minuto, 3 solicitações e 5 tentativas por hora. O limite afeta o desafio. Após confirmar, o usuário pode fazer login se ACTIVE.
 
-Rotas protegidas de Users exigem propriedade do recurso ou ID administrativo configurado. Operações autenticadas que alteram estado exigem Origin permitida. O limite IP usa endereço da conexão, sem confiar em cabeçalhos arbitrários. Para Render, configure AUTH_TRUSTED_PROXY_CIDRS com as redes de ingresso verificadas. Somente conexões dessas redes podem fornecer o cabeçalho autorizado (CF-Connecting-IP por padrão). O Render documenta a proteção desse cabeçalho pela Cloudflare em serviços públicos. O webhook QStash mantém autenticação por assinatura.
+Spring Security WebFlux autentica os cookies JWE por meio de `SecurityWebFilterChain` e propaga a sessão verificada como principal no contexto reativo. Login usa `ReactiveAuthenticationManager`. Users recebe a identidade pelo contrato `CurrentActor` e aplica a propriedade do recurso. Listagem de usuários, criação administrativa, bloqueio e desbloqueio exigem administrador. O cadastro público, login, confirmação de e-mail, recuperação de senha e cancelamento por código são as exceções explícitas à autenticação de sessão. Renovação usa o cookie refresh e logout aceita a sessão de acesso ou refresh. As demais rotas exigem autenticação. A proteção CSRF de cookies exige Origin exata nas operações autenticadas que alteram estado, no login e no cadastro. Desafios públicos autenticam a finalidade pelo código e têm limite por IP. O limite IP usa endereço da conexão, sem confiar em cabeçalhos arbitrários. Para Render, configure AUTH_TRUSTED_PROXY_CIDRS com as redes de ingresso verificadas. Somente conexões dessas redes podem fornecer o cabeçalho autorizado (CF-Connecting-IP por padrão). O Render documenta a proteção desse cabeçalho pela Cloudflare em serviços públicos. O webhook QStash mantém autenticação por assinatura.
 
 ## Configuração
 

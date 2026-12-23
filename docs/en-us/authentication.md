@@ -2,7 +2,7 @@
 
 [Português (Brasil)](../authentication.md) | **English (US)**
 
-The module authenticates through the reactive `AuthenticationAccounts` shared contract. Users implements it and owns dispatchers, Argon2id hashes with salt and pepper, aggregates, and internal errors. Registration returns the synchronous creation and verification request result. Status and version are queried through the same contract to reject stale sessions immediately. Registration creates a PENDING account, requests email verification, and only ACTIVE accounts may start a session. Firebase remains planned for social login.
+Authentication owns login, session issuance and renewal, rate limiting, and HTTP security. Users owns registration at `POST /api/users/register` and email challenges. The shared reactive `AccountIdentityLookup` contract supplies credential validation and minimal identity state (ID, version, and access status). Argon2id hashes with salt and pepper remain in Users. Only ACTIVE accounts may start sessions; Firebase remains planned for social login.
 
 Each session has a UUID and sequence number assigned by Redis. Each token has an individual jti, kind, account version, issue time, and expiration. The inner JWT is signed using HS256 and encrypted as DIR/A256GCM JWE with independent keys. Access and refresh cookies are HttpOnly, Secure, SameSite=Lax, Path=/ and prefixed __Host-. The HTTP body only contains renewal and expiration times.
 
@@ -10,7 +10,7 @@ The client calls refresh after 10 minutes. Shared Redis uses atomic Lua operatio
 
 ## Routes
 
-- POST /api/authentication/register — registration and verification request
+- POST /api/users/register — registration and verification request
 - POST /api/authentication/login — login and cookies
 - POST /api/authentication/refresh — rotation
 - POST /api/authentication/logout — revocation and cookie removal
@@ -23,7 +23,7 @@ The client calls refresh after 10 minutes. Shared Redis uses atomic Lua operatio
 
 DELETION_SCHEDULED accounts cannot start a normal session. Cancellation codes have a separate purpose, bound to account version, email and user. Validity is 15 minutes, resend interval one minute, 3 requests and 5 attempts per hour. The limit applies to the challenge. After confirmation the user may log in if ACTIVE.
 
-Protected Users routes require ownership or configured administrator ID. Authenticated state-changing operations require an allowed Origin. IP limits use the connection address and disregard arbitrary headers. For Render, configure AUTH_TRUSTED_PROXY_CIDRS with verified ingress networks. Only peers in those networks may supply the authorized header (CF-Connecting-IP by default). Render documents Cloudflare protection of this header for public services. The QStash webhook retains signature authentication.
+Spring Security WebFlux authenticates JWE cookies through `SecurityWebFilterChain` and propagates the verified session as the reactive security principal. Login uses `ReactiveAuthenticationManager`. Users obtains identity through the shared `CurrentActor` contract and enforces resource ownership. User listing, administrative creation, blocking and unblocking require an administrator. Public registration, login, email verification, password recovery, and cancellation by code are explicit exceptions to session authentication. Refresh uses the refresh cookie and logout accepts an access or refresh session. All other routes require authentication. Cookie CSRF protection requires an exact allowed Origin on authenticated mutations, login, and registration. Public challenges authenticate their purpose by code and are IP-rate-limited. IP limits use the connection address and disregard arbitrary headers. For Render, configure AUTH_TRUSTED_PROXY_CIDRS with verified ingress networks. Only peers in those networks may supply the authorized header (CF-Connecting-IP by default). Render documents Cloudflare protection of this header for public services. The QStash webhook retains signature authentication.
 
 ## Configuration
 
