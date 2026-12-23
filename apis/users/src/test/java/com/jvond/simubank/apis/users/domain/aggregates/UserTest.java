@@ -42,7 +42,7 @@ class UserTest {
         assertFalse(user.getCreatedAt().isBefore(before));
         assertFalse(requestedAt.isBefore(user.getCreatedAt()));
         assertFalse(requestedAt.isAfter(after));
-        assertEquals(requestedAt.plus(Duration.ofDays(90)), user.getDeletionScheduledAt().orElseThrow());
+        assertEquals(requestedAt.plus(Duration.ofDays(30)), user.getDeletionScheduledAt().orElseThrow());
     }
 
     @ParameterizedTest
@@ -106,7 +106,7 @@ class UserTest {
     void schedulingDeletionDisablesEveryStatusAndWaitsNinetyFullDays(UserStatus previousStatus) {
         User user = userInStatus(previousStatus);
         Instant requestedAt = NOW.plusSeconds(1);
-        Instant dueAt = requestedAt.plus(Duration.ofDays(90));
+        Instant dueAt = requestedAt.plus(Duration.ofDays(30));
 
         clock.setInstant(requestedAt);
         user.scheduleDeletion();
@@ -177,7 +177,7 @@ class UserTest {
         clock.setInstant(requestedAgainAt);
         user.scheduleDeletion();
 
-        assertEquals(requestedAgainAt.plus(Duration.ofDays(90)),
+        assertEquals(requestedAgainAt.plus(Duration.ofDays(30)),
                 user.getDeletionScheduledAt().orElseThrow());
     }
 

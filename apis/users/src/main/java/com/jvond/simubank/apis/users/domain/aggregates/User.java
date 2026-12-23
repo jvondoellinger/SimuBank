@@ -19,7 +19,7 @@ import java.util.UUID;
  */
 public final class User {
 
-    public static final Duration DELETION_DELAY = Duration.ofDays(90);
+    public static final Duration DELETION_DELAY = Duration.ofDays(30);
 
     private final UUID id;
     private final Clock clock;
@@ -182,11 +182,11 @@ public final class User {
     }
 
     /**
-     * <p><strong>en-US:</strong> Disables access immediately and schedules eligibility exactly 90 days
+     * <p><strong>en-US:</strong> Disables access immediately and schedules eligibility exactly 30 days
      *     later.</p>
      *
      * <p><strong>pt-BR:</strong> Desabilita o acesso imediatamente e agenda a elegibilidade para exclusão
-     *     exatamente 90 dias depois.</p>
+     *     exatamente 30 dias depois.</p>
      */
     public void scheduleDeletion() {
         requireStatus(UserOperation.SCHEDULE_DELETION);
