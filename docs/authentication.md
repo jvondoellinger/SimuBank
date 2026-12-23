@@ -16,6 +16,8 @@ O cliente chama a renovação após 10 minutos. O Redis compartilhado utiliza Lu
 - POST /api/authentication/logout — revogação e remoção dos cookies
 - GET /api/authentication/sessions — lista sessões
 - DELETE /api/authentication/sessions/{id} — revoga sessão própria
+- GET /api/authentication/users/{userId}/sessions — lista sessões de um usuário para administrador
+- DELETE /api/authentication/users/{userId}/sessions/{sessionId} — revoga sessão de um usuário para administrador
 - POST /api/users/deletion/cancellation — solicita código
 - POST /api/users/deletion/cancellation/confirm — confirma código e restaura estado prévio
 

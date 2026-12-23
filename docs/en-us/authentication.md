@@ -16,6 +16,8 @@ The client calls refresh after 10 minutes. Shared Redis uses atomic Lua operatio
 - POST /api/authentication/logout — revocation and cookie removal
 - GET /api/authentication/sessions — list sessions
 - DELETE /api/authentication/sessions/{id} — revoke own session
+- GET /api/authentication/users/{userId}/sessions — list a user’s sessions as administrator
+- DELETE /api/authentication/users/{userId}/sessions/{sessionId} — revoke a user’s session as administrator
 - POST /api/users/deletion/cancellation — request code
 - POST /api/users/deletion/cancellation/confirm — verify code and restore prior status
 
