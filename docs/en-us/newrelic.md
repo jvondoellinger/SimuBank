@@ -8,7 +8,7 @@ The `newrelic` Maven profile in `application` downloads the official Java agent,
 
 The agent stays outside `BOOT-INF/lib` and must be attached with `-javaagent`. A Maven dependency alone does not instrument the JVM. The normal build remains available without an agent. Preparing its files does not activate export during normal tests.
 
-SLF4J + Log4j2 remain in place. Configuration enables log forwarding, logging metrics, and distributed tracing. APM and JVM metrics depend on supported instrumentation; dashboards, alerts, and Cloud Run infrastructure monitoring still need separate configuration.
+SLF4J + Log4j2 remain in place. Configuration enables log forwarding, logging metrics, and distributed tracing. APM and JVM metrics depend on supported instrumentation; dashboards, alerts, and Render infrastructure monitoring still need separate configuration.
 
 ## Environment variables
 
@@ -75,6 +75,6 @@ If data is missing, check license/environment, account region, outbound HTTPS, a
 
 Offline validation does not prove account ingestion. APM/Logs confirmation requires the rotated license and connected execution.
 
-A Cloud Run container will need the application JAR, `newrelic.jar`, YAML, and JVM options. Deployment must consider outbound HTTPS, CPU availability for periodic export, and process shutdown. This change does not activate deployment or GCP infrastructure integration.
+A Render container will need the application JAR, `newrelic.jar`, YAML, and JVM options. Deployment must consider outbound HTTPS, agent memory usage within the available 512 MB, idle spin-down, and process shutdown. Render deployment and infrastructure integration remain pending.
 
 References: [agent 9.6.0](https://docs.newrelic.com/docs/release-notes/agent-release-notes/java-release-notes/java-agent-960/), [installation](https://docs.newrelic.com/docs/apm/agents/java-agent/installation/java-agent-installation-app-servers/), [logs in context](https://docs.newrelic.com/docs/logs/logs-context/java-configure-logs-context-all/), [configuration](https://docs.newrelic.com/docs/apm/agents/java-agent/configuration/java-agent-configuration-config-file/), and [key types](https://docs.newrelic.com/docs/apis/intro-apis/new-relic-api-keys/).
