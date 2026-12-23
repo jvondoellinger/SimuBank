@@ -24,14 +24,25 @@ import static org.junit.jupiter.api.Assertions.*;
         properties={"users.verification.secret=integration-test-secret-with-at-least-32-characters",
                 "shared.password-hashing.pepper=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
                 "users.deletion.webhook.current-signing-key=integration-current-signing-key",
+                "authentication.signing-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "authentication.encryption-key=AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+                "authentication.access-lifetime=30s",
+                "authentication.renew-after=1s",
+                "authentication.sessions.max-active=2",
+                "authentication.http.allowed-origins=https://test.example",
+                "authentication.http.max-requests=100",
                 "users.deletion.webhook.next-signing-key=integration-next-signing-key",
                 "users.deletion.webhook.url=https://simubank.example.invalid/internal/users/deletions/process"})
 class UsersFeaturesIT {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
+    private static final org.testcontainers.containers.GenericContainer<?> REDIS =
+            new org.testcontainers.containers.GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
     private static final GreenMail MAIL = new GreenMail(new ServerSetup(0, "127.0.0.1", ServerSetup.PROTOCOL_SMTP));
     private int nextMessage;
     @DynamicPropertySource static void configure(DynamicPropertyRegistry properties) {
         POSTGRES.start();
+        REDIS.start();
+        properties.add("spring.data.redis.url", () -> "redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379));
         MAIL.setUser("smtp@example.invalid", "test-smtp-user", "test-smtp-password");
         MAIL.start();
         properties.add("spring.flyway.url", POSTGRES::getJdbcUrl);
@@ -48,7 +59,7 @@ class UsersFeaturesIT {
         properties.add("shared.email.sendpulse.security", () -> "NONE");
         properties.add("users.verification.public-base-url", () -> "http://localhost:8080");
     }
-    @AfterAll static void stop() { MAIL.stop(); POSTGRES.stop(); }
+    @AfterAll static void stop() { MAIL.stop(); POSTGRES.stop(); REDIS.stop(); }
     @LocalServerPort int port;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.jvond.simubank.apis.authentication.application.features.UserAccessFilter userAccessFilter;
@@ -70,6 +81,78 @@ class UsersFeaturesIT {
         nextMessage=0;
         http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).responseTimeout(Duration.ofSeconds(20)).build();
     }
+    @Test void rotatingAuthenticationCookiesAndOldestSessionEviction() throws Exception {
+        String email = "authentication@example.com";
+        http.post().uri("/api/authentication/register").header("Origin","https://test.example")
+                .bodyValue(Map.of("email",email,"displayName","Authentication Test","password","Test-only password 123!"))
+                .exchange().expectStatus().isCreated().expectBody().jsonPath("$.status").isEqualTo("PENDING");
+        String id = users.findByEmail(new Email(email)).block().getId().toString();
+        http.post().uri("/api/authentication/login").header("Origin","https://test.example")
+                .bodyValue(Map.of("email",email,"password","Test-only password 123!"))
+                .exchange().expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("EMAIL_NOT_VERIFIED");
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",readCode()))
+                .exchange().expectStatus().isOk();
+        var initial = loginCookies(email);
+        var second = loginCookies(email);
+        var third = loginCookies(email);
+        http.get().uri("/api/authentication/sessions").cookie("__Host-simubank-access",initial.getFirst())
+                .exchange().expectStatus().isUnauthorized().expectBody().jsonPath("$.code").isEqualTo("TOKEN_REVOKED");
+        http.get().uri("/api/authentication/sessions").cookie("__Host-simubank-access",third.getFirst())
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$.length()").isEqualTo(2);
+        Thread.sleep(1100);
+        var rotated = http.post().uri("/api/authentication/refresh").header("Origin","https://test.example")
+                .cookie("__Host-simubank-refresh",third.getLast()).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.access").doesNotExist().returnResult();
+        String replacement = rotated.getResponseCookies().getFirst("__Host-simubank-access").getValue();
+        http.post().uri("/api/authentication/refresh").header("Origin","https://test.example")
+                .cookie("__Host-simubank-refresh",third.getLast()).exchange().expectStatus().isUnauthorized()
+                .expectBody().jsonPath("$.code").isEqualTo("TOKEN_REVOKED");
+        http.get().uri("/api/authentication/sessions").cookie("__Host-simubank-access",third.getFirst())
+                .exchange().expectStatus().isUnauthorized().expectBody().jsonPath("$.code").isEqualTo("TOKEN_REVOKED");
+        String[] parts = replacement.split("\\.",-1);
+        parts[3] = (parts[3].startsWith("A") ? "B" : "A") + parts[3].substring(1);
+        http.get().uri("/api/authentication/sessions").cookie("__Host-simubank-access",String.join(".",parts))
+                .exchange().expectStatus().isUnauthorized().expectBody().jsonPath("$.code").isEqualTo("INVALID_TOKEN");
+        http.post().uri("/api/authentication/logout").header("Origin","https://test.example")
+                .cookie("__Host-simubank-access",replacement).exchange().expectStatus().isNoContent()
+                .expectCookie().maxAge("__Host-simubank-access",Duration.ZERO);
+        http.get().uri("/api/authentication/sessions").cookie("__Host-simubank-access",replacement)
+                .exchange().expectStatus().isUnauthorized().expectBody().jsonPath("$.code").isEqualTo("TOKEN_REVOKED");
+        http.get().uri("/api/authentication/sessions").cookie("__Host-simubank-access",second.getFirst())
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$.length()").isEqualTo(1);
+        http.post().uri("/api/users/deletion").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
+        http.get().uri("/api/authentication/sessions").cookie("__Host-simubank-access",second.getFirst())
+                .exchange().expectStatus().isUnauthorized().expectBody().jsonPath("$.code").isEqualTo("TOKEN_REVOKED");
+        http.post().uri("/api/authentication/login").header("Origin","https://test.example")
+                .bodyValue(Map.of("email",email,"password","Test-only password 123!"))
+                .exchange().expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("ACCOUNT_UNAVAILABLE");
+        http.post().uri("/api/users/deletion/cancellation").bodyValue(Map.of("email",email)).exchange().expectStatus().isAccepted();
+        String cancellation = cancellationCode();
+        String wrong = cancellation.equals("00000000") ? "11111111" : "00000000";
+        http.post().uri("/api/users/deletion/cancellation/confirm").bodyValue(Map.of("email",email,"code",wrong))
+                .exchange().expectStatus().isBadRequest();
+        assertEquals(UserStatus.DELETION_SCHEDULED,user(id).getStatus());
+        http.post().uri("/api/users/deletion/cancellation/confirm").bodyValue(Map.of("email",email,"code",cancellation))
+                .exchange().expectStatus().isNoContent();
+        assertEquals(UserStatus.ACTIVE,user(id).getStatus());
+        var restored = loginCookies(email);
+        http.get().uri("/api/authentication/sessions").cookie("__Host-simubank-access",restored.getFirst())
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$.length()").isEqualTo(1);
+    }
+
+    private List<String> loginCookies(String email) {
+        var response = http.post().uri("/api/authentication/login").header("Origin","https://test.example")
+                .bodyValue(Map.of("email",email,"password","Test-only password 123!"))
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$.access").doesNotExist().returnResult();
+        var access = response.getResponseCookies().getFirst("__Host-simubank-access");
+        var refresh = response.getResponseCookies().getFirst("__Host-simubank-refresh");
+        assertNotNull(access); assertNotNull(refresh);
+        assertTrue(access.isHttpOnly()); assertTrue(access.isSecure());
+        assertTrue(refresh.isHttpOnly()); assertTrue(refresh.isSecure());
+        assertEquals("Lax",access.getSameSite()); assertEquals("/",access.getPath());
+        return List.of(access.getValue(),refresh.getValue());
+    }
+
     @Test void pendingUserReceivesEmailCodeAndOnlyConfirmationActivates() throws Exception {
         String id=create("pending@example.com");
         http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted()
