@@ -7,8 +7,7 @@ import java.util.Map;
 @RestControllerAdvice(basePackages = "com.jvond.simubank.apis.authentication.application.features")
 public final class AuthenticationExceptionHandler {
     @ExceptionHandler({
-            com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException.class,
-            com.jvond.simubank.apis.users.domain.exceptions.UserEmailAlreadyInUseException.class,
+            com.jvond.simubank.shared.identity.AccountRegistrationException.class,
             com.jvond.simubank.shared.exceptions.RepositoryReadException.class,
             com.jvond.simubank.shared.exceptions.RepositoryWriteException.class,
             com.jvond.simubank.shared.exceptions.PasswordHashingException.class,
@@ -16,7 +15,17 @@ public final class AuthenticationExceptionHandler {
     })
     public ResponseEntity<ProblemDetail> handleAccountError(Exception error,
             org.springframework.web.server.ServerWebExchange exchange) {
-        return new com.jvond.simubank.apis.users.application.exceptionhandlers.UserApiExceptionHandler().handle(error, exchange);
+        HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
+        String code = "DEPENDENCY_UNAVAILABLE";
+        if (error instanceof com.jvond.simubank.shared.identity.AccountRegistrationException registration) {
+            status = registration.reason() == com.jvond.simubank.shared.identity.AccountRegistrationException.Reason.CONFLICT
+                    ? HttpStatus.CONFLICT : HttpStatus.BAD_REQUEST;
+            code = status == HttpStatus.CONFLICT ? "USER_CONFLICT" : "INVALID_REQUEST";
+        }
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, status.getReasonPhrase());
+        problem.setProperty("code", code);
+        problem.setInstance(java.net.URI.create(exchange.getRequest().getPath().value()));
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(problem);
     }
 
     @ExceptionHandler(AuthenticationException.class)
