@@ -8,6 +8,7 @@ The proposed architecture combines **Domain-Driven Design (DDD), Ports and Adapt
 
 ## Initial documentation
 
+- [Cloud providers and architecture](docs/en-us/cloud-platform.md)
 - [Language conventions](docs/en-us/language-conventions.md) · [Português (Brasil)](docs/language-conventions.md)
 - [Architecture and module organization](docs/en-us/architecture.md)
 - [Feature flow and organization](docs/en-us/features.md)

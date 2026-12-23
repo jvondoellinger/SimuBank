@@ -99,3 +99,7 @@ Dispatchers live in `application.dispatch`. The controller advice is `applicatio
 ## User ID transport
 
 POST and PUT operations receive a required UUID `userId` in the JSON body. Deletion cancellation uses `DELETE /api/users/deletion?id=<uuid>`, without a body. Mappers build commands exclusively from the validated request. Reads receive identifiers through the URL: `GET /api/users/by-id?id=<uuid>` and the verification link `/users/verify?id=<uuid>&code=<code>`. The HTML confirmation form posts `userId` and `code` in its body. Missing or malformed IDs return `400`.
+
+## Cloud and authentication decisions
+
+Email delivery uses SendPulse SMTP and email registration creates `PENDING`. The planned Firebase Authentication integration with Google will create users automatically as `ACTIVE` after identity validation. That authentication integration remains pending. See [Cloud providers and architecture](cloud-platform.md).

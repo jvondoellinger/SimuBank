@@ -68,6 +68,9 @@ A identidade de migrations precisa poder criar o schema e seus objetos; a identi
 
 A integração hospedada exige os dados do seu projeto. Os testes deste PR usam PostgreSQL real local via Testcontainers; não acessam nem modificam um projeto Supabase.
 
+
+Para `VERIFY_FULL`, baixe o certificado CA oficial em **Database Settings → SSL Configuration → Download Certificate**. Acrescente `sslRootCert=<caminho-absoluto-do-PEM>` à query da URL R2DBC e `sslrootcert=<caminho-absoluto-do-PEM>` à JDBC. No Windows, use barras `/` e codifique espaços na URL. O JDBC procura um arquivo raiz local por padrão; apenas definir `verify-full` não fornece esse certificado. Mantenha a verificação de CA e hostname habilitada.
+
 ## Logs e falhas
 
 SLF4J + Log4j2 registram início, sucesso, ausência, rejeição, erro e cancelamento com operação, ID de correlação e duração. Leituras múltiplas contam os elementos emitidos sem armazenar a consulta inteira. Ausência não é erro. Falhas são traduzidas para `RepositoryReadException` ou `RepositoryWriteException`, preservando a causa; exclusão imediata preserva sua exception de domínio.

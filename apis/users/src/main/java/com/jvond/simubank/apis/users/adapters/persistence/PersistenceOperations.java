@@ -15,9 +15,9 @@ import java.util.function.Supplier;
 final class PersistenceOperations {
     private PersistenceOperations() { }
 
-    static <T> Mono<T> mono(Logger log, String operation, boolean write, Supplier<Mono<T>> action) {
+    static <T> Mono<T> mono(Logger log, PersistenceOperation operation, Supplier<Mono<T>> action) {
         return Mono.defer(() -> {
-            var attempt = new Attempt(log, operation, write);
+            var attempt = new Attempt(log, operation);
             return Mono.defer(action)
                     .doOnSuccess(value -> attempt.complete(value == null || Boolean.FALSE.equals(value) ? 0 : 1))
                     .onErrorMap(attempt::failed)
@@ -25,9 +25,9 @@ final class PersistenceOperations {
         });
     }
 
-    static <T> Flux<T> flux(Logger log, String operation, Supplier<Flux<T>> action) {
+    static <T> Flux<T> flux(Logger log, PersistenceOperation operation, Supplier<Flux<T>> action) {
         return Flux.defer(() -> {
-            var attempt = new Attempt(log, operation, false);
+            var attempt = new Attempt(log, operation);
             var count = new AtomicLong();
             return Flux.defer(action).doOnNext(value -> count.incrementAndGet())
                     .doOnComplete(() -> attempt.complete(count.get()))
@@ -38,15 +38,13 @@ final class PersistenceOperations {
 
     private static final class Attempt {
         private final Logger log;
-        private final String operation;
-        private final boolean write;
+        private final PersistenceOperation operation;
         private final UUID id = UUID.randomUUID();
         private final long started = System.nanoTime();
 
-        Attempt(Logger log, String operation, boolean write) {
+        Attempt(Logger log, PersistenceOperation operation) {
             this.log = log;
             this.operation = operation;
-            this.write = write;
             log.info("User persistence operation={} operationId={} outcome=started", operation, id);
         }
 
@@ -62,7 +60,7 @@ final class PersistenceOperations {
             }
             log.error("User persistence operation={} operationId={} outcome=failed errorType={} durationMs={}",
                     operation, id, error.getClass().getName(), elapsed());
-            return write ? new RepositoryWriteException("Could not persist user data.", error)
+            return operation.isWrite() ? new RepositoryWriteException("Could not persist user data.", error)
                     : new RepositoryReadException("Could not read user data.", error);
         }
 
