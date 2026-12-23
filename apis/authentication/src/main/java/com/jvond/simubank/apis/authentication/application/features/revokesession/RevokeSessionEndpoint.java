@@ -3,6 +3,8 @@ import com.jvond.simubank.apis.authentication.application.dispatch.Authenticatio
 import com.jvond.simubank.apis.authentication.application.http.AuthenticationHttp;
 import com.jvond.simubank.apis.authentication.application.services.AuthenticationService;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.jvond.simubank.apis.authentication.domain.valueobjects.AuthenticationToken;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.http.*;
 import reactor.core.publisher.Mono;
@@ -16,7 +18,7 @@ public final class RevokeSessionEndpoint {
         this.http = http;
     }
     @DeleteMapping("/api/authentication/sessions/{id}")
-    public Mono<ResponseEntity<Void>> execute(@PathVariable java.util.UUID id, ServerWebExchange exchange) {
-        return commands.handle(new RevokeSessionCommand(http.access(exchange), id)).map(current -> { if (current) http.clear(exchange); return ResponseEntity.noContent().<Void>build(); });
+    public Mono<ResponseEntity<Void>> execute(@PathVariable java.util.UUID id, @AuthenticationPrincipal AuthenticationToken token, ServerWebExchange exchange) {
+        return commands.handle(new RevokeSessionCommand(token, id)).map(current -> { if (current) http.clear(exchange); return ResponseEntity.noContent().<Void>build(); });
     }
 }

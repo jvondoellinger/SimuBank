@@ -11,6 +11,6 @@ public final class LogoutHandler implements CommandHandler<Void> {
     public LogoutHandler(AuthenticationService authentication) { this.authentication = authentication; }
     @Override public Mono<Void> handle(Command<Void> input) {
         LogoutCommand command = (LogoutCommand) input;
-        return authentication.logout(command.accessToken(), command.refreshToken());
+        return authentication.logout(command.token());
     }
 }

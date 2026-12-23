@@ -3,6 +3,8 @@ import com.jvond.simubank.apis.authentication.application.dispatch.Authenticatio
 import com.jvond.simubank.apis.authentication.application.http.AuthenticationHttp;
 import com.jvond.simubank.apis.authentication.application.services.AuthenticationService;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.jvond.simubank.apis.authentication.domain.valueobjects.AuthenticationToken;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.http.*;
 import reactor.core.publisher.Mono;
@@ -16,7 +18,7 @@ public final class RefreshEndpoint {
         this.http = http;
     }
     @PostMapping("/api/authentication/refresh")
-    public Mono<ResponseEntity<AuthenticationHttp.TokenTiming>> execute(ServerWebExchange exchange) {
-        return commands.handle(new RefreshCommand(http.refresh(exchange))).map(tokens -> http.response(exchange, tokens));
+    public Mono<ResponseEntity<AuthenticationHttp.TokenTiming>> execute(@AuthenticationPrincipal AuthenticationToken token, ServerWebExchange exchange) {
+        return commands.handle(new RefreshCommand(token)).map(issued -> http.response(exchange, issued));
     }
 }

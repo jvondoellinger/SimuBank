@@ -26,15 +26,10 @@ public final class AuthenticationService {
         this.accounts = accounts;
     }
 
-    public Mono<IssuedTokens> login(String email, String password) {
-        if (email == null || password == null || password.length() > 1024)
-            return Mono.error(new AuthenticationException(INVALID_CREDENTIALS));
-        return accounts.verifyCredentials(email, password)
-                .switchIfEmpty(Mono.error(new AuthenticationException(INVALID_CREDENTIALS))).flatMap(user -> {
-            if (user.emailPending()) return Mono.error(new AuthenticationException(EMAIL_NOT_VERIFIED));
-            if (!user.active()) return Mono.error(new AuthenticationException(ACCOUNT_UNAVAILABLE));
+    public Mono<IssuedTokens> openSession(AccountIdentityLookup.Account account) {
+        return Mono.defer(() -> {
             long now = Instant.now().getEpochSecond();
-            Session candidate = candidate(user.id(), UUID.randomUUID(), user.version(), now,
+            Session candidate = candidate(account.id(), UUID.randomUUID(), account.version(), now,
                     now + properties.maxSessionLifetime().toSeconds());
             // Check key availability before mutating the session registry.
             codec.encode(token(candidate, TokenKind.ACCESS, 1));
@@ -61,18 +56,18 @@ public final class AuthenticationService {
         });
     }
 
-    public Mono<IssuedTokens> refresh(String encoded) {
-        return Mono.fromCallable(() -> codec.decode(encoded, TokenKind.REFRESH)).flatMap(token ->
-                verifyAccount(token).then(Mono.defer(() -> {
-                    long now = Instant.now().getEpochSecond();
-                    Session replacement = candidate(token.userId(), token.sessionId(), token.accountVersion(),
-                            now, token.sessionExpiresAt().getEpochSecond());
-                    return sessions.rotate(token, replacement).map(this::issue);
-                })));
+    public Mono<IssuedTokens> refresh(AuthenticationToken token) {
+        if (token.kind() != TokenKind.REFRESH) return Mono.error(new AuthenticationException(INVALID_TOKEN));
+        return Mono.defer(() -> {
+            long now = Instant.now().getEpochSecond();
+            Session replacement = candidate(token.userId(), token.sessionId(), token.accountVersion(),
+                    now, token.sessionExpiresAt().getEpochSecond());
+            return sessions.rotate(token, replacement).map(this::issue);
+        });
     }
 
-    public Mono<Void> logout(String access, String refresh) {
-        return authenticateForLogout(access, refresh).flatMap(token -> sessions.revoke(token.userId(), token.sessionId()));
+    public Mono<Void> logout(AuthenticationToken token) {
+        return sessions.revoke(token.userId(), token.sessionId());
     }
 
     public Mono<Void> revoke(AuthenticationToken token, UUID sessionId) {

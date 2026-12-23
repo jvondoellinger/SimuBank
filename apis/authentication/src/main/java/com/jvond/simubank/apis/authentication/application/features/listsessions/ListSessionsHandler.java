@@ -11,6 +11,6 @@ public final class ListSessionsHandler implements QueryHandler<java.util.List<Au
     public ListSessionsHandler(AuthenticationService authentication) { this.authentication = authentication; }
     @Override public Mono<java.util.List<AuthenticationService.SessionView>> handle(Query<java.util.List<AuthenticationService.SessionView>> input) {
         ListSessionsQuery command = (ListSessionsQuery) input;
-        return authentication.authenticate(command.accessToken()).flatMap(authentication::list);
+        return authentication.list(command.token());
     }
 }

@@ -3,6 +3,8 @@ import com.jvond.simubank.apis.authentication.application.dispatch.Authenticatio
 import com.jvond.simubank.apis.authentication.application.http.AuthenticationHttp;
 import com.jvond.simubank.apis.authentication.application.services.AuthenticationService;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.jvond.simubank.apis.authentication.domain.valueobjects.AuthenticationToken;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.http.*;
 import reactor.core.publisher.Mono;
@@ -16,7 +18,7 @@ public final class LogoutEndpoint {
         this.http = http;
     }
     @PostMapping("/api/authentication/logout")
-    public Mono<ResponseEntity<Void>> execute(ServerWebExchange exchange) {
-        return commands.handle(new LogoutCommand(http.access(exchange), http.refresh(exchange))).then(Mono.fromSupplier(() -> { http.clear(exchange); return ResponseEntity.noContent().<Void>build(); }));
+    public Mono<ResponseEntity<Void>> execute(@AuthenticationPrincipal AuthenticationToken token, ServerWebExchange exchange) {
+        return commands.handle(new LogoutCommand(token)).then(Mono.fromSupplier(() -> { http.clear(exchange); return ResponseEntity.noContent().<Void>build(); }));
     }
 }
