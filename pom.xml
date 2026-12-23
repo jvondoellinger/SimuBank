@@ -38,5 +38,32 @@
 		<maven.compiler.release>21</maven.compiler.release>
 		<maven.compiler.source>21</maven.compiler.source>
 		<maven.compiler.target>21</maven.compiler.target>
-	</properties>
+	    <simubank.module-boundary.skip>false</simubank.module-boundary.skip>
+    </properties>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.6.2</version>
+                <executions>
+                    <execution>
+                        <id>enforce-simubank-module-isolation</id>
+                        <goals><goal>enforce</goal></goals>
+                        <configuration>
+                            <skip>${simubank.module-boundary.skip}</skip>
+                            <rules>
+                                <bannedDependencies>
+                                    <searchTransitive>true</searchTransitive>
+                                    <excludes><exclude>com.jvond:simubank-*</exclude></excludes>
+                                    <includes><include>com.jvond:simubank-shared</include></includes>
+                                    <message>Business modules may depend only on simubank-shared.</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
