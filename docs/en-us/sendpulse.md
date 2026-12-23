@@ -10,6 +10,10 @@ The constructor receives `SendPulseProperties`, `JavaMailSender`, and the SMTP s
 
 The implementation uses Spring Mail/Jakarta Mail. SMTP is blocking: message construction and sending are deferred until subscription and run on a dedicated bounded elastic scheduler, outside WebFlux threads. Production code uses neither `block()` nor manual `subscribe()`.
 
+## Planned deployment on Render
+
+The current adapter uses SMTP, as documented here. Render's Free plan blocks ports 25, 465, and 587. Before deploying email registration to Render, delivery through the [SendPulse REST API](https://sendpulse.com/integrations/api/smtp) over HTTPS must be implemented, preserving the `EmailSender` contract and sanitized failures and logs. See the [cloud architecture](cloud-platform.md) and [Render restrictions](https://render.com/docs/outbound-connections#blocked-ports).
+
 ## Environment configuration
 
 | Variable | Behavior |
