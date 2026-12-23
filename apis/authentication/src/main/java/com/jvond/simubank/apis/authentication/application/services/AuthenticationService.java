@@ -74,7 +74,15 @@ public final class AuthenticationService {
     }
 
     public Mono<List<SessionView>> list(AuthenticationToken token) {
-        return sessions.list(token.userId()).map(found -> found.stream().map(session ->
+        return listForUser(token, token.userId());
+    }
+
+    public Mono<Void> revokeForUser(UUID userId, UUID sessionId) {
+        return sessions.revoke(userId, sessionId);
+    }
+
+    public Mono<List<SessionView>> listForUser(AuthenticationToken token, UUID userId) {
+        return sessions.list(userId).map(found -> found.stream().map(session ->
                 new SessionView(session.sessionId(), session.sessionNumber(), Instant.ofEpochSecond(session.startedAt()),
                         Instant.ofEpochSecond(session.refreshExpiresAt()), session.sessionId().equals(token.sessionId()))).toList());
     }

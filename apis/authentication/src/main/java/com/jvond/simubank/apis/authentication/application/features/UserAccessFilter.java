@@ -7,7 +7,7 @@ import com.jvond.simubank.apis.authentication.application.http.ClientAddress;
 import com.jvond.simubank.apis.authentication.configs.AuthenticationCookieProperties;
 import com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException;
 import com.jvond.simubank.apis.authentication.domain.valueobjects.AuthenticationToken;
-import org.springframework.beans.factory.annotation.Value;
+import com.jvond.simubank.apis.authentication.configs.AuthenticationAdministrators;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.*;
@@ -33,19 +33,17 @@ public final class UserAccessFilter implements WebFilter {
     private final AuthenticationCookieProperties settings;
     private final AuthenticationRateLimiter rateLimiter;
     private final ClientAddress clientAddress;
-    private final Set<UUID> administrators;
+    private final AuthenticationAdministrators administrators;
     private final JsonMapper json = JsonMapper.builder().build();
 
     public UserAccessFilter(AuthenticationService authentication, AuthenticationCookieProperties settings,
                             AuthenticationRateLimiter rateLimiter, ClientAddress clientAddress,
-                            @Value("${authentication.http.administrator-ids:}") String administratorIds) {
+                            AuthenticationAdministrators administrators) {
         this.authentication = authentication;
         this.settings = settings;
         this.rateLimiter = rateLimiter;
         this.clientAddress = clientAddress;
-        Set<UUID> ids = new HashSet<>();
-        for (String id : administratorIds.split(",")) if (!id.isBlank()) ids.add(UUID.fromString(id.strip()));
-        administrators = Set.copyOf(ids);
+        this.administrators = administrators;
     }
 
     @Override
