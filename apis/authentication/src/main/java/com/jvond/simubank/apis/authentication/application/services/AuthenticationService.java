@@ -4,16 +4,6 @@ import com.jvond.simubank.apis.authentication.configs.AuthenticationProperties;
 import com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException;
 import com.jvond.simubank.apis.authentication.domain.ports.*;
 import com.jvond.simubank.apis.authentication.domain.valueobjects.*;
-import com.jvond.simubank.apis.users.application.dispatch.*;
-import com.jvond.simubank.apis.users.application.features.createuser.CreateUserCommand;
-import com.jvond.simubank.apis.users.application.features.finduserbyemail.FindUserByEmailQuery;
-import com.jvond.simubank.apis.users.application.features.getuser.GetUserQuery;
-import com.jvond.simubank.apis.users.application.features.requestverification.RequestVerificationCommand;
-import com.jvond.simubank.apis.users.domain.aggregates.User;
-import com.jvond.simubank.apis.users.domain.aggregates.UserStatus;
-import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
-import com.jvond.simubank.shared.passwords.PasswordHasher;
-import com.jvond.simubank.shared.exceptions.EmailDeliveryException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 import java.time.Instant;
@@ -25,55 +15,34 @@ public final class AuthenticationService {
     private final AuthenticationProperties properties;
     private final AuthenticationTokenCodec codec;
     private final SessionRegistry sessions;
-    private final UserCommandDispatcher commands;
-    private final UserQueryDispatcher queries;
-    private final PasswordHasher passwords;
+    private final AuthenticationAccounts accounts;
 
     public AuthenticationService(AuthenticationProperties properties, AuthenticationTokenCodec codec,
-                                 SessionRegistry sessions, UserCommandDispatcher commands,
-                                 UserQueryDispatcher queries, PasswordHasher passwords) {
+                                 SessionRegistry sessions, AuthenticationAccounts accounts) {
         this.properties = properties;
         this.codec = codec;
         this.sessions = sessions;
-        this.commands = commands;
-        this.queries = queries;
-        this.passwords = passwords;
+        this.accounts = accounts;
     }
 
     public Mono<Registration> register(String email, String displayName, String password) {
-        return commands.handle(new CreateUserCommand(email, displayName, password)).flatMap(user ->
-                commands.handle(new RequestVerificationCommand(user.getId()))
-                        .map(expiry -> new Registration(user.getId(), user.getStatus().name(), true))
-                        .onErrorResume(EmailDeliveryException.class, error ->
-                                Mono.just(new Registration(user.getId(), user.getStatus().name(), false))));
+        return accounts.register(email, displayName, password).map(result ->
+                new Registration(result.userId(), result.status(), result.verificationRequested()));
     }
 
     public Mono<IssuedTokens> login(String email, String password) {
         if (email == null || password == null || password.length() > 1024)
             return Mono.error(new AuthenticationException(INVALID_CREDENTIALS));
-        return queries.handle(new FindUserByEmailQuery(email))
-                .onErrorResume(InvalidUserDataException.class, error -> Mono.empty())
-                .flatMap(user -> verifyPassword(user, password).flatMap(matches -> {
-                    if (!matches) return Mono.error(new AuthenticationException(INVALID_CREDENTIALS));
-                    if (user.getStatus() == UserStatus.PENDING) return Mono.error(new AuthenticationException(EMAIL_NOT_VERIFIED));
-                    if (!user.canAccess()) return Mono.error(new AuthenticationException(ACCOUNT_UNAVAILABLE));
-                    long now = Instant.now().getEpochSecond();
-                    Session candidate = candidate(user.getId(), UUID.randomUUID(), user.snapshot().version(), now,
-                            now + properties.maxSessionLifetime().toSeconds());
-                    // Check key availability before mutating the session registry.
-                    codec.encode(token(candidate, TokenKind.ACCESS, 1));
-                    return sessions.open(candidate).map(this::issue);
-                }))
-                .switchIfEmpty(Mono.defer(() -> Mono.using(password::toCharArray, passwords::hash,
-                                raw -> Arrays.fill(raw, (char) 0))
-                        .then(Mono.error(new AuthenticationException(INVALID_CREDENTIALS)))));
-    }
-
-    private Mono<Boolean> verifyPassword(User user, String password) {
-        return Mono.using(password::toCharArray,
-                raw -> user.getPasswordHash().map(hash -> passwords.matches(raw, hash.value()))
-                        .orElseGet(() -> passwords.hash(raw).thenReturn(false)),
-                raw -> Arrays.fill(raw, (char) 0));
+        return accounts.verifyCredentials(email, password).flatMap(user -> {
+            if (user.emailPending()) return Mono.error(new AuthenticationException(EMAIL_NOT_VERIFIED));
+            if (!user.active()) return Mono.error(new AuthenticationException(ACCOUNT_UNAVAILABLE));
+            long now = Instant.now().getEpochSecond();
+            Session candidate = candidate(user.id(), UUID.randomUUID(), user.version(), now,
+                    now + properties.maxSessionLifetime().toSeconds());
+            // Check key availability before mutating the session registry.
+            codec.encode(token(candidate, TokenKind.ACCESS, 1));
+            return sessions.open(candidate).map(this::issue);
+        });
     }
 
     public Mono<AuthenticationToken> authenticate(String encoded) {
@@ -91,8 +60,13 @@ public final class AuthenticationService {
                 })));
     }
 
-    public Mono<Void> logout(AuthenticationToken token) {
-        return sessions.revoke(token.userId(), token.sessionId());
+    public Mono<Void> logout(String access, String refresh) {
+        return authenticate(access).onErrorResume(AuthenticationException.class, error -> {
+            if (error.reason() != EXPIRED_TOKEN && error.reason() != INVALID_TOKEN && error.reason() != TOKEN_REVOKED)
+                return Mono.error(error);
+            return Mono.fromCallable(() -> codec.decode(refresh, TokenKind.REFRESH))
+                    .flatMap(token -> sessions.validate(token).thenReturn(token));
+        }).flatMap(token -> sessions.revoke(token.userId(), token.sessionId()));
     }
 
     public Mono<Void> revoke(AuthenticationToken token, UUID sessionId) {
@@ -106,10 +80,10 @@ public final class AuthenticationService {
     }
 
     private Mono<Void> verifyAccount(AuthenticationToken token) {
-        return queries.handle(new GetUserQuery(token.userId()))
+        return accounts.find(token.userId())
                 .switchIfEmpty(Mono.error(new AuthenticationException(TOKEN_REVOKED)))
                 .flatMap(user -> {
-                    if (!user.canAccess() || user.snapshot().version() != token.accountVersion())
+                    if (!user.active() || user.version() != token.accountVersion())
                         return Mono.error(new AuthenticationException(TOKEN_REVOKED));
                     return Mono.empty();
                 });

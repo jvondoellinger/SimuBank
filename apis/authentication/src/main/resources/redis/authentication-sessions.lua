@@ -39,6 +39,9 @@ local function find(id)
 end
 
 if operation == 'open' then
+    for index = #sessions, 1, -1 do
+        if sessions[index].accountVersion ~= args.session.accountVersion then remove(index) end
+    end
     while #sessions >= args.limit do remove(1) end
     state.next = state.next + 1
     args.session.sessionNumber = state.next
