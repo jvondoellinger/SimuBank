@@ -21,9 +21,9 @@ Commands represent changes; queries represent reads without changing business st
 
 ## Proposed organization
 
-The build consists of a root aggregator POM, a Maven `shared` module for common contracts, the `apis/users` business module, and an `application` module for the Spring Boot application. The application depends on `shared` and `users`; `users` depends on `shared`, which does not depend on the application or business modules.
+The build consists of a root aggregator POM, the Maven `shared` module for common contracts, the `apis/users` and `apis/authentication` business modules, and the Spring Boot application in `application`. The application depends on all three modules. Each business module depends only on shared among SimuBank modules, and shared has no internal dependencies.
 
-`apis/` organizes business modules into directories and packages. `apis/users` contains the first core, with the user identity aggregate. The remaining modules will be defined later. The proposed internal module structure is:
+`apis/` organizes business modules into directories and packages. `apis/users` owns the user identity aggregate and `apis/authentication` controls tokens and sessions. The proposed internal module structure is:
 
 ```text
 apis/

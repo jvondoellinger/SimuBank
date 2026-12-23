@@ -21,9 +21,9 @@ Comandos representam intenções de alteração; queries representam consultas s
 
 ## Organização proposta
 
-O build é organizado em um POM agregador na raiz, um módulo Maven `shared` para os contratos comuns, o módulo de negócio `apis/users` e um módulo `application` para a aplicação Spring Boot. A aplicação depende de `shared` e de `users`; `users` depende de `shared`, que não depende da aplicação nem dos módulos de negócio.
+O build é organizado em um POM agregador na raiz, um módulo Maven `shared` para contratos comuns, os módulos de negócio `apis/users` e `apis/authentication`, e a aplicação Spring Boot em `application`. A aplicação depende dos três módulos. Cada módulo de negócio depende apenas de shared entre os módulos do SimuBank, e shared não possui dependências internas.
 
-`apis/` organiza os módulos de negócio em diretórios e pacotes. `apis/users` contém o primeiro core, com o agregado de identidade de usuário. A divisão dos demais módulos será definida em uma etapa posterior. A estrutura interna proposta para um módulo é:
+`apis/` organiza os módulos de negócio em diretórios e pacotes. `apis/users` contém o agregado de identidade de usuário e `apis/authentication` controla tokens e sessões. A estrutura interna proposta para um módulo é:
 
 ```text
 apis/
