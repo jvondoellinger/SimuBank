@@ -21,6 +21,8 @@ Esta etapa não implementa autenticação, conforme o escopo combinado.
 | `GET /api/users?status=PENDING&page=0&size=20` | Status opcional; página a partir de zero, tamanho de 1 a 100 | `200`, usuários e dados da página. |
 | `PUT /api/users/email` | `userId`, `email` | `200` ou `404`. Alterar o e-mail retorna o usuário a `PENDING`. |
 | `PUT /api/users/password` | `userId`, `currentPassword`, `newPassword` | `200`, ID e data da senha; exige confirmação da senha atual. |
+| `POST /api/users/password-recovery` | `email` | `202`, solicita código de recuperação com resposta genérica. |
+| `POST /api/users/password-recovery/confirm` | `email`, `code`, `newPassword` | `204`, redefine a senha após confirmar o código. |
 | `POST /api/users/block` | `userId` no corpo JSON | `200` ou `404`. |
 | `POST /api/users/unblock` | `userId` no corpo JSON | `200` ou `404`. |
 | `POST /api/users/deactivate` | `userId` no corpo JSON | `200` ou `404`. |
@@ -51,6 +53,10 @@ Somente usuários `PENDING` ou `INACTIVE` podem solicitar e confirmar a verifica
 A persistência de tentativa incorreta é confirmada antes do erro HTTP. Ativar o usuário e consumir o desafio ocorrem na mesma transação, com controle de versão para impedir reutilização e atualizações concorrentes perdidas. A requisição HTTP acontece depois de persistir o desafio; rejeição pelo provedor ou falha de comunicação retorna `503` e um novo pedido respeita o intervalo de reenvio. Não há fila ou outbox de e-mail nesta etapa.
 
 Abrir o link com `GET` não modifica estado: leitores automáticos de e-mail não consomem o código. A página e a resposta de confirmação usam `Cache-Control: no-store` e `Referrer-Policy: no-referrer`.
+
+## Recuperação de senha
+
+O desafio de recuperação separado da confirmação de cadastro é descrito em [Senhas nas features de usuários](users-passwords.md#recuperação-de-senha). Limites compartilhados por conta restringem apenas a recuperação. O cancelamento de exclusão continuará exigindo sessão autenticada quando a camada de autenticação for integrada, sem código de e-mail.
 
 ## Exclusão definitiva por webhook
 

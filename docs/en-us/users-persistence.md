@@ -31,9 +31,13 @@ Physical deletion uses a single `DELETE` conditional on UUID, version, `DELETION
 
 Pagination uses `ORDER BY created_at, id`, `LIMIT`, and `OFFSET`. Offsets are calculated as `long` to avoid integer overflow. Due batches are ordered by deadline and UUID. Composite indexes support page ordering, status-filtered pages, and due deletion batches; email uniqueness has its own index.
 
+Password recovery uses the `PasswordRecoveryRepository` port and `R2dbcPasswordRecoveryAdapter`. Selecting the user by email acquires a PostgreSQL row lock within a transaction to serialize issuance, attempts, and consumption across instances. Consumption and password replacement are atomic and use record versions. Recovery counters are independent of registration confirmation and user status.
+
 ## Migrations and existing data
 
 Flyway uses `classpath:db/migration/postgresql/users` and the `simubank` schema. PostgreSQL baseline `V1__create_users_and_email_verifications.sql` creates users, challenges, optional credentials, constraints, and indexes. UUIDs are native; timestamps use `TIMESTAMP(6) WITH TIME ZONE`. Mappers truncate instants to microseconds, preserving the delay relative to the stored request. Migration `V2__shorten_user_deletion_delay.sql` recalculates previous 90-day schedules to 30 full days (720 hours) from the original request and increments the version of changed records.
+
+Migration `V3__create_user_password_recoveries.sql` creates `user_password_recoveries` with one row per user, challenge digest, account version, one-hour window, counters, and timestamps. Its foreign key uses `ON DELETE CASCADE`, removing recovery data with the user.
 
 Existing MySQL migrations remain as history in a separate directory and are not executed. This baseline provisions a new PostgreSQL database. It neither transfers MySQL records nor transforms existing PostgreSQL tables in another schema. Existing data requires a separate data migration validating UUIDs, timestamps, versions, and hashes. The previous MySQL volume is not removed.
 
