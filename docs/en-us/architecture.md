@@ -86,7 +86,7 @@ Architecture tests prevent each domain from depending on other layers or another
 
 The initial project guideline is to organize one business module per aggregate root, such as user, account, or payment. This is a project choice for evaluation, not a universal DDD requirement.
 
-The first module, `users`, represents access identity, separate from a banking customer. Its lifecycle and 90-day scheduled deletion rule are described in [Users module core](users.md).
+The first module, `users`, represents access identity, separate from a banking customer. Its lifecycle and 30-day scheduled deletion rule are described in [Users module core](users.md).
 
 Each module owns its model and rules. A module does not directly access another module's repositories, internal entities, or adapters. Interaction uses explicit public contracts and events.
 

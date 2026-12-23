@@ -84,11 +84,11 @@ Operations and their allowed states are defined in the `UserOperation` enum. `re
 
 There is no immediate deletion operation on the aggregate.
 
-`scheduleDeletion()` obtains the current time internally, immediately changes the status to `DELETION_SCHEDULED`, removes access, and sets `deletionScheduledAt` to **90 full days after the request**, using `Duration.ofDays(90)` and `Instant`. This means 2,160 hours, independent of daylight saving time.
+`scheduleDeletion()` obtains the current time internally, immediately changes the status to `DELETION_SCHEDULED`, removes access, and sets `deletionScheduledAt` to **30 full days after the request**, using `Duration.ofDays(30)` and `Instant`. This means 720 hours, independent of daylight saving time.
 
 `isDeletionDue()` obtains the current time internally and returns `true` only when the status is still `DELETION_SCHEDULED` and the scheduled timestamp has arrived. Even an instant before that boundary is not eligible.
 
-A second schedule without cancellation is rejected. No parameter allows choosing or advancing the deletion date. `cancelDeletion` restores the exact preceding status, including a block, and clears scheduling timestamps. While the user exists, the core allows cancellation; a new request starts a new full 90-day delay.
+A second schedule without cancellation is rejected. No parameter allows choosing or advancing the deletion date. `cancelDeletion` restores the exact preceding status, including a block, and clears scheduling timestamps. While the user exists, the core allows cancellation; a new request starts a new full 30-day delay.
 
 `deactivate` stops access without removing identity or data. Deactivation and scheduling deletion are separate operations.
 
@@ -102,7 +102,7 @@ Because `UserRepository` extends `BaseRepository<User, UUID>`, it overrides inhe
 
 Future adapters must preserve this protection. A Java interface cannot technically prevent an adapter from overriding a default method; therefore, the contract prohibits using such an override to delete users, and every adapter implementation must be checked for compliance.
 
-`deleteById` remains forbidden after 90 days. The dedicated `UserDeletionRepository` port and [deletion webhook](users-features.md) handle physical removal with atomic eligibility checks.
+`deleteById` remains forbidden after 30 days. The dedicated `UserDeletionRepository` port and [deletion webhook](users-features.md) handle physical removal with atomic eligibility checks.
 
 ## UserRepository port
 
@@ -124,7 +124,7 @@ Missing results are not errors. Technical failures follow shared `RepositoryRead
 
 From the root, run `.\mvnw.cmd clean verify` on Windows or `./mvnw clean verify` in other environments, using Java 21 with Docker running for PostgreSQL tests.
 
-Tests cover the exact 90-day boundary, status-based access, state restoration when canceling deletion or unblocking, the inherited delete prohibition, email validation and normalization, and invalid changes rejected without partial mutation.
+Tests cover the exact 30-day boundary, status-based access, state restoration when canceling deletion or unblocking, the inherited delete prohibition, email validation and normalization, and invalid changes rejected without partial mutation.
 
 ## Implemented features
 

@@ -84,17 +84,17 @@ As operações e seus status permitidos ficam no enum `UserOperation`. `requireS
 
 Não existe operação de exclusão imediata no agregado.
 
-`scheduleDeletion()` obtém o instante atual internamente, muda imediatamente o status para `DELETION_SCHEDULED`, remove o acesso e fixa `deletionScheduledAt` em **90 dias completos após a solicitação**, usando `Duration.ofDays(90)` e `Instant`. Isso corresponde a 2.160 horas e independe de horário de verão.
+`scheduleDeletion()` obtém o instante atual internamente, muda imediatamente o status para `DELETION_SCHEDULED`, remove o acesso e fixa `deletionScheduledAt` em **30 dias completos após a solicitação**, usando `Duration.ofDays(30)` e `Instant`. Isso corresponde a 720 horas e independe de horário de verão.
 
 `isDeletionDue()` consulta o instante atual internamente e só retorna `true` quando o status ainda é `DELETION_SCHEDULED` e a data agendada já chegou. Um instante sequer anterior ao limite não é elegível.
 
-Um segundo agendamento sem cancelamento é rejeitado. Não há parâmetro para escolher ou antecipar a data. `cancelDeletion` restaura o status exato anterior, incluindo um bloqueio, e limpa as datas do agendamento. Enquanto o usuário existir, o core permite cancelar o agendamento; uma nova solicitação inicia um novo prazo completo de 90 dias.
+Um segundo agendamento sem cancelamento é rejeitado. Não há parâmetro para escolher ou antecipar a data. `cancelDeletion` restaura o status exato anterior, incluindo um bloqueio, e limpa as datas do agendamento. Enquanto o usuário existir, o core permite cancelar o agendamento; uma nova solicitação inicia um novo prazo completo de 30 dias.
 
 `deactivate` interrompe o acesso sem remover a identidade ou os dados. Desativação e agendamento são operações distintas.
 
 Nenhuma operação pública do agregado recebe `now`: `register(id, email, displayName)`, `updateEmail(email)`, `activate()`, `block()`, `unblock()`, `deactivate()`, `scheduleDeletion()`, `cancelDeletion()` e `isDeletionDue()` obtêm o horário internamente quando necessário.
 
-O relógio padrão é `Clock.systemUTC()`. Uma fábrica de acesso restrito ao pacote permite controlar o relógio nos testes de fronteira, sem expor datas nos métodos públicos ou esperar 90 dias reais. Se o relógio retroceder para antes de `updatedAt`, uma alteração é rejeitada sem modificar parcialmente o agregado.
+O relógio padrão é `Clock.systemUTC()`. Uma fábrica de acesso restrito ao pacote permite controlar o relógio nos testes de fronteira, sem expor datas nos métodos públicos ou esperar 30 dias reais. Se o relógio retroceder para antes de `updatedAt`, uma alteração é rejeitada sem modificar parcialmente o agregado.
 
 ### Proteção do delete herdado
 
@@ -102,7 +102,7 @@ Como `UserRepository` estende `BaseRepository<User, UUID>`, ele sobrescreve o m�
 
 Os futuros adaptadores devem preservar esse bloqueio. Uma interface Java não impede tecnicamente que um adaptador sobrescreva um método padrão; por isso, o contrato proíbe usar essa sobrescrita para excluir usuários e sua conformidade deverá ser verificada na implementação de cada adaptador.
 
-`deleteById` continua proibido após 90 dias. A porta específica `UserDeletionRepository` e o [webhook de exclusão](users-features.md) realizam remoção física com verificação atômica de elegibilidade.
+`deleteById` continua proibido após 30 dias. A porta específica `UserDeletionRepository` e o [webhook de exclusão](users-features.md) realizam remoção física com verificação atômica de elegibilidade.
 
 ## Porta UserRepository
 
@@ -124,7 +124,7 @@ Resultados ausentes não são erro. Falhas técnicas seguem `RepositoryReadExcep
 
 Na raiz, execute `.\mvnw.cmd clean verify` no Windows ou `./mvnw clean verify` em outros ambientes, com Java 21 e Docker em execução para os testes PostgreSQL.
 
-Os testes cobrem a fronteira exata dos 90 dias, perda de acesso por status, preservação do estado ao cancelar exclusão ou desbloquear, proibição do delete herdado, validação e normalização do e-mail e rejeição de alterações inválidas sem mutação parcial.
+Os testes cobrem a fronteira exata dos 30 dias, perda de acesso por status, preservação do estado ao cancelar exclusão ou desbloquear, proibição do delete herdado, validação e normalização do e-mail e rejeição de alterações inválidas sem mutação parcial.
 
 ## Features implementadas
 

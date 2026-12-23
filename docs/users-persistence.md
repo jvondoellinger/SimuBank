@@ -33,7 +33,7 @@ Paginação usa `ORDER BY created_at, id`, `LIMIT` e `OFFSET`. O deslocamento é
 
 ## Migrations e dados existentes
 
-O Flyway usa `classpath:db/migration/postgresql/users` e o schema `simubank`. A baseline PostgreSQL `V1__create_users_and_email_verifications.sql` inclui usuários, desafios, credenciais opcionais, restrições e índices. UUID é nativo; datas usam `TIMESTAMP(6) WITH TIME ZONE`. Os mappers truncam instantes para microssegundos, preservando o prazo de 90 dias em relação à solicitação persistida.
+O Flyway usa `classpath:db/migration/postgresql/users` e o schema `simubank`. A baseline PostgreSQL `V1__create_users_and_email_verifications.sql` inclui usuários, desafios, credenciais opcionais, restrições e índices. UUID é nativo; datas usam `TIMESTAMP(6) WITH TIME ZONE`. Os mappers truncam instantes para microssegundos, preservando o prazo em relação à solicitação persistida. A migration `V2__shorten_user_deletion_delay.sql` recalcula os agendamentos anteriores de 90 dias para 30 dias completos (720 horas), a partir da solicitação original, e incrementa a versão dos registros alterados.
 
 As migrations MySQL antigas são mantidas como histórico, em outro diretório; a aplicação não as executa. Essa baseline cria um banco PostgreSQL novo. Não migra registros MySQL nem transforma tabelas PostgreSQL existentes em outro schema. Dados existentes exigem uma migração de dados separada, com verificação de UUIDs, datas, versões e hashes. O volume MySQL anterior não é removido.
 

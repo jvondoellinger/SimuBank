@@ -86,7 +86,7 @@ Testes de arquitetura impedem que cada domínio dependa de outras camadas ou do 
 
 A diretriz inicial deste projeto é organizar um módulo de negócio por raiz de agregado, por exemplo usuário, conta ou pagamento. Essa é uma escolha do projeto para avaliação, não uma exigência universal de DDD.
 
-O primeiro módulo, `users`, representa a identidade de acesso, separada do cliente bancário. Seu ciclo de vida e a exclusão agendada com prazo de 90 dias estão descritos em [Core do módulo de usuários](users.md).
+O primeiro módulo, `users`, representa a identidade de acesso, separada do cliente bancário. Seu ciclo de vida e a exclusão agendada com prazo de 30 dias estão descritos em [Core do módulo de usuários](users.md).
 
 Cada módulo é dono de seu modelo e de suas regras. Um módulo não acessa diretamente repositórios, entidades internas ou adaptadores de outro. A interação ocorre por contratos públicos explícitos e eventos.
 

@@ -24,7 +24,7 @@ Esta etapa não implementa autenticação, conforme o escopo combinado.
 | `POST /api/users/block` | `userId` no corpo JSON | `200` ou `404`. |
 | `POST /api/users/unblock` | `userId` no corpo JSON | `200` ou `404`. |
 | `POST /api/users/deactivate` | `userId` no corpo JSON | `200` ou `404`. |
-| `POST /api/users/deletion` | `userId` no corpo JSON | `202`, agenda exclusão para 90 dias depois. |
+| `POST /api/users/deletion` | `userId` no corpo JSON | `202`, agenda exclusão para 30 dias depois. |
 | `DELETE /api/users/deletion?id=...` | UUID na URL | `200`, cancela agendamento e restaura o estado anterior. |
 | `POST /api/users/email-verifications` | `userId` no corpo JSON | `202`, envia e-mail e retorna apenas `expiresAt`. |
 | `POST /api/users/email-verifications/confirm` | `userId`, `code`, string de oito dígitos | `200`, usuário `ACTIVE`. |
@@ -54,18 +54,41 @@ Abrir o link com `GET` não modifica estado: leitores automáticos de e-mail nã
 
 ## Exclusão definitiva por webhook
 
-Um cronjob, consumidor de mensageria ou outro processo pode chamar:
+O Upstash QStash dispara `POST /internal/users/deletions/process` a cada hora (CRON `0 * * * *`) com o corpo `{"batchSize":500}`. O prazo de cada usuário é de 30 dias completos a partir da solicitação. O agendamento fica fora do processo Java e pode despertar o Web Service gratuito do Render. Falhas temporárias recebem até três retentativas; chamadas não processadas podem ser recuperadas nas próximas execuções. A configuração reserva uma franquia básica de 24 entregas por dia, além de retentativas.
 
-```sh
-curl -X POST http://localhost:8080/internal/users/deletions/process \
-  -H 'Content-Type: application/json' -d '{"batchSize":100}'
+O endpoint recebe a assinatura JWT em `Upstash-Signature` e verifica HMAC-SHA-256 (`HS256`), emissor `Upstash`, URL exata de destino, expiração, instante de validade inicial e SHA-256 do corpo bruto HTTP antes de despachar o comando. Solicitações sem uma assinatura válida recebem `401`. A URL configurada é usada na validação em vez de confiar nos cabeçalhos de host ou proxy da requisição. O prazo é sempre verificado no banco, independentemente da autenticação ou repetição de entregas.
+
+### Configuração do job
+
+No painel QStash, selecione uma região e copie as chaves de assinatura atual e próxima. Configure no backend:
+
+| Variável | Finalidade |
+| --- | --- |
+| `QSTASH_CURRENT_SIGNING_KEY` | Chave atual para validar assinaturas JWT. |
+| `QSTASH_NEXT_SIGNING_KEY` | Próxima chave para permitir rotação sem janela de indisponibilidade. |
+| `QSTASH_DELETION_WEBHOOK_URL` | URL HTTPS pública exata, incluindo `/internal/users/deletions/process`. |
+
+As chaves devem permanecer fora do Git e dos logs, incluindo ambientes locais. Caso falte uma chave ou a URL, o webhook rejeita as chamadas. Após implantar a API, configure `QSTASH_TOKEN` e, quando necessário, `QSTASH_URL` com o endpoint oficial da mesma região, no ambiente administrativo e execute o script do projeto:
+
+```powershell
+.\scripts\configure-deletion-job.ps1
 ```
 
-O endpoint não recebe IDs para exclusão nem datas de corte. Seleciona somente `DELETION_SCHEDULED` cujo prazo de 90 dias venceu no relógio do servidor. `UserDeletionRepository` é a porta específica; `BaseRepository.deleteById` continua proibido.
+O script cria ou atualiza o agendamento `simubank-user-deletion-hourly`, com `POST`, lote 500 e timeout de 120 segundos para tolerar a inicialização do Render Free. Reexecutá-lo atualiza o agendamento identificado pela mesma ID. Confira no painel a URL, a frequência e as entregas. A rota aceita corpo vazio assinado com lote padrão de 100, ou `batchSize` de 1 a 500.
+
+### Rotação de chaves do webhook
+
+A chave atual assina as mensagens. A aplicação também aceita assinaturas válidas pela próxima chave para preparar a rotação. Ao usar **Roll keys** no painel da região QStash, a próxima chave torna-se a atual e o provedor gera uma nova próxima chave. Atualize ambas as variáveis de ambiente na implantação, preservando o par ativo indicado pelo painel. Se houver uma chave comprometida, rotacione e atualize as variáveis sem demora. A validação rejeita assinaturas expiradas, adulteradas ou feitas por chaves fora do par configurado. A lista de IPs do QStash pode ser usada como proteção adicional, mediante atualização e validação correta do IP de origem; a autenticidade é garantida pela assinatura.
+
+Referências [assinatura QStash](https://upstash.com/docs/qstash/howto/signature), [rotação](https://upstash.com/docs/qstash/howto/roll-signing-keys), [criação de agendamentos](https://upstash.com/docs/qstash/api-reference/schedules/create-a-schedule) e [endereços IPv4](https://upstash.com/docs/api-reference/qstash/get-qstash-ipv4-addresses).
+
+### Processamento e consistência
+
+O endpoint não recebe IDs para exclusão nem datas de corte. Seleciona somente `DELETION_SCHEDULED` cujo prazo de 30 dias venceu no relógio do servidor. `UserDeletionRepository` é a porta específica; `BaseRepository.deleteById` continua proibido.
 
 A exclusão é um comando condicional R2DBC que revalida UUID, versão, status e prazo no banco. Cancelamento ou alteração concorrente faz o candidato ser ignorado. Chamadas repetidas ou simultâneas não removem o mesmo usuário duas vezes. A chave estrangeira de `user_email_verifications` usa `ON DELETE CASCADE` para remover também o desafio.
 
-A resposta contém `scanned`, `deleted`, `skipped`, `failed` e `batchLimitReached`. Lote cheio indica que outra chamada pode ser necessária; não garante que existam mais itens. Falhas individuais não impedem os demais itens e geram `503` com contagens; o chamador pode repetir. Erro ao selecionar candidatos também gera `503`. Nenhum agendador ou broker é iniciado pela aplicação nesta etapa.
+A resposta contém `scanned`, `deleted`, `skipped`, `failed` e `batchLimitReached`. Um lote cheio indica que outras chamadas podem ser necessárias; o excedente continua elegível nas próximas execuções. Falhas individuais não impedem os demais itens e retornam `503` com contagens; o QStash pode repetir. Erro ao selecionar candidatos também gera `503`.
 
 ## SendPulse SMTP e variáveis de ambiente
 
