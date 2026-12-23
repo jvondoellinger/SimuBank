@@ -2,6 +2,14 @@
 
 **Português (Brasil)** | [English (US)](en-us/domain-boundaries.md)
 
+## Isolamento entre módulos
+
+Todos os pacotes de um módulo de negócio, incluindo aplicação, domínio, adaptadores e configurações, podem depender apenas do próprio módulo e de `shared`, além de bibliotecas externas. Shared não pode depender de módulos de negócio. O módulo Maven `application` é a raiz de composição que reúne os módulos.
+
+A integração síncrona usa interfaces, DTOs e erros pertencentes ao shared. O módulo responsável pela capacidade implementa a interface e o Spring injeta essa implementação nos consumidores. Dispatchers, agregados, repositórios e adaptadores permanecem internos a cada módulo. Eventos entre módulos, quando necessários, compartilham exclusivamente o contrato do evento pelo shared.
+
+Maven Enforcer rejeita dependências de artefatos SimuBank entre módulos de negócio, inclusive transitivas. `ModuleArchitectureTest` aplica a regra em todo o bytecode, e `ModulithArchitectureTest` verifica os módulos explicitamente declarados com Spring Modulith. As fixtures demonstram que campos, chamadas, genéricos e dependências do shared para outro módulo são rejeitados.
+
 ## Regra
 
 Uma classe em um pacote `domain` só pode depender de:
@@ -49,7 +57,7 @@ Na raiz do repositório, com Java 21:
 Para executar apenas os testes de arquitetura e compilar os módulos necessários:
 
 ```powershell
-.\mvnw.cmd -pl application -am test -Dtest=DomainArchitectureTest -Dsurefire.failIfNoSpecifiedTests=false
+.\mvnw.cmd -pl application -am test "-Dtest=DomainArchitectureTest,ModuleArchitectureTest,ModulithArchitectureTest" "-Dsurefire.failIfNoSpecifiedTests=false"
 ```
 
 Referência: [guia do ArchUnit](https://www.archunit.org/userguide/html/000_Index.html).

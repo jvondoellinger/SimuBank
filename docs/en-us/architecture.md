@@ -88,9 +88,9 @@ The initial project guideline is to organize one business module per aggregate r
 
 The first module, `users`, represents access identity, separate from a banking customer. Its lifecycle and 30-day scheduled deletion rule are described in [Users module core](users.md).
 
-Each module owns its model and rules. A module does not directly access another module's repositories, internal entities, or adapters. Interaction uses explicit public contracts and events.
+Each module owns its model and rules. No business module depends on another business module in any layer. Integration uses shared contracts or events. The application assembles modules through dependency injection.
 
-The proposal is to use **Spring Modulith** to organize and verify module boundaries and support event-based communication. Logical Modulith modules are not automatically Maven submodules: the physical organization of business modules will continue to be defined. `shared` is a Maven contract module, not a business aggregate or feature.
+**Spring Modulith** verifies the explicitly declared Users, Authentication, and Shared logical modules. Maven Enforcer and ArchUnit prevent direct dependencies between business modules. `shared` is a Maven contract module, not a business aggregate or feature.
 
 Events published between modules need their own contracts. Publishing an event alone does not guarantee durable delivery or processing. Event persistence, transactions, retries, idempotency, and failure handling will be detailed later, considering the reactive flow.
 

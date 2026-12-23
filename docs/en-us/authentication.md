@@ -2,7 +2,7 @@
 
 [Português (Brasil)](../authentication.md) | **English (US)**
 
-The module authenticates Argon2id credentials with salt and pepper through Users. Registration creates a PENDING account, requests email verification, and only ACTIVE accounts may start a session. Firebase remains planned for social login.
+The module authenticates through the reactive `AuthenticationAccounts` shared contract. Users implements it and owns dispatchers, Argon2id hashes with salt and pepper, aggregates, and internal errors. Registration returns the synchronous creation and verification request result. Status and version are queried through the same contract to reject stale sessions immediately. Registration creates a PENDING account, requests email verification, and only ACTIVE accounts may start a session. Firebase remains planned for social login.
 
 Each session has a UUID and sequence number assigned by Redis. Each token has an individual jti, kind, account version, issue time, and expiration. The inner JWT is signed using HS256 and encrypted as DIR/A256GCM JWE with independent keys. Access and refresh cookies are HttpOnly, Secure, SameSite=Lax, Path=/ and prefixed __Host-. The HTTP body only contains renewal and expiration times.
 

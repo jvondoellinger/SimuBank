@@ -2,7 +2,7 @@
 
 **Português (Brasil)** | [English (US)](en-us/authentication.md)
 
-O módulo autentica credenciais Argon2id com salt e pepper usando Users. Cadastro cria PENDING, solicita confirmação de e-mail e só ACTIVE pode iniciar sessão. Firebase permanece previsto para login social.
+O módulo autentica via contrato reativo `AuthenticationAccounts` do shared. Users implementa o contrato e mantém os dispatchers, hash Argon2id com salt e pepper, agregados e erros internos sob sua responsabilidade. O cadastro retorna o resultado síncrono da criação e da solicitação de confirmação. O status e a versão são consultados pelo mesmo contrato para rejeitar sessões obsoletas imediatamente. Cadastro cria PENDING, solicita confirmação de e-mail e só ACTIVE pode iniciar sessão. Firebase permanece previsto para login social.
 
 Cada sessão possui UUID e número sequencial atribuído pelo Redis. Cada token possui jti individual, tipo, versão da conta, emissão e expiração. O JWT interno é assinado HS256 e criptografado JWE DIR/A256GCM com chaves independentes. Os cookies de acesso e renovação são HttpOnly, Secure, SameSite=Lax, Path=/ e prefixo __Host-. O corpo HTTP contém apenas os horários de renovação e expiração.
 
