@@ -4,6 +4,7 @@ import com.jvond.simubank.apis.authentication.application.features.login.*;
 import com.jvond.simubank.apis.authentication.application.features.refresh.*;
 import com.jvond.simubank.apis.authentication.application.features.logout.*;
 import com.jvond.simubank.apis.authentication.application.features.revokesession.*;
+import com.jvond.simubank.apis.authentication.application.features.revokeusersession.*;
 import com.jvond.simubank.shared.commands.*;
 import com.jvond.simubank.shared.exceptions.CommandExecutionException;
 import org.springframework.stereotype.Component;
@@ -13,8 +14,9 @@ import java.util.Map;
 @Component
 public final class AuthenticationCommandDispatcher {
     private final Map<Class<?>, CommandHandler<?>> handlers;
-    public AuthenticationCommandDispatcher(RegisterHandler register, LoginHandler login, RefreshHandler refresh, LogoutHandler logout, RevokeSessionHandler revokesession) {
-        handlers = Map.ofEntries(Map.entry(RegisterCommand.class, register),
+    public AuthenticationCommandDispatcher(RegisterHandler register, LoginHandler login, RefreshHandler refresh, LogoutHandler logout, RevokeSessionHandler revokesession, RevokeUserSessionHandler adminHandler) {
+        handlers = Map.ofEntries(Map.entry(RevokeUserSessionCommand.class, adminHandler),
+                Map.entry(RegisterCommand.class, register),
                 Map.entry(LoginCommand.class, login),
                 Map.entry(RefreshCommand.class, refresh),
                 Map.entry(LogoutCommand.class, logout),

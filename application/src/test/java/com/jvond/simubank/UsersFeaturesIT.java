@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
                 "authentication.sessions.max-active=2",
                 "authentication.http.allowed-origins=https://test.example",
                 "authentication.http.max-requests=100",
+                "authentication.http.administrator-ids=00000000-0000-4000-8000-000000000001",
                 "users.deletion.webhook.next-signing-key=integration-next-signing-key",
                 "users.deletion.webhook.url=https://simubank.example.invalid/internal/users/deletions/process"})
 class UsersFeaturesIT {
@@ -81,6 +82,41 @@ class UsersFeaturesIT {
         nextMessage=0;
         http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).responseTimeout(Duration.ofSeconds(20)).build();
     }
+    @Test void administratorCanRevokeSpecificUsersSession() {
+        UUID administratorId = UUID.fromString("00000000-0000-4000-8000-000000000001");
+        String administratorEmail = "admin-authentication@example.com";
+        String targetEmail = "target-authentication@example.com";
+        UUID targetId = UUID.randomUUID();
+        createActiveUser(administratorId, administratorEmail);
+        createActiveUser(targetId, targetEmail);
+        var administrator = loginCookies(administratorEmail);
+        var target = loginCookies(targetEmail);
+        String route = "/api/authentication/users/" + targetId + "/sessions";
+        http.get().uri(route).cookie("__Host-simubank-access",target.getFirst()).exchange()
+                .expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("ACCESS_DENIED");
+        byte[] body = http.get().uri(route).cookie("__Host-simubank-access",administrator.getFirst()).exchange()
+                .expectStatus().isOk().expectBody().jsonPath("$.length()").isEqualTo(1).returnResult().getResponseBody();
+        String sessionId = tools.jackson.databind.json.JsonMapper.builder().build().readTree(body).get(0).get("sessionId").asText();
+        http.delete().uri(route + "/" + sessionId).cookie("__Host-simubank-access",target.getFirst())
+                .header("Origin","https://test.example").exchange().expectStatus().isForbidden();
+        http.delete().uri(route + "/" + sessionId).cookie("__Host-simubank-access",administrator.getFirst())
+                .header("Origin","https://test.example").exchange().expectStatus().isNoContent();
+        http.get().uri("/api/authentication/sessions").cookie("__Host-simubank-access",target.getFirst())
+                .exchange().expectStatus().isUnauthorized().expectBody().jsonPath("$.code").isEqualTo("TOKEN_REVOKED");
+    }
+
+    private void createActiveUser(UUID id, String email) {
+        User user = User.register(id, new Email(email), "Authentication test");
+        char[] raw = "Test-only password 123!".toCharArray();
+        try {
+            user.createPassword(new com.jvond.simubank.apis.users.domain.valueobjects.PasswordHash(passwords.hash(raw).block()));
+        } finally {
+            Arrays.fill(raw, (char) 0);
+        }
+        user.activate();
+        users.save(user).block();
+    }
+
     @Test void rotatingAuthenticationCookiesAndOldestSessionEviction() throws Exception {
         String email = "authentication@example.com";
         http.post().uri("/api/authentication/register").header("Origin","https://test.example")

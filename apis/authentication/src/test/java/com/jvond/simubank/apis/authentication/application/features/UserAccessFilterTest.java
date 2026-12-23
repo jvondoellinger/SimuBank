@@ -28,7 +28,7 @@ class UserAccessFilterTest {
             TokenKind.ACCESS, 1, now, now.plusSeconds(60), now.plusSeconds(600));
     private final AuthenticationCookieProperties properties = new AuthenticationCookieProperties(COOKIE,
             "__Host-simubank-refresh", true, "Lax", List.of("https://test.example"), 20, Duration.ofMinutes(1));
-    private final UserAccessFilter filter = new UserAccessFilter(authentication, properties, limiter, new com.jvond.simubank.apis.authentication.application.http.ClientAddress("", "CF-Connecting-IP"), "");
+    private final UserAccessFilter filter = new UserAccessFilter(authentication, properties, limiter, new com.jvond.simubank.apis.authentication.application.http.ClientAddress("", "CF-Connecting-IP"), new com.jvond.simubank.apis.authentication.configs.AuthenticationAdministrators(""));
 
     @Test void protectedPathRejectsMissingTokenEvenWhenPathIsEncoded() {
         when(authentication.authenticate(null)).thenReturn(Mono.error(new AuthenticationException(INVALID_TOKEN)));
