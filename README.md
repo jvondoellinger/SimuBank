@@ -17,6 +17,7 @@ A arquitetura proposta combina **Domain-Driven Design (DDD), Ports and Adapters,
 - [E-mail transacional com SendPulse SMTP](docs/sendpulse.md)
 - [Hash de senhas com Argon2id](docs/password-hashing.md)
 - [Senhas nas features de usuários](docs/users-passwords.md)
+- [Módulo de autenticação](docs/authentication.md)
 - [Core do módulo de usuários](docs/users.md)
 - [Features de usuários e confirmação de e-mail](docs/users-features.md)
 - [Persistência PostgreSQL/R2DBC e logs de usuários](docs/users-persistence.md)
@@ -28,3 +29,4 @@ Esta documentação registra a arquitetura e suas convenções. Os documentos do
 ## Idiomas da documentação
 
 Mantenha versões equivalentes em português brasileiro (`pt-BR`) e inglês americano (`en-US`). Os documentos em português permanecem em `docs/`; as versões em inglês ficam em `docs/en-us/`. Ao mudar uma regra ou contrato, atualize as duas versões juntas. Identificadores da aplicação e commits usam en-US; títulos e descrições dos PRs usam pt-BR.
+
