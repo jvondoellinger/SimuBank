@@ -1,5 +1,4 @@
 package com.jvond.simubank.apis.authentication.application.dispatch;
-import com.jvond.simubank.apis.authentication.application.features.register.*;
 import com.jvond.simubank.apis.authentication.application.features.login.*;
 import com.jvond.simubank.apis.authentication.application.features.refresh.*;
 import com.jvond.simubank.apis.authentication.application.features.logout.*;
@@ -14,9 +13,8 @@ import java.util.Map;
 @Component
 public final class AuthenticationCommandDispatcher {
     private final Map<Class<?>, CommandHandler<?>> handlers;
-    public AuthenticationCommandDispatcher(RegisterHandler register, LoginHandler login, RefreshHandler refresh, LogoutHandler logout, RevokeSessionHandler revokesession, RevokeUserSessionHandler adminHandler) {
+    public AuthenticationCommandDispatcher(LoginHandler login, RefreshHandler refresh, LogoutHandler logout, RevokeSessionHandler revokesession, RevokeUserSessionHandler adminHandler) {
         handlers = Map.ofEntries(Map.entry(RevokeUserSessionCommand.class, adminHandler),
-                Map.entry(RegisterCommand.class, register),
                 Map.entry(LoginCommand.class, login),
                 Map.entry(RefreshCommand.class, refresh),
                 Map.entry(LogoutCommand.class, logout),

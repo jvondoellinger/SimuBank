@@ -5,7 +5,7 @@ import com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationEx
 import com.jvond.simubank.apis.authentication.domain.ports.*;
 import com.jvond.simubank.apis.authentication.domain.valueobjects.*;
 import org.springframework.stereotype.Service;
-import com.jvond.simubank.shared.identity.AuthenticationAccounts;
+import com.jvond.simubank.shared.identity.AccountIdentityLookup;
 import reactor.core.publisher.Mono;
 import java.time.Instant;
 import java.util.*;
@@ -16,19 +16,14 @@ public final class AuthenticationService {
     private final AuthenticationProperties properties;
     private final AuthenticationTokenCodec codec;
     private final SessionRegistry sessions;
-    private final AuthenticationAccounts accounts;
+    private final AccountIdentityLookup accounts;
 
     public AuthenticationService(AuthenticationProperties properties, AuthenticationTokenCodec codec,
-                                 SessionRegistry sessions, AuthenticationAccounts accounts) {
+                                 SessionRegistry sessions, AccountIdentityLookup accounts) {
         this.properties = properties;
         this.codec = codec;
         this.sessions = sessions;
         this.accounts = accounts;
-    }
-
-    public Mono<Registration> register(String email, String displayName, String password) {
-        return accounts.register(email, displayName, password).map(result ->
-                new Registration(result.userId(), result.status(), result.verificationRequested()));
     }
 
     public Mono<IssuedTokens> login(String email, String password) {
@@ -123,7 +118,6 @@ public final class AuthenticationService {
                 Instant.ofEpochSecond(session.sessionExpiresAt()));
     }
 
-    public record Registration(UUID userId, String status, boolean verificationRequested) {}
     public record SessionView(UUID sessionId, long sessionNumber, Instant startedAt, Instant expiresAt, boolean current) {}
     public record IssuedTokens(String access, String refresh, Instant accessExpiresAt, Instant refreshExpiresAt, Instant renewAt) {
         @Override public String toString() { return "IssuedTokens[redacted]"; }

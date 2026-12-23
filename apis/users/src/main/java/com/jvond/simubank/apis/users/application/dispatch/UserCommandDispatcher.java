@@ -1,6 +1,7 @@
 package com.jvond.simubank.apis.users.application.dispatch;
 
 import com.jvond.simubank.apis.users.application.features.createuser.CreateUserHandler;
+import com.jvond.simubank.apis.users.application.features.registeruser.*;
 import com.jvond.simubank.apis.users.application.features.createuser.CreateUserCommand;
 import com.jvond.simubank.apis.users.application.features.updateuseremail.UpdateUserEmailHandler;
 import com.jvond.simubank.apis.users.application.features.updateuseremail.UpdateUserEmailCommand;
@@ -35,8 +36,9 @@ import org.springframework.stereotype.Component;
 @Component
 public final class UserCommandDispatcher {
     private final java.util.Map<Class<?>, CommandHandler<?>> handlers;
-    public UserCommandDispatcher(CreateUserHandler createUser, UpdateUserEmailHandler updateUserEmail, BlockUserHandler blockUser, UnblockUserHandler unblockUser, DeactivateUserHandler deactivateUser, ScheduleDeletionHandler scheduleDeletion, RequestDeletionCancellationHandler requestDeletionCancellation, ConfirmDeletionCancellationHandler confirmDeletionCancellation, RequestVerificationHandler requestVerification, VerifyEmailHandler verifyEmail, ProcessDeletionsHandler processDeletions, ChangeUserPasswordHandler changeUserPassword, RequestPasswordRecoveryHandler requestPasswordRecovery, ConfirmPasswordRecoveryHandler confirmPasswordRecovery) {
-        handlers = java.util.Map.ofEntries(java.util.Map.entry(ChangeUserPasswordCommand.class, changeUserPassword),
+    public UserCommandDispatcher(RegisterUserHandler registerUser, CreateUserHandler createUser, UpdateUserEmailHandler updateUserEmail, BlockUserHandler blockUser, UnblockUserHandler unblockUser, DeactivateUserHandler deactivateUser, ScheduleDeletionHandler scheduleDeletion, RequestDeletionCancellationHandler requestDeletionCancellation, ConfirmDeletionCancellationHandler confirmDeletionCancellation, RequestVerificationHandler requestVerification, VerifyEmailHandler verifyEmail, ProcessDeletionsHandler processDeletions, ChangeUserPasswordHandler changeUserPassword, RequestPasswordRecoveryHandler requestPasswordRecovery, ConfirmPasswordRecoveryHandler confirmPasswordRecovery) {
+        handlers = java.util.Map.ofEntries(java.util.Map.entry(RegisterUserCommand.class, registerUser),
+                java.util.Map.entry(ChangeUserPasswordCommand.class, changeUserPassword),
                 java.util.Map.entry(RequestPasswordRecoveryCommand.class, requestPasswordRecovery),
                 java.util.Map.entry(ConfirmPasswordRecoveryCommand.class, confirmPasswordRecovery),
                 java.util.Map.entry(CreateUserCommand.class, createUser),

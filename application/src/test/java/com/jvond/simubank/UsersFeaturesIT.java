@@ -87,13 +87,13 @@ class UsersFeaturesIT {
         String origin = "https://test.example";
         String password = "Test-only password 123!";
         Map<String, String> registration = Map.of("email", email, "displayName", "Identity test", "password", password);
-        http.post().uri("/api/authentication/register").header("Origin", origin)
+        http.post().uri("/api/users/register").header("Origin", origin)
                 .bodyValue(registration).exchange().expectStatus().isCreated()
                 .expectBody().jsonPath("$.verificationRequested").isEqualTo(true);
-        http.post().uri("/api/authentication/register").header("Origin", origin)
+        http.post().uri("/api/users/register").header("Origin", origin)
                 .bodyValue(registration).exchange().expectStatus().isEqualTo(409)
                 .expectBody().jsonPath("$.code").isEqualTo("USER_CONFLICT");
-        http.post().uri("/api/authentication/register").header("Origin", origin)
+        http.post().uri("/api/users/register").header("Origin", origin)
                 .bodyValue(Map.of("email", "invalid-policy@example.com", "displayName", "Identity test", "password", "short"))
                 .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.code").isEqualTo("INVALID_REQUEST");
         for (String address : List.of(email, "missing-identity@example.com")) {
@@ -142,7 +142,7 @@ class UsersFeaturesIT {
 
     @Test void rotatingAuthenticationCookiesAndOldestSessionEviction() throws Exception {
         String email = "authentication@example.com";
-        http.post().uri("/api/authentication/register").header("Origin","https://test.example")
+        http.post().uri("/api/users/register").header("Origin","https://test.example")
                 .bodyValue(Map.of("email",email,"displayName","Authentication Test","password","Test-only password 123!"))
                 .exchange().expectStatus().isCreated().expectBody().jsonPath("$.status").isEqualTo("PENDING");
         String id = users.findByEmail(new Email(email)).block().getId().toString();

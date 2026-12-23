@@ -23,7 +23,7 @@ import static com.jvond.simubank.apis.authentication.domain.exceptions.Authentic
 
 @Component
 public final class UserAccessFilter implements WebFilter {
-    private static final Set<String> PUBLIC_POSTS = Set.of("/api/users", "/api/users/email-verifications",
+    private static final Set<String> PUBLIC_POSTS = Set.of("/api/users", "/api/users/register", "/api/users/email-verifications",
             "/api/users/email-verifications/confirm", "/api/users/password-recovery",
             "/api/users/password-recovery/confirm", "/api/users/deletion/cancellation",
             "/api/users/deletion/cancellation/confirm", "/users/verify");
