@@ -82,6 +82,29 @@ class UsersFeaturesIT {
         nextMessage=0;
         http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).responseTimeout(Duration.ofSeconds(20)).build();
     }
+    @Test void authenticationPreservesSharedIdentityContractFailures() {
+        String email = "shared-identity@example.com";
+        String origin = "https://test.example";
+        String password = "Test-only password 123!";
+        Map<String, String> registration = Map.of("email", email, "displayName", "Identity test", "password", password);
+        http.post().uri("/api/authentication/register").header("Origin", origin)
+                .bodyValue(registration).exchange().expectStatus().isCreated()
+                .expectBody().jsonPath("$.verificationRequested").isEqualTo(true);
+        http.post().uri("/api/authentication/register").header("Origin", origin)
+                .bodyValue(registration).exchange().expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.code").isEqualTo("USER_CONFLICT");
+        http.post().uri("/api/authentication/register").header("Origin", origin)
+                .bodyValue(Map.of("email", "invalid-policy@example.com", "displayName", "Identity test", "password", "short"))
+                .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.code").isEqualTo("INVALID_REQUEST");
+        for (String address : List.of(email, "missing-identity@example.com")) {
+            http.post().uri("/api/authentication/login").header("Origin", origin)
+                    .bodyValue(Map.of("email", address, "password", "Wrong password 456!"))
+                    .exchange().expectStatus().isUnauthorized()
+                    .expectBody().jsonPath("$.code").isEqualTo("INVALID_CREDENTIALS");
+        }
+        assertEquals(UserStatus.PENDING, users.findByEmail(new Email(email)).block().getStatus());
+    }
+
     @Test void administratorCanRevokeSpecificUsersSession() {
         UUID administratorId = UUID.fromString("00000000-0000-4000-8000-000000000001");
         String administratorEmail = "admin-authentication@example.com";
