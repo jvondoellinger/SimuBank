@@ -11,6 +11,7 @@ import java.util.Set;
 public enum UserOperation {
     CREATE_PASSWORD(UserStatus.PENDING, UserStatus.ACTIVE),
     CHANGE_PASSWORD(UserStatus.PENDING, UserStatus.ACTIVE),
+    RECOVER_PASSWORD(UserStatus.ACTIVE),
     UPDATE_EMAIL(UserStatus.PENDING, UserStatus.ACTIVE),
     ACTIVATE(UserStatus.PENDING, UserStatus.INACTIVE),
     BLOCK(UserStatus.PENDING, UserStatus.ACTIVE),

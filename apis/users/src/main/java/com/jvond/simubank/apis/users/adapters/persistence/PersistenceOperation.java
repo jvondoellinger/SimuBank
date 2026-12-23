@@ -20,7 +20,11 @@ enum PersistenceOperation {
     DELETE_BY_ID(true),
     VERIFICATION_READ(false),
     VERIFICATION_SAVE(true),
-    VERIFICATION_COMPLETE(true);
+    VERIFICATION_COMPLETE(true),
+    RECOVERY_ACCOUNT_LOCK(false),
+    RECOVERY_READ(false),
+    RECOVERY_SAVE(true),
+    RECOVERY_COMPLETE(true);
 
     private final boolean write;
 

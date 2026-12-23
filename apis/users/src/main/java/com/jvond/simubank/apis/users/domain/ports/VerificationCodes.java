@@ -10,4 +10,5 @@ import java.util.UUID;
 public interface VerificationCodes {
     String generate();
     String digest(UUID userId, Email email, String code);
+    String passwordRecoveryDigest(UUID userId, Email email, String code);
 }

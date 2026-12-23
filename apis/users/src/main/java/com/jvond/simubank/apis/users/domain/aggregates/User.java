@@ -122,6 +122,16 @@ public final class User {
         setPassword(hash);
     }
 
+    /**
+     * <p><strong>en-US:</strong> Replaces a credential after a valid recovery challenge for an active user.</p>
+     * <p><strong>pt-BR:</strong> Substitui uma credencial após um desafio de recuperação válido de usuário ativo.</p>
+     * @param hash en-US: replacement hash; pt-BR: novo hash
+     */
+    public void recoverPassword(PasswordHash hash) {
+        requireStatus(UserOperation.RECOVER_PASSWORD);
+        setPassword(hash);
+    }
+
     private void setPassword(PasswordHash hash) {
         if (hash == null) { throw new InvalidUserDataException("An encoded password hash is required."); }
         Instant now = currentChangeTime();

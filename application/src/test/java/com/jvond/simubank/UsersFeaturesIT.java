@@ -355,6 +355,100 @@ class UsersFeaturesIT {
                     .exchange().expectStatus().isEqualTo(409);assertEquals(original,user(id).getPasswordHash().orElseThrow().value());
         }
     }
+    @Test void passwordRecoveryUsesDedicatedCodeAndNotifiesAfterReset() throws Exception {
+        String email = "recovery@example.invalid";
+        String id = create(email);
+        String oldHash = user(id).getPasswordHash().orElseThrow().value();
+        http.post().uri("/api/users/password-recovery").bodyValue(Map.of("email", email))
+                .exchange().expectStatus().isAccepted().expectBody().isEmpty();
+        assertEquals(0, MAIL.getReceivedMessages().length);
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId", id))
+                .exchange().expectStatus().isAccepted();
+        String activationCode = readCode();
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId", id, "code", activationCode))
+                .exchange().expectStatus().isOk();
+        http.post().uri("/api/users/password-recovery").bodyValue(Map.of("email", "missing@example.invalid"))
+                .exchange().expectStatus().isAccepted().expectBody().isEmpty();
+        http.post().uri("/api/users/password-recovery").bodyValue(Map.of("email", email.toUpperCase(Locale.ROOT)))
+                .exchange().expectStatus().isAccepted().expectBody().isEmpty();
+        String code = readRecoveryCode();
+        String digest = database.sql("SELECT digest FROM simubank.user_password_recoveries WHERE user_id=:id")
+                .bind("id", UUID.fromString(id)).map((row, metadata) -> row.get("digest", String.class)).one().block();
+        assertNotNull(digest); assertTrue(digest.matches("[a-f0-9]{64}")); assertNotEquals(code, digest);
+        String incorrect = code.equals("00000000") ? "00000001" : "00000000";
+        http.post().uri("/api/users/password-recovery/confirm").bodyValue(Map.of("email", email, "code", incorrect, "newPassword", "Recovered password 456!"))
+                .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.code").isEqualTo("INVALID_CODE");
+        assertEquals(oldHash, user(id).getPasswordHash().orElseThrow().value());
+        http.post().uri("/api/users/password-recovery/confirm").bodyValue(Map.of("email", email, "code", code, "newPassword", "Recovered password 456!"))
+                .exchange().expectStatus().isNoContent();
+        User recovered = user(id);
+        assertEquals(UserStatus.ACTIVE, recovered.getStatus());
+        assertNotEquals(oldHash, recovered.getPasswordHash().orElseThrow().value());
+        assertTrue(passwords.matches("Recovered password 456!".toCharArray(), recovered.getPasswordHash().orElseThrow().value()).block());
+        assertFalse(passwords.matches("Test-only password 123!".toCharArray(), recovered.getPasswordHash().orElseThrow().value()).block());
+        assertTrue(MAIL.waitForIncomingEmail(2000, nextMessage + 1));
+        assertTrue(plainText(MAIL.getReceivedMessages()[nextMessage++]).contains("Your SimuBank password has been reset"));
+        http.post().uri("/api/users/password-recovery/confirm").bodyValue(Map.of("email", email, "code", code, "newPassword", "Different new password 789!"))
+                .exchange().expectStatus().isBadRequest();
+    }
+
+    @Test void exhaustedRecoveryAttemptsDoNotBlockTheAccountOrResetOnResend() throws Exception {
+        String email = "limited-recovery@example.invalid";
+        String id = create(email);
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId", id)).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId", id, "code", readCode())).exchange().expectStatus().isOk();
+        http.post().uri("/api/users/password-recovery").bodyValue(Map.of("email", email)).exchange().expectStatus().isAccepted();
+        String code = readRecoveryCode();
+        String wrong = code.equals("00000000") ? "00000001" : "00000000";
+        for (int i = 0; i < 5; i++) {
+            http.post().uri("/api/users/password-recovery/confirm").bodyValue(Map.of("email", email, "code", wrong, "newPassword", "Recovered password 456!"))
+                    .exchange().expectStatus().isBadRequest();
+        }
+        http.post().uri("/api/users/password-recovery/confirm").bodyValue(Map.of("email", email, "code", code, "newPassword", "Recovered password 456!"))
+                .exchange().expectStatus().isEqualTo(429).expectBody().jsonPath("$.code").isEqualTo("TOO_MANY_ATTEMPTS");
+        http.post().uri("/api/users/password-recovery").bodyValue(Map.of("email", email)).exchange().expectStatus().isAccepted();
+        assertEquals(2, MAIL.getReceivedMessages().length);
+        assertEquals(UserStatus.ACTIVE, user(id).getStatus());
+        assertEquals(5, database.sql("SELECT failed_attempts FROM simubank.user_password_recoveries WHERE user_id=:id")
+                .bind("id", UUID.fromString(id)).map((row, metadata) -> row.get("failed_attempts", Integer.class)).one().block());
+        http.put().uri("/api/users/password").bodyValue(Map.of("userId", id, "currentPassword", "Test-only password 123!", "newPassword", "Replacement password 456!"))
+                .exchange().expectStatus().isOk();
+        assertEquals(UserStatus.ACTIVE, user(id).getStatus());
+    }
+
+    @Test void concurrentRecoveryAttemptsCannotBypassSharedAccountLimit() throws Exception {
+        String email = "concurrent-recovery@example.invalid";
+        String id = create(email);
+        http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId", id)).exchange().expectStatus().isAccepted();
+        http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId", id, "code", readCode())).exchange().expectStatus().isOk();
+        http.post().uri("/api/users/password-recovery").bodyValue(Map.of("email", email)).exchange().expectStatus().isAccepted();
+        String code = readRecoveryCode();
+        String wrong = code.equals("00000000") ? "00000001" : "00000000";
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            var futures = new ArrayList<java.util.concurrent.Future<Integer>>();
+            for (int i = 0; i < 8; i++) {
+                futures.add(executor.submit(() -> http.post().uri("/api/users/password-recovery/confirm")
+                        .bodyValue(Map.of("email", email, "code", wrong, "newPassword", "Recovered password 456!"))
+                        .exchange().expectBody().returnResult().getStatus().value()));
+            }
+            var statuses = new ArrayList<Integer>();
+            for (var future : futures) statuses.add(future.get());
+            assertEquals(5L, statuses.stream().filter(status -> status == 400).count());
+            assertEquals(3L, statuses.stream().filter(status -> status == 429).count());
+        }
+        assertEquals(5, database.sql("SELECT failed_attempts FROM simubank.user_password_recoveries WHERE user_id=:id")
+                .bind("id", UUID.fromString(id)).map((row, metadata) -> row.get("failed_attempts", Integer.class)).one().block());
+        assertEquals(UserStatus.ACTIVE, user(id).getStatus());
+    }
+
+    private String readRecoveryCode() throws Exception {
+        assertTrue(MAIL.waitForIncomingEmail(2000, nextMessage + 1));
+        var code = Pattern.compile("password recovery code is: ([0-9]{8})")
+                .matcher(plainText(MAIL.getReceivedMessages()[nextMessage++]));
+        assertTrue(code.find());
+        return code.group(1);
+    }
+
     private String create(String email) {
         var result=http.post().uri("/api/users").bodyValue(Map.of("email",email,"displayName","Test User","password","Test-only password 123!")).exchange().expectStatus().isCreated()
                 .expectBody().jsonPath("$.user.status").isEqualTo("PENDING").jsonPath("$.user.passwordHash").doesNotExist().jsonPath("$.user.password").doesNotExist().returnResult();

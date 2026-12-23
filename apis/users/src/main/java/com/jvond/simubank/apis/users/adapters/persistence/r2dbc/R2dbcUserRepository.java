@@ -28,6 +28,9 @@ public interface R2dbcUserRepository extends R2dbcRepository<UserR2dbcEntity, UU
     @Query("SELECT * FROM simubank.users WHERE id = :id FOR UPDATE")
     Mono<UserR2dbcEntity> lockById(UUID id);
 
+    @Query("SELECT * FROM simubank.users WHERE email = :email FOR UPDATE")
+    Mono<UserR2dbcEntity> lockByEmail(String email);
+
     @Modifying
     @Query("DELETE FROM simubank.users WHERE id = :id AND version = :version "
             + "AND status = 'DELETION_SCHEDULED' AND deletion_scheduled_at <= :cutoff")
