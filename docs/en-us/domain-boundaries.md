@@ -2,6 +2,14 @@
 
 [Português (Brasil)](../domain-boundaries.md) | **English (US)**
 
+## Module isolation
+
+All packages of a business module, including application, domain, adapters, and configuration, may depend only on that module and `shared`, alongside external libraries. Shared may not depend on business modules. The Maven `application` module is the composition root that assembles modules.
+
+Synchronous integration uses interfaces, DTOs, and errors owned by shared. The module responsible for a capability implements the interface and Spring injects the implementation into consumers. Dispatchers, aggregates, repositories, and adapters remain internal to their modules. Inter-module events, when needed, share only the event contract through shared.
+
+Maven Enforcer rejects SimuBank artifact dependencies between business modules, including transitive ones. `ModuleArchitectureTest` applies the rule across compiled bytecode, and `ModulithArchitectureTest` verifies explicitly declared Spring Modulith modules. Fixtures demonstrate rejection of fields, method calls, generic types and dependencies from shared to another module.
+
 ## Rule
 
 A class in a `domain` package may depend only on:
@@ -49,7 +57,7 @@ From the repository root, using Java 21:
 To run only architecture tests while compiling the required modules:
 
 ```powershell
-.\mvnw.cmd -pl application -am test -Dtest=DomainArchitectureTest -Dsurefire.failIfNoSpecifiedTests=false
+.\mvnw.cmd -pl application -am test "-Dtest=DomainArchitectureTest,ModuleArchitectureTest,ModulithArchitectureTest" "-Dsurefire.failIfNoSpecifiedTests=false"
 ```
 
 Reference: [ArchUnit user guide](https://www.archunit.org/userguide/html/000_Index.html).

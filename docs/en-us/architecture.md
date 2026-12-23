@@ -21,9 +21,9 @@ Commands represent changes; queries represent reads without changing business st
 
 ## Proposed organization
 
-The build consists of a root aggregator POM, a Maven `shared` module for common contracts, the `apis/users` business module, and an `application` module for the Spring Boot application. The application depends on `shared` and `users`; `users` depends on `shared`, which does not depend on the application or business modules.
+The build consists of a root aggregator POM, the Maven `shared` module for common contracts, the `apis/users` and `apis/authentication` business modules, and the Spring Boot application in `application`. The application depends on all three modules. Each business module depends only on shared among SimuBank modules, and shared has no internal dependencies.
 
-`apis/` organizes business modules into directories and packages. `apis/users` contains the first core, with the user identity aggregate. The remaining modules will be defined later. The proposed internal module structure is:
+`apis/` organizes business modules into directories and packages. `apis/users` owns the user identity aggregate and `apis/authentication` controls tokens and sessions. The proposed internal module structure is:
 
 ```text
 apis/
@@ -88,9 +88,9 @@ The initial project guideline is to organize one business module per aggregate r
 
 The first module, `users`, represents access identity, separate from a banking customer. Its lifecycle and 30-day scheduled deletion rule are described in [Users module core](users.md).
 
-Each module owns its model and rules. A module does not directly access another module's repositories, internal entities, or adapters. Interaction uses explicit public contracts and events.
+Each module owns its model and rules. No business module depends on another business module in any layer. Integration uses shared contracts or events. The application assembles modules through dependency injection.
 
-The proposal is to use **Spring Modulith** to organize and verify module boundaries and support event-based communication. Logical Modulith modules are not automatically Maven submodules: the physical organization of business modules will continue to be defined. `shared` is a Maven contract module, not a business aggregate or feature.
+**Spring Modulith** verifies the explicitly declared Users, Authentication, and Shared logical modules. Maven Enforcer and ArchUnit prevent direct dependencies between business modules. `shared` is a Maven contract module, not a business aggregate or feature.
 
 Events published between modules need their own contracts. Publishing an event alone does not guarantee durable delivery or processing. Event persistence, transactions, retries, idempotency, and failure handling will be detailed later, considering the reactive flow.
 

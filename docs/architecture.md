@@ -21,9 +21,9 @@ Comandos representam intenções de alteração; queries representam consultas s
 
 ## Organização proposta
 
-O build é organizado em um POM agregador na raiz, um módulo Maven `shared` para os contratos comuns, o módulo de negócio `apis/users` e um módulo `application` para a aplicação Spring Boot. A aplicação depende de `shared` e de `users`; `users` depende de `shared`, que não depende da aplicação nem dos módulos de negócio.
+O build é organizado em um POM agregador na raiz, um módulo Maven `shared` para contratos comuns, os módulos de negócio `apis/users` e `apis/authentication`, e a aplicação Spring Boot em `application`. A aplicação depende dos três módulos. Cada módulo de negócio depende apenas de shared entre os módulos do SimuBank, e shared não possui dependências internas.
 
-`apis/` organiza os módulos de negócio em diretórios e pacotes. `apis/users` contém o primeiro core, com o agregado de identidade de usuário. A divisão dos demais módulos será definida em uma etapa posterior. A estrutura interna proposta para um módulo é:
+`apis/` organiza os módulos de negócio em diretórios e pacotes. `apis/users` contém o agregado de identidade de usuário e `apis/authentication` controla tokens e sessões. A estrutura interna proposta para um módulo é:
 
 ```text
 apis/
@@ -88,9 +88,9 @@ A diretriz inicial deste projeto é organizar um módulo de negócio por raiz de
 
 O primeiro módulo, `users`, representa a identidade de acesso, separada do cliente bancário. Seu ciclo de vida e a exclusão agendada com prazo de 30 dias estão descritos em [Core do módulo de usuários](users.md).
 
-Cada módulo é dono de seu modelo e de suas regras. Um módulo não acessa diretamente repositórios, entidades internas ou adaptadores de outro. A interação ocorre por contratos públicos explícitos e eventos.
+Cada módulo é dono de seu modelo e de suas regras. Nenhum módulo de negócio depende de qualquer outro módulo de negócio, em nenhuma camada. Toda integração usa contratos ou eventos do shared. A aplicação reúne os módulos por injeção de dependência.
 
-A proposta é usar **Spring Modulith** para organizar e verificar limites dos módulos e apoiar a comunicação por eventos. Módulos lógicos do Modulith não são automaticamente submódulos Maven: a divisão física dos módulos de negócio ainda será definida. `shared` é um módulo Maven de contratos; ele não representa um agregado ou uma funcionalidade de negócio.
+**Spring Modulith** verifica os módulos lógicos Users, Authentication e Shared, declarados explicitamente. Maven Enforcer e ArchUnit impedem dependências diretas entre módulos de negócio. `shared` é um módulo Maven de contratos; ele não representa um agregado ou uma funcionalidade de negócio.
 
 Eventos publicados entre módulos precisam de contratos próprios. Publicar um evento não significa, por si só, entrega durável ou processamento garantido. Persistência de eventos, transações, reprocessamento, idempotência e tratamento de falhas serão detalhados posteriormente, considerando o fluxo reativo.
 
