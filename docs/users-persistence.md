@@ -31,9 +31,13 @@ A exclusão física usa um único `DELETE` condicionado a UUID, versão, `DELETI
 
 Paginação usa `ORDER BY created_at, id`, `LIMIT` e `OFFSET`. O deslocamento é calculado como `long`, evitando overflow de `int`. O lote de exclusão ordena por prazo e UUID. Índices compostos cobrem a ordenação de páginas, páginas filtradas por status e lotes vencidos; a unicidade de e-mail tem seu próprio índice.
 
+A recuperação de senha usa a porta `PasswordRecoveryRepository` e o adapter `R2dbcPasswordRecoveryAdapter`. A seleção do usuário por e-mail adquire um bloqueio de linha PostgreSQL dentro de uma transação para serializar emissão, tentativas e consumo entre instâncias. O consumo e a substituição da senha são atômicos e usam o versionamento dos registros. Contadores de recuperação são independentes da confirmação de cadastro e do status do usuário.
+
 ## Migrations e dados existentes
 
 O Flyway usa `classpath:db/migration/postgresql/users` e o schema `simubank`. A baseline PostgreSQL `V1__create_users_and_email_verifications.sql` inclui usuários, desafios, credenciais opcionais, restrições e índices. UUID é nativo; datas usam `TIMESTAMP(6) WITH TIME ZONE`. Os mappers truncam instantes para microssegundos, preservando o prazo em relação à solicitação persistida. A migration `V2__shorten_user_deletion_delay.sql` recalcula os agendamentos anteriores de 90 dias para 30 dias completos (720 horas), a partir da solicitação original, e incrementa a versão dos registros alterados.
+
+A migration `V3__create_user_password_recoveries.sql` cria a tabela `user_password_recoveries` com uma linha por usuário, digest do desafio, versão da conta, janela de uma hora, contadores e timestamps. A chave estrangeira possui `ON DELETE CASCADE`, removendo os dados de recuperação junto ao usuário.
 
 As migrations MySQL antigas são mantidas como histórico, em outro diretório; a aplicação não as executa. Essa baseline cria um banco PostgreSQL novo. Não migra registros MySQL nem transforma tabelas PostgreSQL existentes em outro schema. Dados existentes exigem uma migração de dados separada, com verificação de UUIDs, datas, versões e hashes. O volume MySQL anterior não é removido.
 

@@ -21,6 +21,8 @@ This stage does not implement authentication, as agreed in the scope.
 | `GET /api/users?status=PENDING&page=0&size=20` | Optional status; zero-based page, size from 1 to 100 | `200`, users and page information. |
 | `PUT /api/users/email` | `userId`, `email` | `200` or `404`. Changing the email returns the user to `PENDING`. |
 | `PUT /api/users/password` | `userId`, `currentPassword`, `newPassword` | `200`, user ID and password timestamp; requires current-password proof. |
+| `POST /api/users/password-recovery` | `email` | `202`, requests a recovery code with a generic response. |
+| `POST /api/users/password-recovery/confirm` | `email`, `code`, `newPassword` | `204`, resets password after code confirmation. |
 | `POST /api/users/block` | `userId` in the JSON body | `200` or `404`. |
 | `POST /api/users/unblock` | `userId` in the JSON body | `200` or `404`. |
 | `POST /api/users/deactivate` | `userId` in the JSON body | `200` or `404`. |
@@ -51,6 +53,10 @@ Only `PENDING` or `INACTIVE` users may request and confirm verification. Blockin
 Incorrect attempts are committed before the HTTP error. Activating the user and consuming the challenge happen in the same transaction, with version control preventing replay and lost concurrent updates. The HTTP request occurs after challenge persistence; provider rejection or communication failure returns `503`, and a new request observes the resend delay. This stage has no email queue or outbox.
 
 Opening the link with `GET` does not mutate state: automated email readers do not consume the code. The page and confirmation response use `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+
+## Password recovery
+
+The recovery challenge, separate from registration confirmation, is described in [Passwords in user features](users-passwords.md#password-recovery). Shared per-account limits restrict recovery only. Cancellation of scheduled deletion will require an authenticated session when the authentication layer is integrated, without an email code.
 
 ## Physical deletion webhook
 
