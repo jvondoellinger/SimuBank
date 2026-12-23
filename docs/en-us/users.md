@@ -6,7 +6,7 @@
 
 A user represents an identity for accessing SimuBank. It does not represent a banking customer: taxpayer IDs such as CPF, addresses, accounts, balances, and customer registration data belong to their respective business modules.
 
-The core contains the `User` aggregate, the `Email` value object, the `UserStatus` and `UserOperation` enums, the validated `UserState` snapshot, domain exceptions, and the `UserRepository` port. Persistence now has a [PostgreSQL/R2DBC adapter with logging](users-persistence.md). The [HTTP features](users-features.md) implement lifecycle operations, email confirmation, and the deletion webhook. Credential creation and changes use the shared password hashing service; session authentication and detailed permissions remain deferred.
+The core contains the `User` aggregate, the `Email` value object, the `UserStatus` and `UserOperation` enums, the validated `UserState` snapshot, domain exceptions, and the `UserRepository` port. Persistence now has a [PostgreSQL/R2DBC adapter with logging](users-persistence.md). The [HTTP features](users-features.md) implement lifecycle operations, email confirmation, and the deletion webhook. Credential creation and changes use the shared password hashing service; session authentication and route protection are described in the [authentication module](authentication.md).
 
 ## Organization
 
@@ -70,7 +70,7 @@ The repository uses `Email` for lookups. Cross-user uniqueness is enforced by th
 | `INACTIVE` | No | Allows explicit reactivation or scheduling deletion. |
 | `DELETION_SCHEDULED` | No | Allows canceling deletion; prevents activation, email updates, blocking, and deactivation. |
 
-`canAccess()` returns `true` only for `ACTIVE`. This is a domain decision, not an HTTP authentication or authorization implementation. Future application boundaries must enforce it before allowing operations that require active access.
+`canAccess()` returns `true` only for `ACTIVE`. This is a domain decision, not an HTTP authentication or authorization implementation. The authentication HTTP boundary enforces this decision before allowing operations that require active access.
 
 Operations and their allowed states are defined in the `UserOperation` enum. `requireStatus(UserOperation)` checks this policy without strings or state lists at call sites. See [Domain dependency boundaries](domain-boundaries.md) for core isolation tests.
 
@@ -88,7 +88,7 @@ There is no immediate deletion operation on the aggregate.
 
 `isDeletionDue()` obtains the current time internally and returns `true` only when the status is still `DELETION_SCHEDULED` and the scheduled timestamp has arrived. Even an instant before that boundary is not eligible.
 
-A second schedule without cancellation is rejected. No parameter allows choosing or advancing the deletion date. `cancelDeletion` restores the exact preceding status, including a block, and clears scheduling timestamps. While the user exists, the core allows cancellation; a new request starts a new full 30-day delay.
+A second schedule without cancellation is rejected. No parameter allows choosing or advancing the deletion date. `cancelDeletion` restores the exact preceding status, including a block, and clears scheduling timestamps. The HTTP flow requires confirmation by email code before the scheduled deadline. A new deletion request starts a new full 30-day delay.
 
 `deactivate` stops access without removing identity or data. Deactivation and scheduling deletion are separate operations.
 

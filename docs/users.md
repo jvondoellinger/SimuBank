@@ -6,7 +6,7 @@
 
 O usuário representa uma identidade de acesso ao SimuBank. Ele não representa um cliente bancário: CPF, endereço, contas, saldo e dados cadastrais de cliente pertencem aos respectivos módulos de negócio.
 
-O core contém o agregado `User`, o objeto de valor `Email`, os enums `UserStatus` e `UserOperation`, o snapshot validado `UserState`, exceptions de domínio e a porta `UserRepository`. A persistência já tem um [adaptador PostgreSQL/R2DBC com logging](users-persistence.md). As [features HTTP](users-features.md) implementam o ciclo de vida, confirmação de e-mail e webhook de exclusão. Criação e troca de credenciais usam o serviço compartilhado de hash; autenticação de sessão e permissões detalhadas ficam para uma próxima etapa.
+O core contém o agregado `User`, o objeto de valor `Email`, os enums `UserStatus` e `UserOperation`, o snapshot validado `UserState`, exceptions de domínio e a porta `UserRepository`. A persistência já tem um [adaptador PostgreSQL/R2DBC com logging](users-persistence.md). As [features HTTP](users-features.md) implementam o ciclo de vida, confirmação de e-mail e webhook de exclusão. Criação e troca de credenciais usam o serviço compartilhado de hash; a autenticação de sessão e a proteção das rotas estão descritas no [módulo de autenticação](authentication.md).
 
 ## Organização
 
@@ -70,7 +70,7 @@ O repositório usa `Email` nas buscas. A unicidade entre usuários é garantida 
 | `INACTIVE` | Não | Permite reativar explicitamente ou agendar exclusão. |
 | `DELETION_SCHEDULED` | Não | Permite cancelar o agendamento; impede ativação, alteração de e-mail, bloqueio e desativação. |
 
-`canAccess()` só retorna `true` em `ACTIVE`. Isso é uma decisão do domínio, não uma implementação de autenticação ou autorização HTTP. As futuras bordas da aplicação deverão aplicar essa decisão antes de permitir operações que exigem acesso ativo.
+`canAccess()` só retorna `true` em `ACTIVE`. Isso é uma decisão do domínio, não uma implementação de autenticação ou autorização HTTP. A borda HTTP de autenticação aplica essa decisão antes de permitir operações que exigem acesso ativo.
 
 As operações e seus status permitidos ficam no enum `UserOperation`. `requireStatus(UserOperation)` consulta essa política sem receber strings ou listas de estados nos pontos de chamada. Veja [Limites de dependências do domínio](domain-boundaries.md) para os testes de isolamento do core.
 
@@ -88,7 +88,7 @@ Não existe operação de exclusão imediata no agregado.
 
 `isDeletionDue()` consulta o instante atual internamente e só retorna `true` quando o status ainda é `DELETION_SCHEDULED` e a data agendada já chegou. Um instante sequer anterior ao limite não é elegível.
 
-Um segundo agendamento sem cancelamento é rejeitado. Não há parâmetro para escolher ou antecipar a data. `cancelDeletion` restaura o status exato anterior, incluindo um bloqueio, e limpa as datas do agendamento. Enquanto o usuário existir, o core permite cancelar o agendamento; uma nova solicitação inicia um novo prazo completo de 30 dias.
+Um segundo agendamento sem cancelamento é rejeitado. Não há parâmetro para escolher ou antecipar a data. `cancelDeletion` restaura o status exato anterior, incluindo um bloqueio, e limpa as datas do agendamento. O fluxo HTTP exige confirmação por código de e-mail antes do vencimento do agendamento. Uma nova solicitação de exclusão inicia um prazo completo de 30 dias.
 
 `deactivate` interrompe o acesso sem remover a identidade ou os dados. Desativação e agendamento são operações distintas.
 

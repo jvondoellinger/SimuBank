@@ -8,7 +8,7 @@ Each use case lives in `apis/users/.../application/features/<feature>/`, with it
 
 The domain owns lifecycle and verification rules. Features consume ports; persistence, SendPulse SMTP, and code generation adapters implement those ports. `adapters.persistence.r2dbc` contains R2DBC details used by the adapters in `adapters.persistence`. R2DBC calls are reactive and do not use a persistence scheduler. SMTP uses Spring Mail on a dedicated bounded scheduler with configurable timeouts.
 
-This stage does not implement authentication, as agreed in the scope.
+User data routes are protected by the [authentication module](authentication.md), which validates sessions and resource ownership.
 
 ## Routes
 
@@ -25,7 +25,8 @@ This stage does not implement authentication, as agreed in the scope.
 | `POST /api/users/unblock` | `userId` in the JSON body | `200` or `404`. |
 | `POST /api/users/deactivate` | `userId` in the JSON body | `200` or `404`. |
 | `POST /api/users/deletion` | `userId` in the JSON body | `202`, schedules deletion 30 days later. |
-| `DELETE /api/users/deletion?id=...` | UUID in the URL | `200`, cancels the schedule and restores the previous status. |
+| `POST /api/users/deletion/cancellation` | Email | `202`, requests a cancellation code. |
+| `POST /api/users/deletion/cancellation/confirm` | Email and code | `204`, cancels the current schedule and restores the previous status. |
 | `POST /api/users/email-verifications` | `userId` in the JSON body | `202`, sends email and returns only `expiresAt`. |
 | `POST /api/users/email-verifications/confirm` | `userId`, `code`, an eight-digit string | `200`, `ACTIVE` user. |
 | `GET /users/verify?id=...&code=...` | Link received by email | HTML confirmation form. Does not activate the user. |
@@ -121,8 +122,8 @@ Dispatchers live in `application.dispatch`. The controller advice is `applicatio
 
 ## User ID transport
 
-POST and PUT operations receive a required UUID `userId` in the JSON body. Deletion cancellation uses `DELETE /api/users/deletion?id=<uuid>`, without a body. Mappers build commands exclusively from the validated request. Reads receive identifiers through the URL: `GET /api/users/by-id?id=<uuid>` and the verification link `/users/verify?id=<uuid>&code=<code>`. The HTML confirmation form posts `userId` and `code` in its body. Missing or malformed IDs return `400`.
+Lifecycle POST and PUT operations receive the UUID `userId` in the JSON body. Deletion cancellation receives `email` when requested and `email` and `code` when confirmed. Mappers build commands exclusively from the validated request. Reads receive identifiers through the URL: `GET /api/users/by-id?id=<uuid>` and the verification link `/users/verify?id=<uuid>&code=<code>`. The HTML confirmation form posts `userId` and `code` in its body. Missing or malformed IDs return `400`.
 
 ## Cloud and authentication decisions
 
-Email delivery uses SendPulse SMTP and email registration creates `PENDING`. The planned Firebase Authentication integration with Google will create users automatically as `ACTIVE` after identity validation. That authentication integration remains pending. See [Cloud providers and architecture](cloud-platform.md).
+Email delivery uses SendPulse SMTP and email registration creates `PENDING`. The planned Firebase Authentication integration with Google will create users automatically as `ACTIVE` after identity validation. Local login and sessions are described in the [authentication module](authentication.md). See [Cloud providers and architecture](cloud-platform.md).

@@ -8,7 +8,7 @@ Cada caso de uso fica em `apis/users/.../application/features/<feature>/`, com e
 
 O domínio contém as regras de ciclo de vida e de verificação. Features usam portas; adapters de persistência, SMTP SendPulse e geração de códigos implementam essas portas. A pasta `adapters.persistence.r2dbc` contém apenas os detalhes R2DBC usados pelos adapters em `adapters.persistence`. As chamadas R2DBC são reativas e não utilizam scheduler de persistência. O SMTP usa Spring Mail em scheduler limitado próprio, com timeouts configuráveis.
 
-Esta etapa não implementa autenticação, conforme o escopo combinado.
+As rotas de dados de usuários são protegidas pelo [módulo de autenticação](authentication.md), que valida a sessão e a propriedade do recurso.
 
 ## Rotas
 
@@ -25,7 +25,8 @@ Esta etapa não implementa autenticação, conforme o escopo combinado.
 | `POST /api/users/unblock` | `userId` no corpo JSON | `200` ou `404`. |
 | `POST /api/users/deactivate` | `userId` no corpo JSON | `200` ou `404`. |
 | `POST /api/users/deletion` | `userId` no corpo JSON | `202`, agenda exclusão para 30 dias depois. |
-| `DELETE /api/users/deletion?id=...` | UUID na URL | `200`, cancela agendamento e restaura o estado anterior. |
+| `POST /api/users/deletion/cancellation` | E-mail | `202`, solicita código de cancelamento. |
+| `POST /api/users/deletion/cancellation/confirm` | E-mail e código | `204`, cancela agendamento vigente e restaura o estado anterior. |
 | `POST /api/users/email-verifications` | `userId` no corpo JSON | `202`, envia e-mail e retorna apenas `expiresAt`. |
 | `POST /api/users/email-verifications/confirm` | `userId`, `code`, string de oito dígitos | `200`, usuário `ACTIVE`. |
 | `GET /users/verify?id=...&code=...` | Link recebido por e-mail | Formulário HTML de confirmação. Não ativa o usuário. |
@@ -121,8 +122,8 @@ Os dispatchers ficam em `application.dispatch`. O controller advice é `applicat
 
 ## Transporte do ID do usuário
 
-Operações POST e PUT recebem um UUID `userId` obrigatório no corpo JSON. O cancelamento de exclusão usa `DELETE /api/users/deletion?id=<uuid>`, sem corpo. Os mappers constroem comandos exclusivamente a partir da request validada. Consultas recebem identificadores pela URL: `GET /api/users/by-id?id=<uuid>` e o link de verificação `/users/verify?id=<uuid>&code=<code>`. O formulário HTML de confirmação envia `userId` e `code` no corpo. IDs ausentes ou malformados retornam `400`.
+Operações de ciclo de vida POST e PUT recebem o UUID `userId` no corpo JSON. O cancelamento de exclusão recebe `email` na solicitação e `email` e `code` na confirmação. Os mappers constroem comandos exclusivamente a partir da request validada. Consultas recebem identificadores pela URL: `GET /api/users/by-id?id=<uuid>` e o link de verificação `/users/verify?id=<uuid>&code=<code>`. O formulário HTML de confirmação envia `userId` e `code` no corpo. IDs ausentes ou malformados retornam `400`.
 
 ## Decisões de nuvem e autenticação
 
-O envio usa SendPulse SMTP e o cadastro por e-mail cria `PENDING`. A integração planejada de Firebase Authentication com Google criará usuários automaticamente como `ACTIVE` após validar a identidade. Essa integração de autenticação ainda será implementada. Veja [Provedores e arquitetura de nuvem](cloud-platform.md).
+O envio usa SendPulse SMTP e o cadastro por e-mail cria `PENDING`. A integração planejada de Firebase Authentication com Google criará usuários automaticamente como `ACTIVE` após validar a identidade. O login local e as sessões estão descritos no [módulo de autenticação](authentication.md). Veja [Provedores e arquitetura de nuvem](cloud-platform.md).
