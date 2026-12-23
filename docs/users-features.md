@@ -99,3 +99,7 @@ Os dispatchers ficam em `application.dispatch`. O controller advice é `applicat
 ## Transporte do ID do usuário
 
 Operações POST e PUT recebem um UUID `userId` obrigatório no corpo JSON. O cancelamento de exclusão usa `DELETE /api/users/deletion?id=<uuid>`, sem corpo. Os mappers constroem comandos exclusivamente a partir da request validada. Consultas recebem identificadores pela URL: `GET /api/users/by-id?id=<uuid>` e o link de verificação `/users/verify?id=<uuid>&code=<code>`. O formulário HTML de confirmação envia `userId` e `code` no corpo. IDs ausentes ou malformados retornam `400`.
+
+## Decisões de nuvem e autenticação
+
+O envio usa SendPulse SMTP e o cadastro por e-mail cria `PENDING`. A integração planejada de Firebase Authentication com Google criará usuários automaticamente como `ACTIVE` após validar a identidade. Essa integração de autenticação ainda será implementada. Veja [Provedores e arquitetura de nuvem](cloud-platform.md).

@@ -6,7 +6,7 @@
 
 O SimuBank representa um sistema bancário simulado, mas funcional. A organização do código deve permitir desenvolver operações bancárias com regras de negócio explícitas, integrações substituíveis e funcionalidades localizadas em seus próprios pacotes.
 
-Esta arquitetura evolui em etapas. O módulo de usuários utiliza PostgreSQL com Spring Data R2DBC e logs SLF4J + Log4j2, conforme [Persistência e logs de usuários](users-persistence.md). Provedor de pagamento, broker e estratégia de implantação ainda não foram definidos.
+Esta arquitetura evolui em etapas. O módulo de usuários utiliza PostgreSQL com Spring Data R2DBC e logs SLF4J + Log4j2, conforme [Persistência e logs de usuários](users-persistence.md). As escolhas de hospedagem, banco em nuvem, cache, SMTP, observabilidade, mensageria, orquestração, agendamento e autenticação estão registradas em [Provedores e arquitetura de nuvem](cloud-platform.md). A implantação e as integrações serão implementadas em etapas.
 
 ## Estrutura de desenvolvimento
 

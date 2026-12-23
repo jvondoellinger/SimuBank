@@ -22,13 +22,13 @@ public class R2dbcEmailVerificationAdapter implements EmailVerificationRepositor
         this.transactions = transactions;
     }
     @Override public Mono<EmailVerification> findByUserId(UUID id) {
-        return PersistenceOperations.mono(LOG, "VERIFICATION_READ", false,
+        return PersistenceOperations.mono(LOG, PersistenceOperation.VERIFICATION_READ,
                 () -> repository.findById(id).map(EmailVerificationR2dbcMapper::toDomain));
     }
     @Override public Mono<EmailVerification> save(User user, EmailVerification verification) {
-        return PersistenceOperations.mono(LOG, "VERIFICATION_SAVE", true, () -> transactions.save(user, verification));
+        return PersistenceOperations.mono(LOG, PersistenceOperation.VERIFICATION_SAVE, () -> transactions.save(user, verification));
     }
     @Override public Mono<User> complete(User user, EmailVerification verification) {
-        return PersistenceOperations.mono(LOG, "VERIFICATION_COMPLETE", true, () -> transactions.complete(user, verification));
+        return PersistenceOperations.mono(LOG, PersistenceOperation.VERIFICATION_COMPLETE, () -> transactions.complete(user, verification));
     }
 }
