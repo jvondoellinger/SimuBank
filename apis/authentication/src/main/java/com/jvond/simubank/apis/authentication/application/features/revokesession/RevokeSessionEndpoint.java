@@ -17,6 +17,6 @@ public final class RevokeSessionEndpoint {
     }
     @DeleteMapping("/api/authentication/sessions/{id}")
     public Mono<ResponseEntity<Void>> execute(@PathVariable java.util.UUID id, ServerWebExchange exchange) {
-        return http.check(exchange, "revoke").then(commands.handle(new RevokeSessionCommand(http.access(exchange), id))).map(current -> { if (current) http.clear(exchange); return ResponseEntity.noContent().<Void>build(); });
+        return commands.handle(new RevokeSessionCommand(http.access(exchange), id)).map(current -> { if (current) http.clear(exchange); return ResponseEntity.noContent().<Void>build(); });
     }
 }

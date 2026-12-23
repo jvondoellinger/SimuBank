@@ -47,6 +47,20 @@ public final class AuthenticationService {
                 .flatMap(token -> verifyAccount(token).then(sessions.validate(token)).thenReturn(token));
     }
 
+    public Mono<AuthenticationToken> authenticateRefresh(String encoded) {
+        return Mono.fromCallable(() -> codec.decode(encoded, TokenKind.REFRESH))
+                .flatMap(token -> verifyAccount(token).then(sessions.validate(token)).thenReturn(token));
+    }
+
+    public Mono<AuthenticationToken> authenticateForLogout(String access, String refresh) {
+        return authenticate(access).onErrorResume(AuthenticationException.class, error -> {
+            if (error.reason() != EXPIRED_TOKEN && error.reason() != INVALID_TOKEN && error.reason() != TOKEN_REVOKED)
+                return Mono.error(error);
+            return Mono.fromCallable(() -> codec.decode(refresh, TokenKind.REFRESH))
+                    .flatMap(token -> sessions.validate(token).thenReturn(token));
+        });
+    }
+
     public Mono<IssuedTokens> refresh(String encoded) {
         return Mono.fromCallable(() -> codec.decode(encoded, TokenKind.REFRESH)).flatMap(token ->
                 verifyAccount(token).then(Mono.defer(() -> {
@@ -58,12 +72,7 @@ public final class AuthenticationService {
     }
 
     public Mono<Void> logout(String access, String refresh) {
-        return authenticate(access).onErrorResume(AuthenticationException.class, error -> {
-            if (error.reason() != EXPIRED_TOKEN && error.reason() != INVALID_TOKEN && error.reason() != TOKEN_REVOKED)
-                return Mono.error(error);
-            return Mono.fromCallable(() -> codec.decode(refresh, TokenKind.REFRESH))
-                    .flatMap(token -> sessions.validate(token).thenReturn(token));
-        }).flatMap(token -> sessions.revoke(token.userId(), token.sessionId()));
+        return authenticateForLogout(access, refresh).flatMap(token -> sessions.revoke(token.userId(), token.sessionId()));
     }
 
     public Mono<Void> revoke(AuthenticationToken token, UUID sessionId) {

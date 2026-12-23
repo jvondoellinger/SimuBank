@@ -34,7 +34,28 @@ import static org.junit.jupiter.api.Assertions.*;
                 "authentication.http.administrator-ids=00000000-0000-4000-8000-000000000001",
                 "users.deletion.webhook.next-signing-key=integration-next-signing-key",
                 "users.deletion.webhook.url=https://simubank.example.invalid/internal/users/deletions/process"})
+@org.springframework.context.annotation.Import(UsersFeaturesIT.UsersFeatureTestSecurity.class)
 class UsersFeaturesIT {
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
+    static class UsersFeatureTestSecurity {
+        @org.springframework.context.annotation.Bean
+        @org.springframework.core.annotation.Order(-100)
+        org.springframework.security.web.server.SecurityWebFilterChain usersFeatureTestChain(
+                org.springframework.security.config.web.server.ServerHttpSecurity http) {
+            var users = org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers
+                    .pathMatchers("/api/users", "/api/users/**", "/users/verify");
+            org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher featureTest = exchange ->
+                    "true".equals(exchange.getRequest().getHeaders().getFirst("X-Users-Feature-Test"))
+                            ? org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.match()
+                            : org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult.notMatch();
+            return http.securityMatcher(new org.springframework.security.web.server.util.matcher.AndServerWebExchangeMatcher(users, featureTest))
+                    .authorizeExchange(spec -> spec.anyExchange().permitAll())
+                    .csrf(org.springframework.security.config.web.server.ServerHttpSecurity.CsrfSpec::disable)
+                    .httpBasic(org.springframework.security.config.web.server.ServerHttpSecurity.HttpBasicSpec::disable)
+                    .formLogin(org.springframework.security.config.web.server.ServerHttpSecurity.FormLoginSpec::disable)
+                    .build();
+        }
+    }
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
     private static final org.testcontainers.containers.GenericContainer<?> REDIS =
             new org.testcontainers.containers.GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
@@ -63,7 +84,7 @@ class UsersFeaturesIT {
     @AfterAll static void stop() { MAIL.stop(); POSTGRES.stop(); REDIS.stop(); }
     @LocalServerPort int port;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
-    com.jvond.simubank.apis.authentication.application.features.UserAccessFilter userAccessFilter;
+    com.jvond.simubank.shared.identity.CurrentActor currentActor;
     @Autowired UserRepository users;
     @Autowired UserDeletionRepository deletions;
     @Autowired EmailVerificationRepository verifications;
@@ -71,17 +92,39 @@ class UsersFeaturesIT {
     @Autowired com.jvond.simubank.shared.passwords.PasswordHasher passwords;
     private WebTestClient http;
     @BeforeEach void setup() throws Exception {
-        org.mockito.Mockito.when(userAccessFilter.filter(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
-                .thenAnswer(invocation -> {
-                    org.springframework.web.server.ServerWebExchange exchange = invocation.getArgument(0);
-                    org.springframework.web.server.WebFilterChain chain = invocation.getArgument(1);
-                    return chain.filter(exchange);
-                });
+        org.mockito.Mockito.when(currentActor.current()).thenReturn(reactor.core.publisher.Mono.just(
+                new com.jvond.simubank.shared.identity.CurrentActor.Actor(UUID.randomUUID(), true)));
         database.sql("DELETE FROM simubank.users").fetch().rowsUpdated().block();
         MAIL.purgeEmailFromAllMailboxes();
         nextMessage=0;
-        http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).responseTimeout(Duration.ofSeconds(20)).build();
+        http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).defaultHeader("X-Users-Feature-Test","true").responseTimeout(Duration.ofSeconds(20)).build();
     }
+    @Test void productionSecurityAuthenticatesUsersRoutesAndEnforcesOwnership() {
+        UUID ownerId = UUID.randomUUID();
+        UUID otherId = UUID.randomUUID();
+        String email = "owner-security@example.com";
+        createActiveUser(ownerId, email);
+        createActiveUser(otherId, "other-security@example.com");
+        org.mockito.Mockito.when(currentActor.current()).thenAnswer(invocation ->
+                new com.jvond.simubank.apis.authentication.adapters.security.SecurityContextActor().current());
+        var cookies = loginCookies(email);
+        var secured = WebTestClient.bindToServer().baseUrl("http://localhost:"+port)
+                .responseTimeout(Duration.ofSeconds(20)).build();
+        secured.get().uri("/api/users/by-id?id=" + ownerId).exchange().expectStatus().isUnauthorized();
+        secured.get().uri("/api/users/by-id?id=" + ownerId).cookie("__Host-simubank-access", cookies.getFirst())
+                .exchange().expectStatus().isOk();
+        secured.get().uri("/api/users/by-id?id=" + otherId).cookie("__Host-simubank-access", cookies.getFirst())
+                .exchange().expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("ACCESS_DENIED");
+        secured.get().uri("/api/users").cookie("__Host-simubank-access", cookies.getFirst())
+                .exchange().expectStatus().isForbidden();
+        secured.post().uri("/api/users/deletion").header("Origin", "https://test.example")
+                .cookie("__Host-simubank-access", cookies.getFirst()).bodyValue(Map.of("userId",otherId))
+                .exchange().expectStatus().isForbidden();
+        assertEquals(UserStatus.ACTIVE, users.findById(otherId).block().getStatus());
+        secured.post().uri("/api/users/password-recovery").bodyValue(Map.of("email",email))
+                .exchange().expectStatus().isAccepted();
+    }
+
     @Test void authenticationPreservesSharedIdentityContractFailures() {
         String email = "shared-identity@example.com";
         String origin = "https://test.example";
