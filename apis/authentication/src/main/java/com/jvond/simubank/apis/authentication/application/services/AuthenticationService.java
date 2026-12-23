@@ -5,6 +5,7 @@ import com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationEx
 import com.jvond.simubank.apis.authentication.domain.ports.*;
 import com.jvond.simubank.apis.authentication.domain.valueobjects.*;
 import org.springframework.stereotype.Service;
+import com.jvond.simubank.shared.identity.AuthenticationAccounts;
 import reactor.core.publisher.Mono;
 import java.time.Instant;
 import java.util.*;
@@ -33,7 +34,8 @@ public final class AuthenticationService {
     public Mono<IssuedTokens> login(String email, String password) {
         if (email == null || password == null || password.length() > 1024)
             return Mono.error(new AuthenticationException(INVALID_CREDENTIALS));
-        return accounts.verifyCredentials(email, password).flatMap(user -> {
+        return accounts.verifyCredentials(email, password)
+                .switchIfEmpty(Mono.error(new AuthenticationException(INVALID_CREDENTIALS))).flatMap(user -> {
             if (user.emailPending()) return Mono.error(new AuthenticationException(EMAIL_NOT_VERIFIED));
             if (!user.active()) return Mono.error(new AuthenticationException(ACCOUNT_UNAVAILABLE));
             long now = Instant.now().getEpochSecond();

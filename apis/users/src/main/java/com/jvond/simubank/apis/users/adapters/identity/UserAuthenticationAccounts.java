@@ -1,7 +1,8 @@
-package com.jvond.simubank.apis.authentication.adapters.users;
+package com.jvond.simubank.apis.users.adapters.identity;
 
-import com.jvond.simubank.apis.authentication.domain.ports.AuthenticationAccounts;
-import com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException;
+import com.jvond.simubank.shared.identity.AuthenticationAccounts;
+import com.jvond.simubank.shared.identity.AccountRegistrationException;
+import com.jvond.simubank.apis.users.domain.exceptions.UserEmailAlreadyInUseException;
 import com.jvond.simubank.apis.users.application.dispatch.*;
 import com.jvond.simubank.apis.users.application.features.createuser.CreateUserCommand;
 import com.jvond.simubank.apis.users.application.features.finduserbyemail.FindUserByEmailQuery;
@@ -14,7 +15,7 @@ import com.jvond.simubank.shared.passwords.PasswordHasher;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import java.util.*;
-import static com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException.Reason.*;
+
 
 @Component
 public final class UserAuthenticationAccounts implements AuthenticationAccounts {
@@ -33,17 +34,34 @@ public final class UserAuthenticationAccounts implements AuthenticationAccounts 
                 commands.handle(new RequestVerificationCommand(user.getId()))
                         .map(expiry -> new Registration(user.getId(), user.getStatus().name(), true))
                         .onErrorResume(EmailDeliveryException.class, error ->
-                                Mono.just(new Registration(user.getId(), user.getStatus().name(), false))));
+                                Mono.just(new Registration(user.getId(), user.getStatus().name(), false))))
+                .onErrorMap(InvalidUserDataException.class, error ->
+                        new AccountRegistrationException(AccountRegistrationException.Reason.INVALID_DATA, error))
+                .onErrorMap(error -> isConflict(error), error ->
+                        new AccountRegistrationException(AccountRegistrationException.Reason.CONFLICT, error));
     }
 
     @Override public Mono<Account> verifyCredentials(String email, String password) {
         return queries.handle(new FindUserByEmailQuery(email))
                 .onErrorResume(InvalidUserDataException.class, error -> Mono.empty())
-                .flatMap(user -> verifyPassword(user, password).flatMap(matches -> matches
-                        ? Mono.just(account(user)) : Mono.error(new AuthenticationException(INVALID_CREDENTIALS))))
-                .switchIfEmpty(Mono.defer(() -> Mono.using(password::toCharArray, passwords::hash,
-                                raw -> Arrays.fill(raw, (char) 0))
-                        .then(Mono.error(new AuthenticationException(INVALID_CREDENTIALS)))));
+                .map(Optional::of).defaultIfEmpty(Optional.empty())
+                .flatMap(found -> {
+                    if (found.isEmpty()) {
+                        return Mono.using(password::toCharArray, passwords::hash, raw -> Arrays.fill(raw, (char) 0))
+                                .then(Mono.empty());
+                    }
+                    User user = found.orElseThrow();
+                    return verifyPassword(user, password).filter(Boolean::booleanValue).map(accepted -> account(user));
+                });
+    }
+
+    private boolean isConflict(Throwable error) {
+        for (int depth = 0; error != null && depth < 20; depth++, error = error.getCause()) {
+            if (error instanceof UserEmailAlreadyInUseException ||
+                    error instanceof org.springframework.dao.OptimisticLockingFailureException) return true;
+            if (error instanceof io.r2dbc.spi.R2dbcException sql && "23505".equals(sql.getSqlState())) return true;
+        }
+        return false;
     }
 
     @Override public Mono<Account> find(UUID userId) {
