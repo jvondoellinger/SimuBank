@@ -58,6 +58,7 @@ class SpringSecurityRoutesTest {
         http.get().uri("/api/users/by-id").exchange().expectStatus().isUnauthorized()
                 .expectBody().jsonPath("$.code").isEqualTo("INVALID_TOKEN");
         http.get().uri("/api/future-module/data").exchange().expectStatus().isUnauthorized();
+        http.post().uri("/internal/payments/stripe/webhook").bodyValue("{}").exchange().expectStatus().isForbidden();
         http.post().uri("/api/users").header("Origin", ORIGIN).exchange().expectStatus().isUnauthorized();
         http.get().uri("/api/users/email-availability").exchange().expectStatus().isUnauthorized();
     }
@@ -90,11 +91,12 @@ class SpringSecurityRoutesTest {
     @EnableWebFlux
     @Import({AuthenticationSecurityConfiguration.class, AuthenticationCorsConfiguration.class,
             CookieAuthenticationManager.class, CookieAuthenticationConverter.class, SecurityRequestGuard.class,
-            SecurityErrorWriter.class, AuthenticationExceptionHandler.class, Probe.class})
+            SecurityErrorWriter.class, StripeWebhookGuard.class, AuthenticationExceptionHandler.class, Probe.class})
     static class Config {
         @Bean AuthenticationService authentication() { return mock(AuthenticationService.class); }
         @Bean AuthenticationRateLimiter limiter() { return mock(AuthenticationRateLimiter.class); }
         @Bean AuthenticationAdministrators administrators() { return new AuthenticationAdministrators(ADMIN.toString()); }
+        @Bean StripeWebhookVerifier stripeWebhookVerifier() { return new StripeWebhookVerifier("", "", "", Duration.ofMinutes(5)); }
         @Bean ClientAddress addresses() { return new ClientAddress("", "CF-Connecting-IP"); }
         @Bean AuthenticationCookieProperties properties() {
             return new AuthenticationCookieProperties(ACCESS, REFRESH, true, "Lax", List.of(ORIGIN), 20, Duration.ofMinutes(1));
