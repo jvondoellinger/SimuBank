@@ -20,7 +20,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 @Service
-final class ScheduledPaymentService {
+public final class ScheduledPaymentService {
     private static final Logger LOG=LoggerFactory.getLogger(ScheduledPaymentService.class);
     private final ScheduledPaymentRepository schedules;
     private final AccountService accounts;
@@ -37,7 +37,7 @@ final class ScheduledPaymentService {
         this.horizon=horizon;this.timeout=timeout;this.batch=batch;
         if(horizon.isNegative()||horizon.isZero()||timeout.isNegative()||timeout.isZero()||batch<1)throw new IllegalArgumentException("INVALID_SCHEDULE_CONFIGURATION");
     }
-    Mono<ScheduledPayment> create(UUID user,UUID id,Method method,UUID destination,long amount,String description,Instant due){
+    public Mono<ScheduledPayment> create(UUID user,UUID id,Method method,UUID destination,long amount,String description,Instant due){
         return Mono.defer(()->{
             if(due==null)return Mono.error(new IllegalArgumentException("INVALID_SCHEDULE_DATE"));
             ScheduledPayment candidate=new ScheduledPayment(id,user,method,destination,amount,description,due.truncatedTo(ChronoUnit.MICROS),Status.SCHEDULED,null,-1);
@@ -52,9 +52,9 @@ final class ScheduledPaymentService {
         });
     }
     private boolean same(ScheduledPayment a,ScheduledPayment b){return a.userId().equals(b.userId())&&a.method()==b.method()&&Objects.equals(a.destinationAccount(),b.destinationAccount())&&a.amount()==b.amount()&&a.description().equals(b.description())&&a.dueAt().equals(b.dueAt());}
-    Mono<ScheduledPayment> get(UUID user,UUID id){return schedules.get(user,id);}
-    Mono<List<ScheduledPayment>> list(UUID user,int page,int size){if(page<0||size<1||size>100)return Mono.error(new IllegalArgumentException("INVALID_SCHEDULE_PAGE"));return schedules.list(user,size,(long)page*size).collectList();}
-    Mono<Void> cancel(UUID user,UUID id){return schedules.cancel(user,id).flatMap(changed->changed?Mono.empty():Mono.error(new IllegalArgumentException("SCHEDULE_NOT_CANCELABLE")));}
+    public Mono<ScheduledPayment> get(UUID user,UUID id){return schedules.get(user,id);}
+    public Mono<List<ScheduledPayment>> list(UUID user,int page,int size){if(page<0||size<1||size>100)return Mono.error(new IllegalArgumentException("INVALID_SCHEDULE_PAGE"));return schedules.list(user,size,(long)page*size).collectList();}
+    public Mono<Void> cancel(UUID user,UUID id){return schedules.cancel(user,id).flatMap(changed->changed?Mono.empty():Mono.error(new IllegalArgumentException("SCHEDULE_NOT_CANCELABLE")));}
 
     @Scheduled(fixedDelayString="${banking.schedules.worker.interval:1m}") void dispatch(){
         for(int i=0;i<batch;i++){
