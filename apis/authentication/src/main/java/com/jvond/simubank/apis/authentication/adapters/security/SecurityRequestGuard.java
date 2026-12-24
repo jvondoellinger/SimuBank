@@ -23,10 +23,11 @@ public final class SecurityRequestGuard {
     private final AuthenticationRateLimiter limiter;
     private final ClientAddress addresses;
     private final SecurityErrorWriter errors;
+    private final StripeWebhookGuard stripe;
 
     public SecurityRequestGuard(AuthenticationCookieProperties properties, AuthenticationRateLimiter limiter,
-                                ClientAddress addresses, SecurityErrorWriter errors) {
-        this.properties = properties; this.limiter = limiter; this.addresses = addresses; this.errors = errors;
+                                ClientAddress addresses, SecurityErrorWriter errors, StripeWebhookGuard stripe) {
+        this.properties = properties; this.limiter = limiter; this.addresses = addresses; this.errors = errors; this.stripe = stripe;
     }
 
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
@@ -39,6 +40,7 @@ public final class SecurityRequestGuard {
                 .collect(Collectors.joining());
         if (method == HttpMethod.POST && path.equals("/internal/users/deletions/process")) return chain.filter(exchange);
 
+        if (method == HttpMethod.POST && path.equals("/internal/payments/stripe/webhook")) return stripe.filter(exchange, chain);
         boolean code = method == HttpMethod.POST && CODE_ROUTES.contains(path);
         if (!code) {
             String origin = request.getHeaders().getOrigin();
