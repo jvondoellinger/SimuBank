@@ -15,6 +15,8 @@ The API and workers run in the same Docker Web Service. `render.yaml` sets the F
 
 Render probes `/actuator/health/liveness`. Check `/actuator/health` for aggregate dependency status. Verify email, login, sessions, sandbox payments, both jobs, and New Relic telemetry against the public URL before opening registration.
 
+QStash webhooks require a source IP from `QSTASH_WEBHOOK_ALLOWED_CIDRS` and a valid signature. The Blueprint includes the current IPv4 list. Refresh the list from the [official Upstash endpoint](https://api.upstash.com/v2/qstash/ipv4) when addresses change, then verify one delivery per job after deployment.
+
 ```sh
 docker build -t simubank:local .
 ```
