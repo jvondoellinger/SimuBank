@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.clients.application.dispatch;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.clients.application.features.createclient.CreateClientCommand;
 import com.jvond.simubank.apis.clients.application.features.createclient.CreateClientHandler;
@@ -29,7 +30,8 @@ public final class ClientsCommandDispatcher {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new CommandExecutionException("No registered command handler."));
             }
-            return ((CommandHandler<T>) handlers.get(message.getClass())).handle(message);
+            return OperationTelemetry.measure("clients",
+                    message.getClass().getSimpleName(), () -> ((CommandHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.payments.application;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment.*;
@@ -105,7 +106,8 @@ public final class PaymentService {
         return Mono.defer(()->{
             if(!retryPolicy.allows(p,claim.attempts(),Instant.now()))return markReview(claim).thenReturn(true);
             Mono<PaymentStrategy.ProviderResult> provider=p.status()==Status.REFUND_PENDING?stripe.refund(p):strategies.get(p.method()).start(p);
-            return provider.switchIfEmpty(Mono.error(new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE")))
+            return OperationTelemetry.measure("stripe",
+                    p.status()==Status.REFUND_PENDING ? "refund" : "start", () -> provider).switchIfEmpty(Mono.error(new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE")))
                     .flatMap(result->{
                         if(result.status()==Status.REFUND_PENDING)return payments.retry(claim,retry).thenReturn(true);
                         Mono<Optional<String>> actual=p.method().simulatedCard()&&result.status()==Status.SUCCEEDED

@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.authentication.adapters.redis;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.authentication.configs.SessionProperties;
 import com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException;
@@ -64,7 +65,7 @@ public final class RedisSessionRegistry implements SessionRegistry {
     }
 
     private Mono<JsonNode> execute(UUID userId, String operation, Map<String, ?> arguments) {
-        return Mono.defer(() -> {
+        return OperationTelemetry.measure("redis", operation, () -> Mono.defer(() -> {
             String prefix = "simubank:auth:{" + userId + "}:";
             return redis.execute(script, List.of(prefix + "sessions", prefix + "blacklist"),
                             List.of(operation, Long.toString(Instant.now().getEpochSecond()), json.writeValueAsString(arguments)))
@@ -74,6 +75,6 @@ public final class RedisSessionRegistry implements SessionRegistry {
                         return Mono.error(new AuthenticationException(AuthenticationException.Reason.valueOf(status)));
                     });
         }).onErrorMap(error -> !(error instanceof AuthenticationException),
-                error -> new AuthenticationException(AUTHENTICATION_UNAVAILABLE));
+                error -> new AuthenticationException(AUTHENTICATION_UNAVAILABLE)));
     }
 }

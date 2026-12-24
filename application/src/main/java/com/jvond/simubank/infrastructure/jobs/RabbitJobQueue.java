@@ -1,4 +1,5 @@
 package com.jvond.simubank.infrastructure.jobs;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.shared.jobs.JobQueue;
 import com.rabbitmq.client.*;
@@ -48,7 +49,8 @@ final class RabbitJobQueue implements JobQueue {
     @Override public Mono<DrainResult> drain(Kind kind, int limit, IntFunction<Flux<UUID>> eligible,
                                              Function<UUID, Mono<Boolean>> handler) {
         if (limit < 1 || limit > 500) return Mono.error(new IllegalArgumentException("Invalid job batch size."));
-        return Mono.fromCallable(() -> run(kind, limit, eligible, handler)).subscribeOn(worker);
+        return OperationTelemetry.measure("cloudamqp", kind.name(),
+                () -> Mono.fromCallable(() -> run(kind, limit, eligible, handler)).subscribeOn(worker));
     }
 
     private DrainResult run(Kind kind, int limit, IntFunction<Flux<UUID>> eligible,

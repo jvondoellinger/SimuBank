@@ -1,4 +1,6 @@
 package com.jvond.simubank.apis.authentication.adapters.redis;
+
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 import com.jvond.simubank.apis.authentication.configs.AuthenticationCookieProperties;
 import com.jvond.simubank.apis.authentication.domain.exceptions.AuthenticationException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
@@ -18,10 +20,10 @@ public final class AuthenticationRateLimiter {
         this.redis = redis; this.settings = settings;
     }
     public Mono<Void> check(String bucket, String address) {
-        return redis.execute(script, List.of("simubank:auth:rate:" + bucket + ":" + address),
+        return OperationTelemetry.measure("redis", "rate-limit", () -> redis.execute(script, List.of("simubank:auth:rate:" + bucket + ":" + address),
                 List.of(Long.toString(settings.rateWindow().toSeconds()))).single()
                 .onErrorMap(error -> new AuthenticationException(AUTHENTICATION_UNAVAILABLE))
                 .flatMap(count -> count > settings.maxRequests()
-                        ? Mono.error(new AuthenticationException(TOO_MANY_ATTEMPTS)) : Mono.empty());
+                        ? Mono.error(new AuthenticationException(TOO_MANY_ATTEMPTS)) : Mono.empty()));
     }
 }

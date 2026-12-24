@@ -23,7 +23,7 @@ public class AuthenticationSecurityConfiguration {
                                                 SecurityRequestGuard guard, CorsConfigurationSource cors) {
         ServerWebExchangeMatcher publicRoutes = ServerWebExchangeMatchers.matchers(
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.OPTIONS, "/**"),
-                ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/users/verify"),
+                ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/users/verify", "/actuator/health"),
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST,
                         "/api/authentication/login", "/api/users/register", "/internal/users/deletions/process", "/internal/accounts/scheduled-payments/process", "/internal/payments/stripe/webhook"),
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, SecurityRequestGuard.CODE_ROUTES.toArray(String[]::new)));
@@ -48,6 +48,7 @@ public class AuthenticationSecurityConfiguration {
                         .accessDeniedHandler((exchange, error) -> errors.write(exchange, ACCESS_DENIED)))
                 .authorizeExchange(spec -> spec
                         .matchers(publicRoutes).permitAll()
+                        .pathMatchers("/actuator/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.GET, "/api/users", "/api/users/by-email", "/api/authentication/users/*/sessions").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.POST, "/api/users", "/api/users/block", "/api/users/unblock").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.DELETE, "/api/authentication/users/*/sessions/*").hasRole("ADMIN")

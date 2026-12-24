@@ -1,4 +1,6 @@
 package com.jvond.simubank.apis.authentication.application.dispatch;
+
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 import com.jvond.simubank.apis.authentication.application.features.listsessions.*;
 import com.jvond.simubank.apis.authentication.application.features.listusersessions.*;
 import com.jvond.simubank.shared.queries.*;
@@ -19,7 +21,8 @@ public final class AuthenticationQueryDispatcher {
         return Mono.defer(() -> {
             if (operation == null || !handlers.containsKey(operation.getClass()))
                 return Mono.error(new QueryExecutionException("No registered authentication handler."));
-            return ((QueryHandler<T>) handlers.get(operation.getClass())).handle(operation);
+            return OperationTelemetry.measure("authentication",
+                    operation.getClass().getSimpleName(), () -> ((QueryHandler<T>) handlers.get(operation.getClass())).handle(operation));
         });
     }
 }

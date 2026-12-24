@@ -374,6 +374,15 @@ class UsersFeaturesIT {
         createActiveUser(targetId, targetEmail);
         var administrator = loginCookies(administratorEmail);
         var target = loginCookies(targetEmail);
+        http.get().uri("/actuator/health").exchange().expectStatus().isOk().expectHeader().exists("X-Request-Id");
+        http.get().uri("/actuator/metrics").exchange().expectStatus().isUnauthorized();
+        http.get().uri("/actuator/metrics").cookie("__Host-simubank-access",target.getFirst())
+                .exchange().expectStatus().isForbidden();
+        http.get().uri("/actuator/metrics/simubank.operation.duration?tag=component:authentication&tag=operation:LoginCommand")
+                .cookie("__Host-simubank-access",administrator.getFirst()).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.name").isEqualTo("simubank.operation.duration");
+        http.get().uri("/actuator/metrics/http.server.requests").cookie("__Host-simubank-access",administrator.getFirst())
+                .exchange().expectStatus().isOk();
         String route = "/api/authentication/users/" + targetId + "/sessions";
         http.get().uri(route).cookie("__Host-simubank-access",target.getFirst()).exchange()
                 .expectStatus().isForbidden().expectBody().jsonPath("$.code").isEqualTo("ACCESS_DENIED");

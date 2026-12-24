@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.statements.application.dispatch;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.statements.application.features.liststatements.ListStatementsQuery;
 import com.jvond.simubank.apis.statements.application.features.liststatements.ListStatementsHandler;
@@ -25,7 +26,8 @@ public final class StatementsQueryDispatcher {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new QueryExecutionException("No registered query handler."));
             }
-            return ((QueryHandler<T>) handlers.get(message.getClass())).handle(message);
+            return OperationTelemetry.measure("statements",
+                    message.getClass().getSimpleName(), () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

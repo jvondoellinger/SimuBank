@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.clients.application.dispatch;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.clients.application.features.getclient.GetClientQuery;
 import com.jvond.simubank.apis.clients.application.features.getclient.GetClientHandler;
@@ -21,7 +22,8 @@ public final class ClientsQueryDispatcher {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new QueryExecutionException("No registered query handler."));
             }
-            return ((QueryHandler<T>) handlers.get(message.getClass())).handle(message);
+            return OperationTelemetry.measure("clients",
+                    message.getClass().getSimpleName(), () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }
