@@ -2,7 +2,7 @@
 
 ## Identidade e privacidade
 
-A conta de acesso pertence a Users. Clients representa uma pessoa física maior de idade, com CPF único e imutável, nome completo, data de nascimento e endereço brasileiro. Há um cliente por usuário. ViaCEP valida CEP e componentes postais disponibilizados pelo serviço. Número e complemento são declarados pelo cliente. Dados pessoais devem permanecer fora dos logs, eventos de integração e metadados Stripe.
+A conta de acesso pertence a Users. Clients representa uma pessoa física maior de idade, com CPF único e imutável, nome completo, data de nascimento e endereço brasileiro. Há um cliente por usuário. ViaCEP valida CEP e componentes postais disponibilizados pelo serviço. Número e complemento são declarados pelo cliente. CPF, nome, e-mail e endereço devem permanecer fora dos logs, eventos de integração e metadados Stripe. Eventos usam identificadores mínimos vinculados ao titular e, quando necessário para o extrato, a descrição fornecida pelo usuário. O payload fica temporariamente na outbox e é eliminado após a entrega ou na limpeza definitiva.
 
 A alteração cadastral exige um código enviado ao e-mail verificado. Cada desafio é vinculado à solicitação exata e sua versão, expira e limita tentativas. A confirmação exige sessão autenticada.
 

@@ -2,7 +2,7 @@
 
 ## Identity and privacy
 
-Users owns access identity. Clients represents an adult individual, with one client per user, a unique immutable CPF, full name, birth date and Brazilian address. ViaCEP validates postal codes and available postal fields. Building number and complement are self-declared. Personal data must stay out of logs, integration events and Stripe metadata.
+Users owns access identity. Clients represents an adult individual, with one client per user, a unique immutable CPF, full name, birth date and Brazilian address. ViaCEP validates postal codes and available postal fields. Building number and complement are self-declared. CPF, name, email and address must stay out of logs, integration events and Stripe metadata. Events use minimal owner references and the supplied transaction description when needed by statements. The outbox payload is temporary and is erased on delivery or permanent deletion.
 
 Changes require a code delivered to the verified email address. Each challenge is bound to the exact request and version, expires and limits attempts. Confirmation requires an authenticated session.
 
