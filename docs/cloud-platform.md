@@ -97,7 +97,7 @@ Os planos gratuitos serão usados sem adicionar meios de pagamento. Para login s
 Este documento registra a arquitetura e a situação das integrações. O job de exclusão exige configurar o agendamento externo e a URL pública implantada.
 
 - A migração do banco para PostgreSQL/R2DBC foi integrada pelo [PR #23](https://github.com/jvondoellinger/SimuBank/pull/23). A conexão hospedada depende das variáveis do projeto Supabase.
-- O código atual usa **SendPulse SMTP**, integrado pelo [PR #24](https://github.com/jvondoellinger/SimuBank/pull/24), preservando a porta compartilhada `EmailSender`. A adaptação para a API REST do SendPulse e a validação da entrega no Render ainda estão pendentes.
+- O SendPulse oferece o adapter SMTP para desenvolvimento e o adapter REST para Render Free. A entrega hospedada depende das credenciais REST e do remetente verificado.
 - Logs SLF4J + Log4j2 e a preparação do agente New Relic foram integrados pelo [PR #25](https://github.com/jvondoellinger/SimuBank/pull/25), com encaminhamento de logs, métricas de logging e tracing habilitados na configuração. A ingestão hospedada depende da nova licença e de validação conectada; dashboards e alertas ainda serão configurados.
 - A rota de processamento de exclusões valida assinaturas QStash e o prazo de 30 dias. O script de configuração do job prepara o agendamento horário, que depende da URL pública no Render e das credenciais da região do QStash.
 - A integração RabbitMQ dos dois jobs está implementada. A implantação no Render e os agendamentos externos dependem da URL pública e das credenciais do QStash.

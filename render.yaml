@@ -1,0 +1,72 @@
+services:
+  - type: web
+    name: simubank-api
+    runtime: docker
+    plan: free
+    region: ohio
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health/liveness
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DEVELOPER_SUPPORT_ENABLED
+        value: 'false'
+      - key: AUTH_COOKIE_SECURE
+        value: 'true'
+      - key: SENDPULSE_TRANSPORT
+        value: rest
+      - key: NEW_RELIC_APP_NAME
+        value: SimuBank-Production
+      - key: JAVA_TOOL_OPTIONS
+        value: -javaagent:/opt/newrelic/newrelic.jar -Dnewrelic.config.file=/opt/newrelic/newrelic.yml
+      - key: DB_R2DBC_URL
+        sync: false
+      - key: DB_JDBC_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: AUTH_REDIS_URL
+        sync: false
+      - key: AUTH_SIGNING_KEY
+        sync: false
+      - key: AUTH_ENCRYPTION_KEY
+        sync: false
+      - key: AUTH_ALLOWED_ORIGINS
+        sync: false
+      - key: AUTH_TRUSTED_PROXY_CIDRS
+        sync: false
+      - key: PASSWORD_PEPPER
+        sync: false
+      - key: USERS_VERIFICATION_SECRET
+        sync: false
+      - key: USERS_PUBLIC_BASE_URL
+        sync: false
+      - key: SENDPULSE_CLIENT_ID
+        sync: false
+      - key: SENDPULSE_CLIENT_SECRET
+        sync: false
+      - key: SENDPULSE_SENDER_EMAIL
+        sync: false
+      - key: CLOUDAMQP_URL
+        sync: false
+      - key: QSTASH_CURRENT_SIGNING_KEY
+        sync: false
+      - key: QSTASH_NEXT_SIGNING_KEY
+        sync: false
+      - key: QSTASH_DELETION_WEBHOOK_URL
+        sync: false
+      - key: QSTASH_SCHEDULED_PAYMENTS_WEBHOOK_URL
+        sync: false
+      - key: STRIPE_SANDBOX_API_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_CURRENT_KEY
+        sync: false
+      - key: STRIPE_CHECKOUT_SUCCESS_URL
+        sync: false
+      - key: STRIPE_CHECKOUT_CANCEL_URL
+        sync: false
+      - key: NEW_RELIC_LICENSE_KEY
+        sync: false

@@ -1,5 +1,6 @@
 package com.jvond.simubank.shared.configs;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,6 +14,7 @@ import java.nio.charset.StandardCharsets;
  * <p><strong>pt-BR:</strong> Configura SMTP autenticado e workers limitados para o I/O bloqueante de e-mail.</p>
  */
 @Configuration(proxyBeanMethods = false)
+@ConditionalOnProperty(name = "shared.email.sendpulse.transport", havingValue = "smtp", matchIfMissing = true)
 @EnableConfigurationProperties(SendPulseProperties.class)
 public class SendPulseConfiguration {
     @Bean
