@@ -27,6 +27,9 @@ import static org.junit.jupiter.api.Assertions.*;
                 "authentication.signing-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
                 "authentication.encryption-key=AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
                 "authentication.access-lifetime=30s",
+                "banking.schedules.worker.interval=500ms",
+                "authentication.stripe-webhook.current-signing-key=whsec_integration_test_secret",
+                "authentication.stripe-webhook.allowed-ips=127.0.0.1,0:0:0:0:0:0:0:1",
                 "authentication.renew-after=1s",
                 "authentication.sessions.max-active=2",
                 "authentication.http.allowed-origins=https://test.example",
@@ -91,6 +94,7 @@ class UsersFeaturesIT {
     @Autowired UserDeletionRepository deletions;
     @Autowired EmailVerificationRepository verifications;
     @Autowired DatabaseClient database;
+    @Autowired com.jvond.simubank.shared.accounts.AccountLedger ledger;
     @Autowired com.jvond.simubank.shared.passwords.PasswordHasher passwords;
     private WebTestClient http;
     @BeforeEach void setup() throws Exception {
@@ -189,6 +193,91 @@ class UsersFeaturesIT {
                 .expectBody().jsonPath("$.total").isEqualTo(2);
         http.get().uri("/api/statements/"+approved+"/history").cookie("__Host-simubank-access",freshCookie).exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$[0].status").isEqualTo("PENDING").jsonPath("$[3].status").isEqualTo("REFUNDED");
+    }
+
+    @Test void scheduledInternalTransferRunsOnceAndProjectsBothStatements() throws Exception {
+        UUID sender=UUID.randomUUID(),receiver=UUID.randomUUID();String senderEmail="schedule-sender@example.com",receiverEmail="schedule-receiver@example.com";
+        createActiveUser(sender,senderEmail);createActiveUser(receiver,receiverEmail);
+        org.mockito.Mockito.when(currentActor.current()).thenAnswer(invocation->new com.jvond.simubank.apis.authentication.adapters.security.SecurityContextActor().current());
+        org.mockito.Mockito.when(clientAddresses.validate(org.mockito.ArgumentMatchers.any())).thenReturn(reactor.core.publisher.Mono.empty());
+        String senderCookie=loginCookies(senderEmail).getFirst(),receiverCookie=loginCookies(receiverEmail).getFirst();
+        Map<String,String> address=Map.of("postalCode","01001000","street","Praça da Sé","number","102","neighborhood","Sé","city","São Paulo","state","SP");
+        for(var item:List.of(Map.entry(senderCookie,"12345678909"),Map.entry(receiverCookie,"93541134780"))){
+            http.post().uri("/api/clients").cookie("__Host-simubank-access",item.getKey()).header("Origin","https://test.example")
+                    .bodyValue(Map.of("cpf",item.getValue(),"fullName","Schedule Client","birthDate","1990-01-01","address",address)).exchange().expectStatus().isCreated();
+        }
+        for(int i=0;i<35;i++){
+            if(Boolean.TRUE.equals(ledger.hasAccount(sender).block())&&Boolean.TRUE.equals(ledger.hasAccount(receiver).block()))break;
+            Thread.sleep(200);
+        }
+        ledger.apply(sender,UUID.randomUUID(),com.jvond.simubank.shared.accounts.AccountLedger.Operation.DEPOSIT,new com.jvond.simubank.shared.money.Money(2000,"BRL")).block();
+        UUID destination=database.sql("SELECT id FROM simubank.bank_accounts WHERE user_id=:user").bind("user",receiver).map((r,m)->r.get("id",UUID.class)).one().block();
+        UUID id=UUID.randomUUID();String route="/api/accounts/me/scheduled-payments";
+        Map<String,Object> body=Map.of("idempotencyKey",id,"method","INTERNAL_TRANSFER","destinationAccount",destination,"amount",700,"description","Scheduled transfer","dueAt",Instant.now().plusSeconds(3).toString());
+        for(int i=0;i<2;i++)http.post().uri(route).cookie("__Host-simubank-access",senderCookie).header("Origin","https://test.example").bodyValue(body).exchange().expectStatus().isCreated();
+        String status="";
+        for(int i=0;i<60;i++){
+            status=database.sql("SELECT status FROM simubank.scheduled_payments WHERE id=:id").bind("id",id).map((r,m)->r.get("status",String.class)).one().block();
+            if("COMPLETED".equals(status))break;
+            Thread.sleep(200);
+        }
+        assertEquals("COMPLETED",status);
+        assertEquals(1300L,database.sql("SELECT balance FROM simubank.bank_accounts WHERE user_id=:user").bind("user",sender).map((r,m)->r.get("balance",Long.class)).one().block());
+        assertEquals(700L,database.sql("SELECT balance FROM simubank.bank_accounts WHERE user_id=:user").bind("user",receiver).map((r,m)->r.get("balance",Long.class)).one().block());
+        for(int i=0;i<30;i++){
+            Long count=database.sql("SELECT count(*) AS total FROM simubank.statement_entries WHERE reference_id=:id").bind("id",id).map((r,m)->r.get("total",Long.class)).one().block();
+            if(count==2L)break;
+            Thread.sleep(200);
+        }
+        http.get().uri("/api/statements").cookie("__Host-simubank-access",senderCookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.items[0].direction").isEqualTo("OUT");
+        http.get().uri("/api/statements").cookie("__Host-simubank-access",receiverCookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.items[0].direction").isEqualTo("IN");
+        UUID canceled=UUID.randomUUID();
+        http.post().uri(route).cookie("__Host-simubank-access",senderCookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("idempotencyKey",canceled,"method","INTERNAL_TRANSFER","destinationAccount",destination,"amount",100,"description","Cancel test","dueAt",Instant.now().plusSeconds(60).toString()))
+                .exchange().expectStatus().isCreated();
+        http.delete().uri(route+"/"+canceled).cookie("__Host-simubank-access",senderCookie).header("Origin","https://test.example").exchange().expectStatus().isNoContent();
+        http.get().uri(route+"/"+canceled).cookie("__Host-simubank-access",senderCookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.status").isEqualTo("CANCELED");
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="STRIPE_SANDBOX_API_KEY",matches="(?:sk|rk)_test_.+")
+    void scheduledPixRequiresCheckoutAndVerifiedExpiryReleasesVirtualFunds() throws Exception {
+        UUID owner=UUID.randomUUID();String email="scheduled-pix@example.com";createActiveUser(owner,email);
+        org.mockito.Mockito.when(currentActor.current()).thenReturn(reactor.core.publisher.Mono.just(new com.jvond.simubank.shared.identity.CurrentActor.Actor(owner,false)));
+        org.mockito.Mockito.when(clientAddresses.validate(org.mockito.ArgumentMatchers.any())).thenReturn(reactor.core.publisher.Mono.empty());
+        String cookie=loginCookies(email).getFirst();Map<String,String> address=Map.of("postalCode","01001000","street","Praça da Sé","number","103","neighborhood","Sé","city","São Paulo","state","SP");
+        http.post().uri("/api/clients").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("cpf","39053344705","fullName","Scheduled Pix Client","birthDate","1990-01-01","address",address)).exchange().expectStatus().isCreated();
+        for(int i=0;i<35;i++){if(Boolean.TRUE.equals(ledger.hasAccount(owner).block()))break;Thread.sleep(200);}
+        ledger.apply(owner,UUID.randomUUID(),com.jvond.simubank.shared.accounts.AccountLedger.Operation.DEPOSIT,new com.jvond.simubank.shared.money.Money(2000,"BRL")).block();
+        UUID id=UUID.randomUUID();String route="/api/accounts/me/scheduled-payments";
+        http.post().uri(route).cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("idempotencyKey",id,"method","PIX","amount",1000,"description","Scheduled Pix sandbox","dueAt",Instant.now().plusSeconds(2).toString())).exchange().expectStatus().isCreated();
+        String status="";
+        for(int i=0;i<80;i++){
+            status=database.sql("SELECT status FROM simubank.scheduled_payments WHERE id=:id").bind("id",id).map((r,m)->r.get("status",String.class)).one().block();
+            if("WAITING_ACTION".equals(status))break;Thread.sleep(250);
+        }
+        assertEquals("WAITING_ACTION",status);
+        assertEquals(1000L,database.sql("SELECT reserved FROM simubank.bank_accounts WHERE user_id=:user").bind("user",owner).map((r,m)->r.get("reserved",Long.class)).one().block());
+        String sessionId=database.sql("SELECT session_id FROM simubank.payments WHERE id=:id").bind("id",id).map((r,m)->r.get("session_id",String.class)).one().block();
+        String key=System.getenv("STRIPE_SANDBOX_API_KEY");assertTrue(key.startsWith("sk_test_")||key.startsWith("rk_test_"));
+        var request=java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://api.stripe.com/v1/checkout/sessions/"+sessionId+"/expire"))
+                .header("Authorization","Bearer "+key).header("Stripe-Version","2026-12-16.endive").POST(java.net.http.HttpRequest.BodyPublishers.noBody()).build();
+        var expired=java.net.http.HttpClient.newHttpClient().send(request,java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(200,expired.statusCode());var mapper=tools.jackson.databind.json.JsonMapper.builder().build();var checkout=mapper.readTree(expired.body());
+        assertFalse(checkout.path("livemode").asBoolean(true));assertEquals("expired",checkout.path("status").asText());
+        var event=mapper.createObjectNode();event.put("id","evt_"+UUID.randomUUID());event.put("type","checkout.session.expired");event.put("livemode",false);event.putObject("data").set("object",checkout);
+        String raw=mapper.writeValueAsString(event);long timestamp=Instant.now().getEpochSecond();
+        var mac=javax.crypto.Mac.getInstance("HmacSHA256");mac.init(new javax.crypto.spec.SecretKeySpec("whsec_integration_test_secret".getBytes(StandardCharsets.UTF_8),"HmacSHA256"));
+        String signature="t="+timestamp+",v1="+HexFormat.of().formatHex(mac.doFinal((timestamp+"."+raw).getBytes(StandardCharsets.UTF_8)));
+        http.post().uri("/internal/payments/stripe/webhook").contentType(org.springframework.http.MediaType.APPLICATION_JSON).bodyValue(raw).exchange().expectStatus().isForbidden();
+        for(int i=0;i<2;i++)http.post().uri("/internal/payments/stripe/webhook").contentType(org.springframework.http.MediaType.APPLICATION_JSON).header("Stripe-Signature",signature).bodyValue(raw).exchange().expectStatus().isNoContent();
+        for(int i=0;i<30;i++){
+            status=database.sql("SELECT status FROM simubank.scheduled_payments WHERE id=:id").bind("id",id).map((r,m)->r.get("status",String.class)).one().block();
+            if("FAILED".equals(status))break;Thread.sleep(200);
+        }
+        assertEquals("FAILED",status);assertEquals(0L,database.sql("SELECT reserved FROM simubank.bank_accounts WHERE user_id=:user").bind("user",owner).map((r,m)->r.get("reserved",Long.class)).one().block());
     }
 
     @Test void productionSecurityAuthenticatesUsersRoutesAndEnforcesOwnership() {
