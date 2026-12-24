@@ -12,7 +12,9 @@ Articles 6, 12, 15, 16 and 18 of the [LGPD](https://planalto.gov.br/ccivil_03/_a
 
 Articles 1 and 67 of [BCB Circular 3,978/2020](https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50905/Circ_3978_v5_L.pdf) establish a minimum ten-year retention period for specified records of institutions authorized to operate by the Central Bank of Brazil. The current scope is a virtual-balance simulator with test-mode payments. Sector-specific obligations must be reassessed if the operating model changes.
 
-After permanent deletion, the implementation plan requires:
+Article 15 of the [Brazilian Civil Rights Framework for the Internet](https://planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l12965.htm) requires six months of access-log retention for qualifying application providers operating as legal entities in an organized, professional and economic activity. Applicability depends on the SimuBank operating model, including real developer support. Mandatory access logs need dedicated purpose, access controls and retention.
+
+After permanent deletion, the banking flow requires:
 
 - Revoke sessions and erase client data, CPF, addresses without other owners and verification challenges.
 - Close the virtual account, cancel scheduled payments and prevent new transactions.
@@ -72,7 +74,7 @@ Money inputs and outputs use BRL minor units. Authenticated writes require the s
 
 Payment creation, transfers and schedules require a UUID idempotency reference. Reusing it with different parameters conflicts. Scheduled internal transfers execute automatically when due. Stripe payments initiate when due, and Pix and other methods that require user action return a Checkout URL and await provider confirmation.
 
-The queried Brazilian sandbox offers card, Pix and Apple Pay. Boleto and Google Pay are configurable strategies disabled until enabled in the Dashboard. Wallet availability also depends on the customer's browser. The actual confirmed method is recorded. Other methods must be eligible for BRL and enabled for the account. Boleto refunds are unavailable through Stripe's regular card/Pix refund API. Developer support uses a separate Payment Link.
+The queried Brazilian sandbox offers credit cards, debit cards, Pix and Apple Pay. `DYNAMIC_CHECKOUT` discovers other eligible non-card methods enabled for BRL. The roulette applies to `CARD`, `CREDIT_CARD` and `DEBIT_CARD` strategies using the same per-account pair. Digital wallets use test-mode Checkout and depend on device and method eligibility. Boleto and Google Pay are configurable strategies disabled until enabled in the Dashboard. Wallet availability also depends on the customer's browser. The actual confirmed method is recorded. Other methods must be eligible for BRL and enabled for the account. Boleto refunds are unavailable through Stripe's regular card/Pix refund API. Developer support uses a separate Payment Link.
 
 Principal settings in `application.properties` include `banking.clients.*`, `banking.events.*`, `banking.payments.stripe.*` (`STRIPE_SANDBOX_API_KEY`, API version, timeout, checkout URLs), `banking.payments.methods.*`, `banking.payments.roulette.*`, `banking.payments.worker.*`, `banking.schedules.*`, `banking.support.*` and `authentication.stripe-webhook.*` (signing keys, allowed IPs, timestamp tolerance and request size limit).
 

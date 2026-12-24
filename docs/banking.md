@@ -12,7 +12,9 @@ Os arts. 6, 15, 16 e 18 da [LGPD](https://planalto.gov.br/ccivil_03/_ato2015-201
 
 A [Circular BCB 3.978/2020](https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50905/Circ_3978_v5_L.pdf), arts. 1 e 67, estabelece retenção mínima de dez anos para determinados registros de instituições autorizadas a funcionar pelo Banco Central. O escopo atual é um simulador de saldo virtual e pagamentos em ambiente de teste. A aplicação de obrigações setoriais deve ser reavaliada se o modelo operacional mudar.
 
-Após a exclusão definitiva, o plano de implementação prevê:
+O art. 15 do [Marco Civil da Internet](https://planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l12965.htm) prevê guarda de registros de acesso a aplicações por seis meses para provedores que sejam pessoas jurídicas e exerçam a atividade organizada, profissional e com fins econômicos. Essa avaliação depende do modelo de operação do SimuBank, inclusive eventual colaboração real. Registros de acesso sujeitos à guarda obrigatória devem ter finalidade, controle de acesso e prazo próprios.
+
+Após a exclusão definitiva, o fluxo bancário prevê:
 
 - Revogar sessões e apagar cadastro, CPF, endereço sem outros titulares e desafios de confirmação.
 - Encerrar a conta virtual, cancelar agendamentos e impedir novas operações.
@@ -71,7 +73,7 @@ Todos os valores de entrada e saída monetários usam centavos de BRL. As opera�
 
 O identificador de idempotência é um UUID enviado na operação de criar pagamento, transferir ou agendar. O mesmo identificador com dados diferentes gera conflito. Transferências internas são lançadas automaticamente na data programada. Pagamentos agendados via Stripe são iniciados quando vencem. Pix e outros meios que exigem ação retornam uma URL de Checkout e aguardam a confirmação do provedor.
 
-O sandbox brasileiro consultado oferece cartão, Pix e Apple Pay. Boleto e Google Pay estão implementados como estratégias configuráveis e permanecem desabilitados até a habilitação no Dashboard. A disponibilidade de carteiras digitais depende também do navegador. A API registra a modalidade efetiva confirmada pelo Stripe. Outros métodos de pagamento precisam ser elegíveis para BRL e habilitados na conta, conforme a integração e o país. A Stripe não oferece estorno de boleto pela mesma API de estornos usada para cartão e Pix. O botão de colaboração real usa um Payment Link separado.
+O sandbox brasileiro consultado oferece crédito, débito, Pix e Apple Pay. `DYNAMIC_CHECKOUT` permite descobrir modalidades adicionais não cartão, elegíveis para BRL e habilitadas pelo Stripe. A roleta se aplica às estratégias `CARD`, `CREDIT_CARD` e `DEBIT_CARD`, compartilhando o mesmo par por conta. Carteiras digitais usam Checkout de teste e dependem da seleção e elegibilidade do dispositivo. Boleto e Google Pay estão implementados como estratégias configuráveis e permanecem desabilitados até a habilitação no Dashboard. A disponibilidade de carteiras digitais depende também do navegador. A API registra a modalidade efetiva confirmada pelo Stripe. Outros métodos de pagamento precisam ser elegíveis para BRL e habilitados na conta, conforme a integração e o país. A Stripe não oferece estorno de boleto pela mesma API de estornos usada para cartão e Pix. O botão de colaboração real usa um Payment Link separado.
 
 Configurações principais em `application.properties`:
 
