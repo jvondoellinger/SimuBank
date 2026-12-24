@@ -16,7 +16,11 @@ class ProcessDeletionsHandlerTest {
         when(port.deleteIfDue(a)).thenReturn(Mono.just(true));
         when(port.deleteIfDue(b)).thenReturn(Mono.error(new RuntimeException("database unavailable")));
         when(port.deleteIfDue(c)).thenReturn(Mono.just(false));
-        StepVerifier.create(new ProcessDeletionsHandler(port).handle(new ProcessDeletionsCommand(3)))
+        var events = mock(com.jvond.simubank.shared.events.DomainEvents.class);
+        when(events.publish(any())).thenReturn(Mono.empty());
+        var transactions = mock(org.springframework.transaction.reactive.TransactionalOperator.class);
+        when(transactions.transactional(org.mockito.ArgumentMatchers.<Mono<Boolean>>any())).thenAnswer(invocation -> invocation.getArgument(0));
+        StepVerifier.create(new ProcessDeletionsHandler(port, events, transactions).handle(new ProcessDeletionsCommand(3)))
             .assertNext(result -> { assertEquals(3,result.scanned()); assertEquals(1,result.deleted());
                 assertEquals(1,result.failed());assertEquals(1,result.skipped());assertTrue(result.batchLimitReached()); })
             .verifyComplete();
