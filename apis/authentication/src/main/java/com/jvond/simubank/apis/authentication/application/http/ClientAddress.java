@@ -8,6 +8,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Predicate;
 
 @Component
 public final class ClientAddress {
@@ -16,8 +17,7 @@ public final class ClientAddress {
 
     public ClientAddress(@Value("${authentication.http.trusted-proxy-cidrs:}") String cidrs,
                          @Value("${authentication.http.trusted-client-ip-header:CF-Connecting-IP}") String trustedHeader) {
-        this.trustedProxies = Arrays.stream(cidrs.split(",")).map(String::strip).filter(value -> !value.isEmpty())
-                .map(Network::parse).toList();
+        this.trustedProxies = parseNetworks(cidrs);
         if (!trustedHeader.matches("[A-Za-z0-9-]+")) throw new IllegalArgumentException("Invalid trusted client IP header.");
         this.trustedHeader = trustedHeader;
     }
@@ -38,6 +38,19 @@ public final class ClientAddress {
         }
     }
 
+    public static Predicate<String> matchesAnyNetwork(String cidrs) {
+        List<Network> networks = parseNetworks(cidrs);
+        return value -> {
+            byte[] address = numericAddress(value);
+            return address != null && networks.stream().anyMatch(network -> network.contains(address));
+        };
+    }
+
+    private static List<Network> parseNetworks(String cidrs) {
+        return Arrays.stream(cidrs.split(",", -1)).map(String::strip).filter(value -> !value.isEmpty())
+                .map(Network::parse).toList();
+    }
+
     private static byte[] numericAddress(String value) {
         if (!NetUtil.isValidIpV4Address(value) && !NetUtil.isValidIpV6Address(value)) return null;
         if (value.contains("%") || value.contains("[") || value.contains("]")) return null;
@@ -47,11 +60,11 @@ public final class ClientAddress {
     private record Network(byte[] address, int prefix) {
         private static Network parse(String cidr) {
             String[] parts = cidr.split("/", -1);
-            if (parts.length != 2) throw new IllegalArgumentException("Trusted proxy requires a CIDR.");
+            if (parts.length != 2) throw new IllegalArgumentException("Expected an IP address and CIDR prefix.");
             byte[] address = numericAddress(parts[0]);
             int prefix = Integer.parseInt(parts[1]);
             if (address == null || prefix <= 0 || prefix > address.length * 8)
-                throw new IllegalArgumentException("Invalid trusted proxy CIDR.");
+                throw new IllegalArgumentException("Invalid CIDR block.");
             return new Network(address, prefix);
         }
 

@@ -15,6 +15,8 @@ A API e os workers são executados no mesmo Web Service Docker. `render.yaml` de
 
 O Render verifica `/actuator/health/liveness`. Consulte `/actuator/health` para validar o estado agregado das dependências e use o painel New Relic para conferir transações e logs. Antes de liberar cadastros, valide entrega de e-mail, login, sessão, pagamento sandbox e ambos os jobs na URL pública.
 
+Os webhooks do QStash exigem um IP de saída da lista `QSTASH_WEBHOOK_ALLOWED_CIDRS` e uma assinatura válida. O Blueprint contém a lista IPv4 atual. Atualize-a pelo [endpoint oficial da Upstash](https://api.upstash.com/v2/qstash/ipv4) quando os endereços mudarem e valide uma entrega de cada job após o deploy.
+
 ```sh
 docker build -t simubank:local .
 ```
