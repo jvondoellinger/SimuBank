@@ -23,7 +23,7 @@ public class AuthenticationSecurityConfiguration {
                                                 SecurityRequestGuard guard, CorsConfigurationSource cors) {
         ServerWebExchangeMatcher publicRoutes = ServerWebExchangeMatchers.matchers(
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.OPTIONS, "/**"),
-                ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/users/verify", "/actuator/health"),
+                ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/users/verify", "/actuator/health", "/actuator/health/liveness"),
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST,
                         "/api/authentication/login", "/api/users/register", "/internal/users/deletions/process", "/internal/accounts/scheduled-payments/process", "/internal/payments/stripe/webhook"),
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, SecurityRequestGuard.CODE_ROUTES.toArray(String[]::new)));

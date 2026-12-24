@@ -56,7 +56,7 @@ The Web Service spins down after 15 minutes without inbound traffic and may take
 
 Both jobs use the RabbitMQ Java client over AMQPS, with a durable queue per job and an invalid-message queue (`.dead`). QStash wakes the API over HTTPS. The worker queries due records in PostgreSQL, publishes UUIDs only, and drains the queue using publisher confirms and acknowledgments after the transaction. Transient failures are requeued at the end of the batch. Processing uses Java 21 virtual threads with configurable batch and time limits. The transactional outbox continues to deliver internal domain events.
 
-Render Free Web Services block SMTP ports 25, 465, and 587. The current SendPulse adapter uses SMTP and requires an HTTP implementation using the same provider's REST API before deploying the email flow. The shared `EmailSender` port remains the contract. See [Render SMTP restrictions](https://render.com/docs/outbound-connections#blocked-ports) and [SendPulse transactional API](https://sendpulse.com/integrations/api/smtp).
+Render Free Web Services block SMTP ports. Use the SendPulse REST adapter configured in the [deployment guide](deploy-render.md).
 
 To manage the services from Codex, use the [official Render MCP server](https://render.com/docs/mcp-server) with OAuth and the [official CloudAMQP CLI](https://github.com/cloudamqp/cli) with a Customer API key. The [rabbitmqadmin CLI](https://www.rabbitmq.com/docs/management-cli) can manage queues, exchanges, and bindings through the broker's HTTPS API with its own credentials. Keys stay outside the repository.
 
@@ -97,7 +97,7 @@ Free plans will be used without adding payment methods. For social sign-in, Fire
 This document records the architecture and integration status. The deletion job requires configuration of its external schedule and deployed public URL.
 
 - PostgreSQL/R2DBC migration was integrated through [PR #23](https://github.com/jvondoellinger/SimuBank/pull/23). Hosted connectivity requires the Supabase project's environment settings.
-- Current email code uses **SendPulse SMTP**, integrated through [PR #24](https://github.com/jvondoellinger/SimuBank/pull/24), preserving the shared `EmailSender` port. Adapting the SendPulse adapter to the REST API and validating delivery on Render remain pending.
+- SendPulse has an SMTP adapter for local development and a REST adapter for Render Free. Hosted delivery requires REST credentials and a verified sender.
 - SLF4J + Log4j2 logging and New Relic agent setup were integrated through [PR #25](https://github.com/jvondoellinger/SimuBank/pull/25), with log forwarding, logging metrics, and tracing enabled in configuration. Hosted ingestion requires the rotated license and connected validation; dashboards and alerts remain to be configured.
 - The deletion processing endpoint validates QStash signatures and the 30-day deadline. The job setup script prepares the hourly schedule, which depends on the public Render URL and regional QStash credentials.
 - RabbitMQ integration for both jobs is implemented. Render deployment and external schedules require a public URL and QStash credentials.

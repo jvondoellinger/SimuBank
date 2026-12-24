@@ -8,6 +8,7 @@ import com.jvond.simubank.shared.exceptions.EmailDeliveryException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
@@ -23,6 +24,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p><strong>pt-BR:</strong> Envia e-mail independente de provedor pelo SMTP autenticado do SendPulse.</p>
  */
 @Component
+@ConditionalOnProperty(name = "shared.email.sendpulse.transport", havingValue = "smtp", matchIfMissing = true)
 public final class SendPulseEmailSender implements EmailSender {
     private static final Logger LOG = LoggerFactory.getLogger(SendPulseEmailSender.class);
     private final SendPulseProperties settings;
@@ -49,7 +51,7 @@ public final class SendPulseEmailSender implements EmailSender {
                     helper.setFrom(settings.sender());
                     helper.setTo(message.recipient());
                     helper.setSubject(message.subject());
-                    helper.setText(text(message), html(message));
+                    helper.setText(EmailContent.text(message), EmailContent.html(message));
                     sender.send(mime);
                     return null;
                 } catch (Exception error) {
@@ -72,26 +74,4 @@ public final class SendPulseEmailSender implements EmailSender {
                     });
         }));
     }
-
-    private static String text(EmailMessage message) {
-        String text = message.body();
-        if (message.actionUrl() != null) { text += "\n\n" + message.actionText() + ": " + message.actionUrl(); }
-        if (message.applicationUrl() != null) { text += "\n\n" + message.applicationUrl(); }
-        return text;
-    }
-
-    private static String html(EmailMessage message) {
-        String html = "<!doctype html><html lang=\"en-US\"><body><h1>" + escape(message.subject())
-                + "</h1><p>" + escape(message.body()).replace("\n", "<br>") + "</p>";
-        if (message.actionUrl() != null) {
-            html += "<p><a href=\"" + escape(message.actionUrl().toString()) + "\">" + escape(message.actionText()) + "</a></p>";
-        }
-        if (message.applicationUrl() != null) {
-            html += "<p><a href=\"" + escape(message.applicationUrl().toString()) + "\">Application</a></p>";
-        }
-        return html + "</body></html>";
-    }
-
-    private static String escape(String value) { return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-            .replace("\"", "&quot;").replace("'", "&#39;"); }
 }
