@@ -3,6 +3,7 @@ package com.jvond.simubank.apis.payments.application;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment.*;
 import com.jvond.simubank.apis.payments.domain.ports.*;
+import com.jvond.simubank.apis.payments.domain.valueobjects.ProviderRetryPolicy;
 import com.jvond.simubank.shared.accounts.AccountLedger;
 import com.jvond.simubank.shared.accounts.AccountLedger.Operation;
 import com.jvond.simubank.shared.events.*;
@@ -38,7 +39,8 @@ public final class PaymentService {
     private final SecureRandom random=new SecureRandom();
     private final long minimum,maximum;
     private final Duration lease,retry,timeout;
-    private final int maxAttempts,batchSize;
+    private final int batchSize;
+    private final ProviderRetryPolicy retryPolicy;
 
     PaymentService(PaymentRepository payments,AccountLedger ledger,DomainEvents events,PaymentProvider stripe,
                    ReactiveTransactionManager manager,List<PaymentStrategy> strategies,UserLifecycleLock lifecycle,AccountIdentityLookup identities,
@@ -48,10 +50,11 @@ public final class PaymentService {
                    @Value("${banking.payments.worker.retry:15s}") Duration retry,
                    @Value("${banking.payments.worker.timeout:45s}") Duration timeout,
                    @Value("${banking.payments.worker.max-attempts:20}") int maxAttempts,
+                   @Value("${banking.payments.worker.max-retry-age:20h}") Duration maxRetryAge,
                    @Value("${banking.payments.worker.batch-size:10}") int batchSize){
         this.payments=payments;this.ledger=ledger;this.events=events;this.stripe=stripe;this.tx=TransactionalOperator.create(manager);this.lifecycle=lifecycle;this.identities=identities;
         this.strategies=strategies.stream().collect(Collectors.toUnmodifiableMap(PaymentStrategy::method,Function.identity()));
-        this.minimum=minimum;this.maximum=maximum;this.lease=lease;this.retry=retry;this.timeout=timeout;this.maxAttempts=maxAttempts;this.batchSize=batchSize;
+        this.minimum=minimum;this.maximum=maximum;this.lease=lease;this.retry=retry;this.timeout=timeout;this.retryPolicy=new ProviderRetryPolicy(maxAttempts,maxRetryAge);this.batchSize=batchSize;
         if(minimum<1||maximum<minimum||lease.compareTo(timeout)<=0||maxAttempts<1||batchSize<1||retry.isNegative()||retry.isZero())
             throw new IllegalArgumentException("INVALID_PAYMENT_CONFIGURATION");
     }
@@ -97,7 +100,7 @@ public final class PaymentService {
             try{
                 Payment p=claim.payment();
                 LOG.info("Payment worker started id={} status={} attempt={}",p.id(),p.status(),claim.attempts());
-                if(claim.attempts()>maxAttempts){markReview(claim).block(timeout);continue;}
+                if(!retryPolicy.allows(p,claim.attempts(),Instant.now())){markReview(claim).block(timeout);continue;}
                 PaymentStrategy.ProviderResult result=(p.status()==Status.REFUND_PENDING?stripe.refund(p):strategies.get(p.method()).start(p)).block(timeout);
                 if(result==null)throw new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE");
                 if(result.status()==Status.REFUND_PENDING){payments.retry(claim,retry).block(timeout);continue;}
@@ -150,7 +153,7 @@ public final class PaymentService {
             throw new IllegalArgumentException("STRIPE_SETTLEMENT_DETAILS_REQUIRED");
     }
 
-    private Mono<Payment> markReview(PaymentRepository.Claim claim){return tx.transactional(payments.lock(claim.payment().id()).filter(p->p.version()==claim.payment().version())
+    private Mono<Payment> markReview(PaymentRepository.Claim claim){return tx.transactional(lifecycle.acquire(claim.payment().userId()).then(identities.find(claim.payment().userId())).flatMap(owner->payments.lock(claim.payment().id())).filter(p->p.version()==claim.payment().version())
             .flatMap(p->change(p,Status.REVIEW_REQUIRED,p.actualMethod(),p.intentId(),p.sessionId(),null,p.refundedAmount())));}
 
     private Mono<Payment> applyProviderResult(Payment p,PaymentStrategy.ProviderResult result,String confirmedMethod){
