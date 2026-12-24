@@ -19,6 +19,7 @@
 		<module>apis/users</module>
 		<module>apis/authentication</module>
 		<module>apis/clients</module>
+		<module>apis/accounts</module>
 		<module>application</module>
 	</modules>
 	<url/>
