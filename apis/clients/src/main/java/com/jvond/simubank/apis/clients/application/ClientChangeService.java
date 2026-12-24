@@ -19,7 +19,7 @@ import java.time.*;
 import java.util.UUID;
 
 @Service
-final class ClientChangeService {
+public final class ClientChangeService {
     private final ClientRepository clients;
     private final ClientChangeRepository changes;
     private final AddressValidator validator;
@@ -47,7 +47,7 @@ final class ClientChangeService {
             throw new IllegalArgumentException("INVALID_CLIENT_VERIFICATION_CONFIGURATION");
     }
 
-    Mono<UUID> request(UUID userId,ClientChange requested) {
+    public Mono<UUID> request(UUID userId,ClientChange requested) {
         return clients.findByUser(userId).switchIfEmpty(Mono.error(new IllegalArgumentException("CLIENT_NOT_FOUND")))
                 .flatMap(current -> {
                     Client proposed=new Client(current.id(),userId,current.cpf(),requested.fullName()==null?current.fullName():requested.fullName(),
@@ -69,7 +69,7 @@ final class ClientChangeService {
                 });
     }
 
-    Mono<Void> confirm(UUID userId,UUID requestId,String code) {
+    public Mono<Void> confirm(UUID userId,UUID requestId,String code) {
         return tx.transactional(lifecycle.acquire(userId).then(changes.lock(userId,requestId)).flatMap(pending -> {
             if (pending.expiresAt().isBefore(Instant.now())) return changes.remove(requestId).thenReturn("CLIENT_CODE_EXPIRED");
             if (pending.attempts()>=maxAttempts) return Mono.just("CLIENT_CODE_ATTEMPTS_EXCEEDED");
