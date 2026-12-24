@@ -131,6 +131,55 @@ class UsersFeaturesIT {
                 .map((row,metadata)->row.get("total",Long.class)).one().block());
     }
 
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named="STRIPE_SANDBOX_API_KEY",matches="(?:sk|rk)_test_.+")
+    void sandboxCardPairAndRefundUpdateTheVirtualLedger() throws Exception {
+        UUID owner=UUID.randomUUID();String email="payments-sandbox@example.com";
+        createActiveUser(owner,email);
+        org.mockito.Mockito.when(currentActor.current()).thenReturn(reactor.core.publisher.Mono.just(
+                new com.jvond.simubank.shared.identity.CurrentActor.Actor(owner,false)));
+        org.mockito.Mockito.when(clientAddresses.validate(org.mockito.ArgumentMatchers.any())).thenReturn(reactor.core.publisher.Mono.empty());
+        String cookie=loginCookies(email).getFirst();
+        Map<String,String> address=Map.of("postalCode","01001000","street","Praça da Sé","number","101","neighborhood","Sé","city","São Paulo","state","SP");
+        http.post().uri("/api/clients").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("cpf","11144477735","fullName","Sandbox Client","birthDate","1990-01-01","address",address))
+                .exchange().expectStatus().isCreated();
+        for(int i=0;i<30;i++){
+            long count=database.sql("SELECT count(*) AS total FROM simubank.bank_accounts WHERE user_id=:id").bind("id",owner).map((r,m)->r.get("total",Long.class)).one().block();
+            if(count==1)break;
+            Thread.sleep(200);
+        }
+        http.get().uri("/api/accounts/me").cookie("__Host-simubank-access",cookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.balance").isEqualTo(0);
+        UUID first=UUID.randomUUID(),second=UUID.randomUUID();
+        for(UUID id:List.of(first,second)){
+            http.post().uri("/api/payments").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
+                    .bodyValue(Map.of("idempotencyKey",id,"method","CARD","direction","DEPOSIT","amount",1000,"description","Sandbox test"))
+                    .exchange().expectStatus().isAccepted();
+        }
+        Map<UUID,String> settled=new HashMap<>();
+        for(int i=0;i<80&&settled.size()<2;i++){
+            for(UUID id:List.of(first,second)){
+                String status=database.sql("SELECT status FROM simubank.payments WHERE id=:id").bind("id",id).map((r,m)->r.get("status",String.class)).one().block();
+                if("SUCCEEDED".equals(status)||"FAILED".equals(status))settled.put(id,status);
+            }
+            if(settled.size()<2)Thread.sleep(250);
+        }
+        assertEquals(Set.of("SUCCEEDED","FAILED"),new HashSet<>(settled.values()));
+        UUID approved=settled.entrySet().stream().filter(e->e.getValue().equals("SUCCEEDED")).findFirst().orElseThrow().getKey();
+        http.get().uri("/api/accounts/me").cookie("__Host-simubank-access",cookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.balance").isEqualTo(1000);
+        http.post().uri("/api/payments/"+approved+"/refund").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
+                .exchange().expectStatus().isAccepted();
+        String status="";
+        for(int i=0;i<60;i++){
+            status=database.sql("SELECT status FROM simubank.payments WHERE id=:id").bind("id",approved).map((r,m)->r.get("status",String.class)).one().block();
+            if("REFUNDED".equals(status))break;
+            Thread.sleep(250);
+        }
+        assertEquals("REFUNDED",status);
+        long balance=database.sql("SELECT balance FROM simubank.bank_accounts WHERE user_id=:id").bind("id",owner).map((r,m)->r.get("balance",Long.class)).one().block();
+        assertEquals(0,balance);
+    }
+
     @Test void productionSecurityAuthenticatesUsersRoutesAndEnforcesOwnership() {
         UUID ownerId = UUID.randomUUID();
         UUID otherId = UUID.randomUUID();

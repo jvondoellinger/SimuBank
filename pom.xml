@@ -20,6 +20,7 @@
 		<module>apis/authentication</module>
 		<module>apis/clients</module>
 		<module>apis/accounts</module>
+		<module>apis/payments</module>
 		<module>application</module>
 	</modules>
 	<url/>
