@@ -182,9 +182,6 @@ class UsersFeaturesIT {
         http.get().uri("/api/accounts/me").cookie("__Host-simubank-access",cookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.balance").isEqualTo(1000);
         http.post().uri("/api/payments/"+approved+"/refund").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
                 .exchange().expectStatus().isAccepted();
-        http.post().uri("/internal/accounts/scheduled-payments/process").exchange().expectStatus().isUnauthorized();
-        Thread.sleep(3100);
-        signedJobRequest("/internal/accounts/scheduled-payments/process", "").exchange().expectStatus().isOk();
         String status="";
         for(int i=0;i<60;i++){
             status=database.sql("SELECT status FROM simubank.payments WHERE id=:id").bind("id",approved).map((r,m)->r.get("status",String.class)).one().block();
@@ -227,6 +224,9 @@ class UsersFeaturesIT {
         UUID id=UUID.randomUUID();String route="/api/accounts/me/scheduled-payments";
         Map<String,Object> body=Map.of("idempotencyKey",id,"method","INTERNAL_TRANSFER","destinationAccount",destination,"amount",700,"description","Scheduled transfer","dueAt",Instant.now().plusSeconds(3).toString());
         for(int i=0;i<2;i++)http.post().uri(route).cookie("__Host-simubank-access",senderCookie).header("Origin","https://test.example").bodyValue(body).exchange().expectStatus().isCreated();
+        http.post().uri("/internal/accounts/scheduled-payments/process").exchange().expectStatus().isUnauthorized();
+        Thread.sleep(3100);
+        signedJobRequest("/internal/accounts/scheduled-payments/process", "").exchange().expectStatus().isOk();
         String status="";
         for(int i=0;i<60;i++){
             status=database.sql("SELECT status FROM simubank.scheduled_payments WHERE id=:id").bind("id",id).map((r,m)->r.get("status",String.class)).one().block();
