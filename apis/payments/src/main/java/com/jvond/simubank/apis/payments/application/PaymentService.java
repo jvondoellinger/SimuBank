@@ -25,7 +25,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
-final class PaymentService {
+public final class PaymentService {
     private static final Logger LOG=LoggerFactory.getLogger(PaymentService.class);
     private final PaymentRepository payments;
     private final AccountLedger ledger;
@@ -56,10 +56,10 @@ final class PaymentService {
             throw new IllegalArgumentException("INVALID_PAYMENT_CONFIGURATION");
     }
 
-    Map<Method,Boolean> methods(){return strategies.values().stream().collect(Collectors.toMap(PaymentStrategy::method,PaymentStrategy::enabled));}
-    Mono<Payment> get(UUID user,UUID id){return payments.get(id).filter(p->p.userId().equals(user));}
+    public Map<Method,Boolean> methods(){return strategies.values().stream().collect(Collectors.toMap(PaymentStrategy::method,PaymentStrategy::enabled));}
+    public Mono<Payment> get(UUID user,UUID id){return payments.get(id).filter(p->p.userId().equals(user));}
 
-    Mono<Payment> create(UUID user,UUID id,Method method,Direction direction,long amount,String description){
+    public Mono<Payment> create(UUID user,UUID id,Method method,Direction direction,long amount,String description){
         return Mono.defer(()->{
             if(id==null||method==null||direction==null||description==null||amount<minimum||amount>maximum)
                 return Mono.error(new IllegalArgumentException("INVALID_PAYMENT_REQUEST"));
@@ -79,7 +79,7 @@ final class PaymentService {
         });
     }
 
-    Mono<Payment> requestRefund(UUID user,UUID id){
+    public Mono<Payment> requestRefund(UUID user,UUID id){
         return tx.transactional(lifecycle.acquire(user).then(identities.find(user).filter(owner->owner.active()).switchIfEmpty(Mono.error(new IllegalArgumentException("ACCOUNT_INACTIVE")))).then(payments.lock(id)).filter(p->p.userId().equals(user)).switchIfEmpty(Mono.error(new IllegalArgumentException("PAYMENT_NOT_FOUND")))
                 .flatMap(p->{
                     if(p.status()==Status.REFUND_PENDING||p.status()==Status.REFUNDED)return Mono.just(p);
@@ -115,7 +115,7 @@ final class PaymentService {
         }
     }
 
-    Mono<Void> webhook(StripeEvent event){
+    public Mono<Void> webhook(StripeEvent event){
         if(event.target()==null||(event.paymentId()==null&&event.intentId()==null))return Mono.empty();
         Mono<String> actual=event.target()==Status.SUCCEEDED?stripe.resolveActualMethod(event.intentId()):Mono.just("");
         Mono<Payment> lookup=event.paymentId()!=null?payments.get(event.paymentId()):payments.lockByIntent(event.intentId());
