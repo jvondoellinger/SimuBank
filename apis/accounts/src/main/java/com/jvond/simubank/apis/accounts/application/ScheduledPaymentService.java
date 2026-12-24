@@ -5,6 +5,7 @@ import com.jvond.simubank.apis.accounts.domain.aggregates.ScheduledPayment.*;
 import com.jvond.simubank.apis.accounts.domain.ports.ScheduledPaymentRepository;
 import com.jvond.simubank.shared.events.*;
 import com.jvond.simubank.shared.identity.AccountIdentityLookup;
+import com.jvond.simubank.shared.identity.UserLifecycleLock;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -26,12 +27,13 @@ final class ScheduledPaymentService {
     private final AccountIdentityLookup identities;
     private final DomainEvents events;
     private final TransactionalOperator tx;
+    private final UserLifecycleLock lifecycle;
     private final Duration horizon,timeout;
     private final int batch;
     ScheduledPaymentService(ScheduledPaymentRepository schedules,AccountService accounts,AccountIdentityLookup identities,DomainEvents events,
-                            ReactiveTransactionManager manager,@Value("${banking.schedules.maximum-horizon:365d}") Duration horizon,
+                            ReactiveTransactionManager manager,UserLifecycleLock lifecycle,@Value("${banking.schedules.maximum-horizon:365d}") Duration horizon,
                             @Value("${banking.schedules.worker.timeout:30s}") Duration timeout,@Value("${banking.schedules.worker.batch-size:20}") int batch){
-        this.schedules=schedules;this.accounts=accounts;this.identities=identities;this.events=events;this.tx=TransactionalOperator.create(manager);
+        this.schedules=schedules;this.accounts=accounts;this.identities=identities;this.events=events;this.tx=TransactionalOperator.create(manager);this.lifecycle=lifecycle;
         this.horizon=horizon;this.timeout=timeout;this.batch=batch;
         if(horizon.isNegative()||horizon.isZero()||timeout.isNegative()||timeout.isZero()||batch<1)throw new IllegalArgumentException("INVALID_SCHEDULE_CONFIGURATION");
     }
@@ -42,7 +44,8 @@ final class ScheduledPaymentService {
             return schedules.get(user,id).map(existing->{if(!same(existing,candidate))throw new IllegalArgumentException("SCHEDULE_IDEMPOTENCY_CONFLICT");return existing;})
                     .switchIfEmpty(Mono.defer(()->{
                         Instant now=Instant.now();if(!due.isAfter(now)||due.isAfter(now.plus(horizon)))return Mono.error(new IllegalArgumentException("INVALID_SCHEDULE_DATE"));
-                        return accounts.hasAccount(user).flatMap(hasAccount->hasAccount?schedules.insert(candidate):Mono.error(new IllegalArgumentException("BANK_ACCOUNT_NOT_FOUND")))
+                        return tx.transactional(lifecycle.acquire(user).then(identities.find(user).filter(owner->owner.active()).switchIfEmpty(Mono.error(new IllegalArgumentException("ACCOUNT_INACTIVE"))))
+                                .then(accounts.hasAccount(user)).flatMap(hasAccount->hasAccount?schedules.insert(candidate):Mono.error(new IllegalArgumentException("BANK_ACCOUNT_NOT_FOUND"))))
                                 .flatMap(inserted->inserted?Mono.just(candidate):schedules.get(user,id).filter(existing->same(existing,candidate))
                                         .switchIfEmpty(Mono.error(new IllegalArgumentException("SCHEDULE_IDEMPOTENCY_CONFLICT"))));
                     }));

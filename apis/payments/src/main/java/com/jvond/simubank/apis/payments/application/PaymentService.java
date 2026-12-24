@@ -8,6 +8,7 @@ import com.jvond.simubank.shared.accounts.AccountLedger;
 import com.jvond.simubank.shared.accounts.AccountLedger.Operation;
 import com.jvond.simubank.shared.events.*;
 import com.jvond.simubank.shared.money.Money;
+import com.jvond.simubank.shared.identity.*;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -32,6 +33,8 @@ final class PaymentService {
     private final DomainEvents events;
     private final StripeSandboxGateway stripe;
     private final TransactionalOperator tx;
+    private final UserLifecycleLock lifecycle;
+    private final AccountIdentityLookup identities;
     private final Map<Method,PaymentStrategy> strategies;
     private final SecureRandom random=new SecureRandom();
     private final long minimum,maximum;
@@ -39,7 +42,7 @@ final class PaymentService {
     private final int maxAttempts,batchSize;
 
     PaymentService(PaymentRepository payments,AccountLedger ledger,DomainEvents events,StripeSandboxGateway stripe,
-                   ReactiveTransactionManager manager,List<PaymentStrategy> strategies,
+                   ReactiveTransactionManager manager,List<PaymentStrategy> strategies,UserLifecycleLock lifecycle,AccountIdentityLookup identities,
                    @Value("${banking.payments.minimum-amount:100}") long minimum,
                    @Value("${banking.payments.maximum-amount:99999999}") long maximum,
                    @Value("${banking.payments.worker.lease:2m}") Duration lease,
@@ -47,7 +50,7 @@ final class PaymentService {
                    @Value("${banking.payments.worker.timeout:45s}") Duration timeout,
                    @Value("${banking.payments.worker.max-attempts:20}") int maxAttempts,
                    @Value("${banking.payments.worker.batch-size:10}") int batchSize){
-        this.payments=payments;this.ledger=ledger;this.events=events;this.stripe=stripe;this.tx=TransactionalOperator.create(manager);
+        this.payments=payments;this.ledger=ledger;this.events=events;this.stripe=stripe;this.tx=TransactionalOperator.create(manager);this.lifecycle=lifecycle;this.identities=identities;
         this.strategies=strategies.stream().collect(Collectors.toUnmodifiableMap(PaymentStrategy::method,Function.identity()));
         this.minimum=minimum;this.maximum=maximum;this.lease=lease;this.retry=retry;this.timeout=timeout;this.maxAttempts=maxAttempts;this.batchSize=batchSize;
         if(minimum<1||maximum<minimum||lease.compareTo(timeout)<=0||maxAttempts<1||batchSize<1||retry.isNegative()||retry.isZero())
@@ -62,7 +65,7 @@ final class PaymentService {
             if(id==null||method==null||direction==null||description==null||amount<minimum||amount>maximum)
                 return Mono.error(new IllegalArgumentException("INVALID_PAYMENT_REQUEST"));
             Instant now=Instant.now();Payment candidate=new Payment(id,user,method,direction,amount,description,Status.PENDING,null,null,null,null,null,0,0,now,now);
-            return tx.transactional(payments.insert(candidate).flatMap(inserted->{
+            return tx.transactional(lifecycle.acquire(user).then(identities.find(user).filter(owner->owner.active()).switchIfEmpty(Mono.error(new IllegalArgumentException("ACCOUNT_INACTIVE")))).then(payments.insert(candidate)).flatMap(inserted->{
                 if(!inserted)return payments.lock(id).filter(p->p.matches(user,method,direction,amount,description))
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("PAYMENT_IDEMPOTENCY_CONFLICT")));
                 if(!strategies.get(method).enabled())return Mono.error(new IllegalArgumentException("PAYMENT_METHOD_UNAVAILABLE"));
@@ -78,7 +81,7 @@ final class PaymentService {
     }
 
     Mono<Payment> requestRefund(UUID user,UUID id){
-        return tx.transactional(payments.lock(id).filter(p->p.userId().equals(user)).switchIfEmpty(Mono.error(new IllegalArgumentException("PAYMENT_NOT_FOUND")))
+        return tx.transactional(lifecycle.acquire(user).then(identities.find(user).filter(owner->owner.active()).switchIfEmpty(Mono.error(new IllegalArgumentException("ACCOUNT_INACTIVE")))).then(payments.lock(id)).filter(p->p.userId().equals(user)).switchIfEmpty(Mono.error(new IllegalArgumentException("PAYMENT_NOT_FOUND")))
                 .flatMap(p->{
                     if(p.status()==Status.REFUND_PENDING||p.status()==Status.REFUNDED)return Mono.just(p);
                     if(p.status()!=Status.SUCCEEDED||p.method()==Method.BOLETO||p.intentId()==null)return Mono.error(new IllegalArgumentException("PAYMENT_REFUND_UNAVAILABLE"));
@@ -99,8 +102,11 @@ final class PaymentService {
                 PaymentStrategy.ProviderResult result=(p.status()==Status.REFUND_PENDING?stripe.refund(p):strategies.get(p.method()).start(p)).block(timeout);
                 if(result==null)throw new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE");
                 if(result.status()==Status.REFUND_PENDING){payments.retry(claim,retry).block(timeout);continue;}
-                tx.transactional(payments.lock(p.id()).filter(current->current.version()==p.version())
+                Payment updated=tx.transactional(lifecycle.acquire(p.userId()).then(identities.find(p.userId())).flatMap(owner->payments.lock(p.id())).filter(current->current.version()==p.version())
                         .flatMap(current->applyProviderResult(current,result))).block(timeout);
+                if(updated==null&&payments.get(p.id()).block(timeout)==null&&(result.sessionId()!=null||result.intentId()!=null)){
+                    tx.transactional(events.publish(new SandboxPaymentCleanupRequested(UUID.randomUUID(),Instant.now(),result.intentId(),result.sessionId()))).block(timeout);
+                }
                 LOG.info("Payment worker completed id={} providerStatus={}",p.id(),result.status());
             }catch(RuntimeException error){
                 LOG.warn("Payment worker retry id={} errorType={}",claim.payment().id(),error.getClass().getSimpleName());
@@ -113,7 +119,7 @@ final class PaymentService {
         if(event.target()==null||(event.paymentId()==null&&event.intentId()==null))return Mono.empty();
         Mono<String> actual=event.target()==Status.SUCCEEDED?stripe.resolveActualMethod(event.intentId()):Mono.just("");
         Mono<Payment> lookup=event.paymentId()!=null?payments.get(event.paymentId()):payments.lockByIntent(event.intentId());
-        return lookup.flatMap(candidate->actual.flatMap(method->tx.transactional(payments.lock(candidate.id()).flatMap(p->{
+        return lookup.flatMap(candidate->actual.flatMap(method->tx.transactional(lifecycle.acquire(candidate.userId()).then(identities.find(candidate.userId())).flatMap(owner->payments.lock(candidate.id())).flatMap(p->{
             validateWebhook(p,event);
             return payments.registerEvent(event.id(),p.id()).flatMap(fresh->{
                 if(!fresh)return Mono.empty();
@@ -187,6 +193,11 @@ final class PaymentService {
     private Money money(long amount){return new Money(amount,"BRL");}
     private UUID refundReference(UUID id){return UUID.nameUUIDFromBytes(("refund-reservation:"+id).getBytes(StandardCharsets.UTF_8));}
 
-    @EventListener public void deleteUser(UserDeleted event){tx.transactional(payments.deleteByUser(event.userId())).block(timeout);}
+    @EventListener public void deleteUser(UserDeleted event){
+        tx.transactional(payments.findUnfinishedByUser(event.userId()).concatMap(p->events.publish(new SandboxPaymentCleanupRequested(UUID.randomUUID(),Instant.now(),p.intentId(),p.sessionId())))
+                .then(payments.deleteByUser(event.userId()))).block(timeout);
+    }
+    @EventListener public void cleanupSandbox(SandboxPaymentCleanupRequested event){stripe.closeUnfinished(event.intentId(),event.sessionId(),event.eventId()).block(timeout);}
+    @Bean static EventType sandboxCleanupType(){return new EventType("payment.sandbox-cleanup-requested.v1",SandboxPaymentCleanupRequested.class);}
     @Bean static EventType paymentStatusChangedEventType(){return new EventType("payment.status-changed.v1",PaymentStatusChanged.class);}
 }

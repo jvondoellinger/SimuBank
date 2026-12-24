@@ -81,6 +81,26 @@ public final class StripeSandboxGateway {
                 });
     }
 
+    public Mono<Void> closeUnfinished(String intentId,String sessionId,java.util.UUID eventId){
+        return Mono.defer(()->{
+            if(!configured)return Mono.error(new IllegalStateException("STRIPE_SANDBOX_NOT_CONFIGURED"));
+            if(sessionId!=null&&sessionId.startsWith("cs_test_")){
+                return api.get().uri("/checkout/sessions/{id}",sessionId).retrieve().bodyToMono(JsonNode.class).timeout(timeout)
+                        .flatMap(session->{requireSandbox(session);if(!"open".equals(text(session,"status")))return Mono.empty();
+                            return post("/checkout/sessions/"+sessionId+"/expire","erase-"+eventId,new LinkedMultiValueMap<>())
+                                    .flatMap(result->{if(result.has("error"))return Mono.error(new IllegalStateException("STRIPE_CHECKOUT_EXPIRY_FAILED"));requireSandbox(result);return Mono.empty();});});
+            }
+            if(intentId!=null&&intentId.startsWith("pi_")){
+                return api.get().uri("/payment_intents/{id}",intentId).retrieve().bodyToMono(JsonNode.class).timeout(timeout)
+                        .flatMap(intent->{requireSandbox(intent);String status=text(intent,"status");
+                            if("succeeded".equals(status)||"canceled".equals(status))return Mono.empty();
+                            return post("/payment_intents/"+intentId+"/cancel","erase-"+eventId,new LinkedMultiValueMap<>())
+                                    .flatMap(result->{if(result.has("error"))return Mono.error(new IllegalStateException("STRIPE_INTENT_CANCELLATION_PENDING"));requireSandbox(result);return Mono.empty();});});
+            }
+            return Mono.empty();
+        });
+    }
+
     public Mono<ProviderResult> refund(Payment payment){
         var form=new LinkedMultiValueMap<String,String>();form.add("payment_intent",payment.intentId());
         form.add("amount",Long.toString(payment.amount()-payment.refundedAmount()));

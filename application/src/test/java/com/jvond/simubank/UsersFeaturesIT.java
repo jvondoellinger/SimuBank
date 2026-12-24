@@ -94,6 +94,7 @@ class UsersFeaturesIT {
     @Autowired UserDeletionRepository deletions;
     @Autowired EmailVerificationRepository verifications;
     @Autowired DatabaseClient database;
+    @Autowired org.springframework.data.redis.core.ReactiveStringRedisTemplate sessionRedis;
     @Autowired com.jvond.simubank.shared.accounts.AccountLedger ledger;
     @Autowired com.jvond.simubank.shared.passwords.PasswordHasher passwords;
     private WebTestClient http;
@@ -237,6 +238,28 @@ class UsersFeaturesIT {
                 .exchange().expectStatus().isCreated();
         http.delete().uri(route+"/"+canceled).cookie("__Host-simubank-access",senderCookie).header("Origin","https://test.example").exchange().expectStatus().isNoContent();
         http.get().uri(route+"/"+canceled).cookie("__Host-simubank-access",senderCookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.status").isEqualTo("CANCELED");
+        String activeCookie=loginCookies(senderEmail).getFirst();
+        http.post().uri("/api/clients/me/changes").cookie("__Host-simubank-access",activeCookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("fullName","Pending erasure change")).exchange().expectStatus().isAccepted();
+        var secured=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).responseTimeout(Duration.ofSeconds(20)).build();
+        secured.post().uri("/api/users/deletion").cookie("__Host-simubank-access",activeCookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("userId",sender)).exchange().expectStatus().isAccepted();
+        Instant due=Instant.now().minusSeconds(1),requested=due.minus(User.DELETION_DELAY);
+        database.sql("UPDATE simubank.users SET created_at=:created,updated_at=:requested,deletion_requested_at=:requested,deletion_scheduled_at=:due,password_updated_at=:requested WHERE id=:id")
+                .bind("created",requested.minusSeconds(1)).bind("requested",requested).bind("due",due).bind("id",sender).fetch().rowsUpdated().block();
+        signedDeletionRequest("{\"batchSize\":500}").exchange().expectStatus().isOk().expectBody().jsonPath("$.deleted").isEqualTo(1);
+        for(int i=0;i<50;i++){
+            Long count=database.sql("SELECT count(*) AS total FROM simubank.domain_event_outbox WHERE event_type='user.deleted.v1' AND delivered_at IS NOT NULL AND payload='{}'::jsonb").map((r,m)->r.get("total",Long.class)).one().block();
+            if(count>0)break;Thread.sleep(200);
+        }
+        for(String table:List.of("clients","bank_accounts","statement_entries","scheduled_payments","payments","client_changes")){
+            Long count=database.sql("SELECT count(*) AS total FROM simubank."+table+" WHERE user_id=:user").bind("user",sender).map((r,m)->r.get("total",Long.class)).one().block();
+            assertEquals(0L,count,table);
+        }
+        assertFalse(Boolean.TRUE.equals(sessionRedis.hasKey("simubank:auth:{"+sender+"}:sessions").block()));
+        assertFalse(Boolean.TRUE.equals(sessionRedis.hasKey("simubank:auth:{"+sender+"}:blacklist").block()));
+        assertEquals(1L,database.sql("SELECT count(*) AS total FROM simubank.statement_entries WHERE user_id=:user AND reference_id=:id").bind("user",receiver).bind("id",id).map((r,m)->r.get("total",Long.class)).one().block());
+        assertEquals(0L,database.sql("SELECT count(*) AS total FROM simubank.domain_event_outbox WHERE payload->>'userId'=:user OR payload->>'sourceUserId'=:user OR payload->>'destinationUserId'=:user").bind("user",sender.toString()).map((r,m)->r.get("total",Long.class)).one().block());
     }
 
     @Test

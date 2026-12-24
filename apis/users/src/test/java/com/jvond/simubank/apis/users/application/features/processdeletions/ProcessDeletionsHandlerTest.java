@@ -20,7 +20,9 @@ class ProcessDeletionsHandlerTest {
         when(events.publish(any())).thenReturn(Mono.empty());
         var transactions = mock(org.springframework.transaction.reactive.TransactionalOperator.class);
         when(transactions.transactional(org.mockito.ArgumentMatchers.<Mono<Boolean>>any())).thenAnswer(invocation -> invocation.getArgument(0));
-        StepVerifier.create(new ProcessDeletionsHandler(port, events, transactions).handle(new ProcessDeletionsCommand(3)))
+        var lifecycle = mock(com.jvond.simubank.shared.identity.UserLifecycleLock.class);
+        when(lifecycle.acquire(any())).thenReturn(Mono.empty());
+        StepVerifier.create(new ProcessDeletionsHandler(port, events, transactions, lifecycle).handle(new ProcessDeletionsCommand(3)))
             .assertNext(result -> { assertEquals(3,result.scanned()); assertEquals(1,result.deleted());
                 assertEquals(1,result.failed());assertEquals(1,result.skipped());assertTrue(result.batchLimitReached()); })
             .verifyComplete();

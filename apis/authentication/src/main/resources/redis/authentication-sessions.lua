@@ -1,4 +1,8 @@
 local operation, now, args = ARGV[1], tonumber(ARGV[2]), cjson.decode(ARGV[3])
+if operation == 'erase' then
+    redis.call('DEL', KEYS[1], KEYS[2])
+    return cjson.encode({status='OK'})
+end
 local state = cjson.decode(redis.call('GET', KEYS[1]) or '{"next":0,"sessions":[]}')
 local blacklist = cjson.decode(redis.call('GET', KEYS[2]) or '{}')
 local sessions = state.sessions
