@@ -25,7 +25,7 @@ public class AuthenticationSecurityConfiguration {
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.OPTIONS, "/**"),
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/users/verify"),
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST,
-                        "/api/authentication/login", "/api/users/register", "/internal/users/deletions/process", "/internal/payments/stripe/webhook"),
+                        "/api/authentication/login", "/api/users/register", "/internal/users/deletions/process", "/internal/accounts/scheduled-payments/process", "/internal/payments/stripe/webhook"),
                 ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, SecurityRequestGuard.CODE_ROUTES.toArray(String[]::new)));
         AuthenticationWebFilter cookies = new AuthenticationWebFilter(manager);
         cookies.setServerAuthenticationConverter(converter);

@@ -38,7 +38,7 @@ public final class SecurityRequestGuard {
         String path = request.getPath().pathWithinApplication().elements().stream()
                 .map(element -> element instanceof PathContainer.PathSegment segment ? segment.valueToMatch() : element.value())
                 .collect(Collectors.joining());
-        if (method == HttpMethod.POST && path.equals("/internal/users/deletions/process")) return chain.filter(exchange);
+        if (method == HttpMethod.POST && (path.equals("/internal/users/deletions/process") || path.equals("/internal/accounts/scheduled-payments/process"))) return chain.filter(exchange);
 
         if (method == HttpMethod.POST && path.equals("/internal/payments/stripe/webhook")) return stripe.filter(exchange, chain);
         boolean code = method == HttpMethod.POST && CODE_ROUTES.contains(path);

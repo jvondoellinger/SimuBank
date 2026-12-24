@@ -25,10 +25,12 @@ final class R2dbcScheduledPaymentRepository implements ScheduledPaymentRepositor
     @Override public Mono<ScheduledPayment> get(UUID userId,UUID id){return db.sql("SELECT * FROM simubank.scheduled_payments WHERE user_id=:user AND id=:id").bind("user",userId).bind("id",id).map((r,m)->payment(r)).one();}
     @Override public Flux<ScheduledPayment> list(UUID userId,int limit,long offset){return db.sql("SELECT * FROM simubank.scheduled_payments WHERE user_id=:user ORDER BY created_at DESC,id LIMIT :limit OFFSET :offset")
             .bind("user",userId).bind("limit",limit).bind("offset",offset).map((r,m)->payment(r)).all();}
-    @Override public Mono<ScheduledPayment> claimDue(){return db.sql("""
-            WITH candidate AS (SELECT id FROM simubank.scheduled_payments WHERE status='SCHEDULED' AND due_at<=now() ORDER BY due_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
+    @Override public Flux<UUID> findDue(int limit){return db.sql("SELECT id FROM simubank.scheduled_payments WHERE status='SCHEDULED' AND due_at<=now() ORDER BY due_at,id LIMIT :limit")
+            .bind("limit",limit).map((r,m)->r.get("id",UUID.class)).all();}
+    @Override public Mono<ScheduledPayment> claimDue(UUID id){return db.sql("""
+            WITH candidate AS (SELECT id FROM simubank.scheduled_payments WHERE id=:id AND status='SCHEDULED' AND due_at<=now() FOR UPDATE SKIP LOCKED)
             UPDATE simubank.scheduled_payments p SET status='DISPATCHED',updated_at=now() FROM candidate c WHERE p.id=c.id RETURNING p.*
-            """).map((r,m)->payment(r)).one();}
+            """).bind("id",id).map((r,m)->payment(r)).one();}
     @Override public Mono<Boolean> cancel(UUID userId,UUID id){return db.sql("UPDATE simubank.scheduled_payments SET status='CANCELED',updated_at=now() WHERE user_id=:user AND id=:id AND status='SCHEDULED'")
             .bind("user",userId).bind("id",id).fetch().rowsUpdated().map(count->count==1L);}
     @Override public Mono<Void> complete(UUID userId,UUID id,ScheduledPayment.Status status,String failureCode,long version){

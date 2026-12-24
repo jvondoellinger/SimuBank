@@ -93,29 +93,38 @@ public final class PaymentService {
     }
 
     @Scheduled(fixedDelayString="${banking.payments.worker.interval:2s}")
-    void process(){
-        for(int index=0;index<batchSize;index++){
-            PaymentRepository.Claim claim=payments.claim(lease).block(timeout);
-            if(claim==null)return;
-            try{
-                Payment p=claim.payment();
-                LOG.info("Payment worker started id={} status={} attempt={}",p.id(),p.status(),claim.attempts());
-                if(!retryPolicy.allows(p,claim.attempts(),Instant.now())){markReview(claim).block(timeout);continue;}
-                PaymentStrategy.ProviderResult result=(p.status()==Status.REFUND_PENDING?stripe.refund(p):strategies.get(p.method()).start(p)).block(timeout);
-                if(result==null)throw new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE");
-                if(result.status()==Status.REFUND_PENDING){payments.retry(claim,retry).block(timeout);continue;}
-                String confirmedMethod=p.method().simulatedCard()&&result.status()==Status.SUCCEEDED?stripe.resolveActualMethod(result.intentId()).block(timeout):null;
-                Payment updated=tx.transactional(lifecycle.acquire(p.userId()).then(identities.find(p.userId())).flatMap(owner->payments.lock(p.id())).filter(current->current.version()==p.version())
-                        .flatMap(current->applyProviderResult(current,result,confirmedMethod))).block(timeout);
-                if(updated==null&&payments.get(p.id()).block(timeout)==null&&(result.sessionId()!=null||result.intentId()!=null)){
-                    tx.transactional(events.publish(new SandboxPaymentCleanupRequested(UUID.randomUUID(),Instant.now(),result.intentId(),result.sessionId()))).block(timeout);
-                }
-                LOG.info("Payment worker completed id={} providerStatus={} providerCode={}",p.id(),result.status(),safeProviderCode(result.errorCode()));
-            }catch(RuntimeException error){
-                LOG.warn("Payment worker retry id={} errorType={}",claim.payment().id(),error.getClass().getSimpleName());
-                payments.retry(claim,retry).block(timeout);
-            }
-        }
+    Mono<Void> process(){
+        return Mono.defer(()->reactor.core.publisher.Flux.range(0,batchSize)
+                .concatMap(index->payments.claim(lease).timeout(timeout).flatMap(this::processClaim).defaultIfEmpty(false),1)
+                .takeUntil(processed->!processed).then());
+    }
+
+    private Mono<Boolean> processClaim(PaymentRepository.Claim claim){
+        Payment p=claim.payment();
+        LOG.info("Payment worker started id={} status={} attempt={}",p.id(),p.status(),claim.attempts());
+        return Mono.defer(()->{
+            if(!retryPolicy.allows(p,claim.attempts(),Instant.now()))return markReview(claim).thenReturn(true);
+            Mono<PaymentStrategy.ProviderResult> provider=p.status()==Status.REFUND_PENDING?stripe.refund(p):strategies.get(p.method()).start(p);
+            return provider.switchIfEmpty(Mono.error(new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE")))
+                    .flatMap(result->{
+                        if(result.status()==Status.REFUND_PENDING)return payments.retry(claim,retry).thenReturn(true);
+                        Mono<Optional<String>> actual=p.method().simulatedCard()&&result.status()==Status.SUCCEEDED
+                                ?stripe.resolveActualMethod(result.intentId()).map(Optional::of).defaultIfEmpty(Optional.empty()):Mono.just(Optional.empty());
+                        return actual.flatMap(method->tx.transactional(lifecycle.acquire(p.userId()).then(identities.find(p.userId()))
+                                .flatMap(owner->payments.lock(p.id())).filter(current->current.version()==p.version())
+                                .flatMap(current->applyProviderResult(current,result,method.orElse(null))))
+                                .map(Optional::of).defaultIfEmpty(Optional.empty())
+                                .flatMap(updated->{
+                                    if(updated.isPresent()||(result.sessionId()==null&&result.intentId()==null))return Mono.empty();
+                                    return payments.get(p.id()).hasElement().flatMap(exists->exists?Mono.empty():
+                                            tx.transactional(events.publish(new SandboxPaymentCleanupRequested(UUID.randomUUID(),Instant.now(),result.intentId(),result.sessionId()))));
+                                }).thenReturn(true))
+                                .doOnSuccess(ignored->LOG.info("Payment worker completed id={} providerStatus={} providerCode={}",p.id(),result.status(),safeProviderCode(result.errorCode())));
+                    });
+        }).timeout(timeout).onErrorResume(error->{
+            LOG.warn("Payment worker retry id={} errorType={}",p.id(),error.getClass().getSimpleName());
+            return payments.retry(claim,retry).timeout(timeout).thenReturn(true);
+        });
     }
 
     public Mono<Void> webhook(StripeEvent event){
