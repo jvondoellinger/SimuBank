@@ -13,9 +13,11 @@ public final class VerifyEmailEndpoint {
     public VerifyEmailEndpoint(UserCommandDispatcher commands) { this.commands = commands; }
     @PostMapping("/api/users/email-verifications/confirm")
     public Mono<ResponseEntity<VerifyEmailResponse>> execute(@Valid @RequestBody Mono<VerifyEmailRequest> request) {
-        return request.map(VerifyEmailMapper::toCommand).flatMap(commands::handle)
-                .map(user -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(VerifyEmailMapper.toResponse(user)))
-                .defaultIfEmpty(ResponseEntity.notFound().build());
+        return request.flatMap(value -> commands.handle(VerifyEmailMapper.toCommand(value))
+                .map(user -> value.email() == null
+                        ? ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(VerifyEmailMapper.toResponse(user))
+                        : ResponseEntity.noContent().cacheControl(CacheControl.noStore()).<VerifyEmailResponse>build())
+                .defaultIfEmpty(ResponseEntity.notFound().build()));
     }
     @GetMapping(value="/users/verify", produces=MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> form(@RequestParam(name="id") UUID userId, @RequestParam String code) {

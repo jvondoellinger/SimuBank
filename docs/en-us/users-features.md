@@ -30,8 +30,8 @@ The [authentication module](authentication.md) protects routes through Spring Se
 | `POST /api/users/deletion` | `userId` in the JSON body | `202`, schedules deletion 30 days later. |
 | `POST /api/users/deletion/cancellation` | Email | `202`, requests a cancellation code. |
 | `POST /api/users/deletion/cancellation/confirm` | Email and code | `204`, cancels the current schedule and restores the previous status. |
-| `POST /api/users/email-verifications` | `userId` in the JSON body | `202`, sends email and returns only `expiresAt`. |
-| `POST /api/users/email-verifications/confirm` | `userId`, `code`, an eight-digit string | `200`, `ACTIVE` user. |
+| `POST /api/users/email-verifications` | `email` or `userId` in the JSON body | With `email`, returns an empty `202` and sends a code when eligible. With `userId`, returns `202` with `expiresAt` after delivery. |
+| `POST /api/users/email-verifications/confirm` | `email` or `userId`, plus an eight-digit `code` | Activates the user. Returns `204` for `email` and `200` with the user for `userId`. |
 | `GET /users/verify?id=...&code=...` | Link received by email | HTML confirmation form. Does not activate the user. |
 | `POST /users/verify` | Form with `userId` and `code` | Confirms the code and displays activation. |
 | `POST /internal/users/deletions/process` | Optional body with `batchSize`, default 100, from 1 to 500 | Processing counts. |

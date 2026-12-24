@@ -30,8 +30,8 @@ O [módulo de autenticação](authentication.md) protege as rotas com Spring Sec
 | `POST /api/users/deletion` | `userId` no corpo JSON | `202`, agenda exclusão para 30 dias depois. |
 | `POST /api/users/deletion/cancellation` | E-mail | `202`, solicita código de cancelamento. |
 | `POST /api/users/deletion/cancellation/confirm` | E-mail e código | `204`, cancela agendamento vigente e restaura o estado anterior. |
-| `POST /api/users/email-verifications` | `userId` no corpo JSON | `202`, envia e-mail e retorna apenas `expiresAt`. |
-| `POST /api/users/email-verifications/confirm` | `userId`, `code`, string de oito dígitos | `200`, usuário `ACTIVE`. |
+| `POST /api/users/email-verifications` | `email` ou `userId` no corpo JSON | Via `email`, retorna `202` sem corpo e envia o código quando elegível. Via `userId`, retorna `202` com `expiresAt` após o envio. |
+| `POST /api/users/email-verifications/confirm` | `email` ou `userId`, mais `code` de oito dígitos | Ativa o usuário. Via `email`, retorna `204`. Via `userId`, retorna `200` com o usuário. |
 | `GET /users/verify?id=...&code=...` | Link recebido por e-mail | Formulário HTML de confirmação. Não ativa o usuário. |
 | `POST /users/verify` | Formulário com `userId` e `code` | Confirma o código e mostra a ativação. |
 | `POST /internal/users/deletions/process` | Corpo opcional com `batchSize`, padrão 100, de 1 a 500 | Contagens de processamento. |

@@ -496,6 +496,30 @@ class UsersFeaturesIT {
         assertNotNull(verifications.findByUserId(UUID.fromString(id)).block().snapshot().consumedAt());
         http.post().uri("/api/users/email-verifications/confirm").bodyValue(Map.of("userId",id,"code",code)).exchange().expectStatus().isEqualTo(409);
     }
+    @Test void emailVerificationUsesAddressAndCodeWithoutExposingUserId() throws Exception {
+        String email = "verify-by-email@example.com";
+        String id = create(email);
+        String resend = "/api/users/email-verifications";
+        String confirm = resend + "/confirm";
+        http.post().uri(resend).bodyValue(Map.of("email", "missing@example.com")).exchange()
+                .expectStatus().isAccepted().expectBody().isEmpty();
+        http.post().uri(resend).bodyValue(Map.of("email", email)).exchange()
+                .expectStatus().isAccepted().expectBody().isEmpty();
+        String code = readCode();
+        http.post().uri(resend).bodyValue(Map.of("email", email)).exchange()
+                .expectStatus().isAccepted().expectBody().isEmpty();
+        http.post().uri(confirm).bodyValue(Map.of("email", "missing@example.com", "code", code)).exchange()
+                .expectStatus().isBadRequest().expectBody().jsonPath("$.code").isEqualTo("INVALID_CODE");
+        http.post().uri(confirm).bodyValue(Map.of("email", email, "userId", id, "code", code)).exchange()
+                .expectStatus().isBadRequest();
+        assertEquals(UserStatus.PENDING, user(id).getStatus());
+        http.post().uri(confirm).bodyValue(Map.of("email", "Verify-By-Email@example.com", "code", code)).exchange()
+                .expectStatus().isNoContent().expectBody().isEmpty();
+        assertEquals(UserStatus.ACTIVE, user(id).getStatus());
+        http.post().uri(resend).bodyValue(Map.of("email", email)).exchange()
+                .expectStatus().isAccepted().expectBody().isEmpty();
+    }
+
     @Test void emailFormConfirmsAndChangingActiveEmailRemovesAccess() throws Exception {
         String id=create("form@example.com");
         http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
