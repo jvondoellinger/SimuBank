@@ -43,3 +43,50 @@ Os módulos de negócio dependem exclusivamente de Shared. Eventos registrados n
 - [Webhooks Stripe](https://docs.stripe.com/webhooks)
 - [ViaCEP](https://viacep.com.br/)
 - [Spring Modulith Events](https://docs.spring.io/spring-modulith/reference/events.html)
+
+## API e configurações
+
+Todos os valores de entrada e saída monetários usam centavos de BRL. As operações de escrita autenticadas exigem o cookie de sessão e a origem permitida configurada em Authentication.
+
+| Operação | Rota |
+| --- | --- |
+| Cadastrar cliente | `POST /api/clients` |
+| Consultar cliente | `GET /api/clients/me` |
+| Solicitar alteração | `POST /api/clients/me/changes` |
+| Confirmar alteração | `POST /api/clients/me/changes/{id}/confirm` |
+| Consultar saldo | `GET /api/accounts/me` |
+| Transferir internamente | `POST /api/accounts/me/transfers` |
+| Criar pagamento ou depósito | `POST /api/payments` |
+| Consultar métodos disponíveis | `GET /api/payments/methods` |
+| Consultar pagamento | `GET /api/payments/{id}` |
+| Solicitar estorno integral | `POST /api/payments/{id}/refund` |
+| Consultar extrato | `GET /api/statements?page=0&size=20` |
+| Consultar transições do extrato | `GET /api/statements/{reference}/history` |
+| Agendar operação | `POST /api/accounts/me/scheduled-payments` |
+| Consultar agendamentos | `GET /api/accounts/me/scheduled-payments` |
+| Consultar agendamento específico | `GET /api/accounts/me/scheduled-payments/{id}` |
+| Cancelar agendamento pendente | `DELETE /api/accounts/me/scheduled-payments/{id}` |
+| Obter link de colaboração | `GET /api/support/developer` |
+| Receber eventos Stripe | `POST /internal/payments/stripe/webhook` |
+
+O identificador de idempotência é um UUID enviado na operação de criar pagamento, transferir ou agendar. O mesmo identificador com dados diferentes gera conflito. Transferências internas são lançadas automaticamente na data programada. Pagamentos agendados via Stripe são iniciados quando vencem. Pix e outros meios que exigem ação retornam uma URL de Checkout e aguardam a confirmação do provedor.
+
+O sandbox brasileiro consultado oferece cartão, Pix e Apple Pay. Boleto e Google Pay estão implementados como estratégias configuráveis e permanecem desabilitados até a habilitação no Dashboard. A disponibilidade de carteiras digitais depende também do navegador. A API registra a modalidade efetiva confirmada pelo Stripe. Outros métodos de pagamento precisam ser elegíveis para BRL e habilitados na conta, conforme a integração e o país. A Stripe não oferece estorno de boleto pela mesma API de estornos usada para cartão e Pix. O botão de colaboração real usa um Payment Link separado.
+
+Configurações principais em `application.properties`:
+
+- `banking.clients.*` — URL e timeout ViaCEP, duração da validação postal, validade, janela, limites e segredo de confirmação de cadastro.
+- `banking.events.*` — processamento de outbox, tentativas, intervalos, tamanho do lote e lease.
+- `banking.payments.stripe.*` — `STRIPE_SANDBOX_API_KEY`, versão da API, timeout e URLs de retorno do Checkout.
+- `banking.payments.methods.*` — métodos de pagamento habilitados.
+- `banking.payments.roulette.*` — identificadores de teste de aprovação e recusa.
+- `banking.payments.worker.*` — execução, timeout, lease, lote e tentativas de pagamentos.
+- `banking.schedules.*` — horizonte máximo e frequência de execução de agendamentos.
+- `banking.support.*` — `DEVELOPER_SUPPORT_ENABLED` e `DEVELOPER_SUPPORT_PAYMENT_LINK`.
+- `authentication.stripe-webhook.*` — `STRIPE_WEBHOOK_CURRENT_KEY`, `STRIPE_WEBHOOK_NEXT_KEY`, `STRIPE_WEBHOOK_ALLOWED_IPS`, tolerância temporal e limite de tamanho do corpo.
+
+## Configuração do webhook Stripe
+
+Após disponibilizar o endereço HTTPS da API, criar um endpoint de sandbox no Stripe Workbench com o caminho `/internal/payments/stripe/webhook`. Selecionar os eventos `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.processing`, `payment_intent.requires_action`, `payment_intent.canceled`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` e `refund.failed`. Salvar o segredo de assinatura em `STRIPE_WEBHOOK_CURRENT_KEY`, usando o armazenamento de segredos do ambiente de execução. A API aceita a chave próxima durante a rotação. Configurar proxies confiáveis e cabeçalho de origem de acordo com a topologia real do Render e validar a [lista oficial de IPs](https://stripe.com/files/ips/ips_webhooks.json). Executar testes de assinatura, replay idempotente e uma operação assíncrona completa após o deploy.
+
+A chave de colaboração real não é utilizada nos pagamentos simulados. A Stripe sandbox exige somente a chave com as permissões necessárias. O link de colaboração é uma URL HTTPS `buy.stripe.com` de modo real, ativada explicitamente.

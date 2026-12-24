@@ -44,3 +44,40 @@ Business modules depend exclusively on Shared. Events recorded in the originatin
 - [Stripe webhooks](https://docs.stripe.com/webhooks)
 - [ViaCEP](https://viacep.com.br/)
 - [Spring Modulith events](https://docs.spring.io/spring-modulith/reference/events.html)
+
+## API and configuration
+
+Money inputs and outputs use BRL minor units. Authenticated writes require the session cookie and an allowed origin configured in Authentication.
+
+| Operation | Route |
+| --- | --- |
+| Register client | `POST /api/clients` |
+| Read client | `GET /api/clients/me` |
+| Request change | `POST /api/clients/me/changes` |
+| Confirm change | `POST /api/clients/me/changes/{id}/confirm` |
+| Read balance | `GET /api/accounts/me` |
+| Internal transfer | `POST /api/accounts/me/transfers` |
+| Create payment or deposit | `POST /api/payments` |
+| Read available methods | `GET /api/payments/methods` |
+| Read payment | `GET /api/payments/{id}` |
+| Request full refund | `POST /api/payments/{id}/refund` |
+| Read statement | `GET /api/statements?page=0&size=20` |
+| Read status history | `GET /api/statements/{reference}/history` |
+| Schedule operation | `POST /api/accounts/me/scheduled-payments` |
+| List schedules | `GET /api/accounts/me/scheduled-payments` |
+| Read schedule | `GET /api/accounts/me/scheduled-payments/{id}` |
+| Cancel pending schedule | `DELETE /api/accounts/me/scheduled-payments/{id}` |
+| Developer support link | `GET /api/support/developer` |
+| Stripe events | `POST /internal/payments/stripe/webhook` |
+
+Payment creation, transfers and schedules require a UUID idempotency reference. Reusing it with different parameters conflicts. Scheduled internal transfers execute automatically when due. Stripe payments initiate when due, and Pix and other methods that require user action return a Checkout URL and await provider confirmation.
+
+The queried Brazilian sandbox offers card, Pix and Apple Pay. Boleto and Google Pay are configurable strategies disabled until enabled in the Dashboard. Wallet availability also depends on the customer's browser. The actual confirmed method is recorded. Other methods must be eligible for BRL and enabled for the account. Boleto refunds are unavailable through Stripe's regular card/Pix refund API. Developer support uses a separate Payment Link.
+
+Principal settings in `application.properties` include `banking.clients.*`, `banking.events.*`, `banking.payments.stripe.*` (`STRIPE_SANDBOX_API_KEY`, API version, timeout, checkout URLs), `banking.payments.methods.*`, `banking.payments.roulette.*`, `banking.payments.worker.*`, `banking.schedules.*`, `banking.support.*` and `authentication.stripe-webhook.*` (signing keys, allowed IPs, timestamp tolerance and request size limit).
+
+## Stripe webhook setup
+
+Once the public HTTPS API is available, create a sandbox endpoint in Stripe Workbench at `/internal/payments/stripe/webhook`. Subscribe to `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.processing`, `payment_intent.requires_action`, `payment_intent.canceled`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` and `refund.failed`. Store the signing secret as `STRIPE_WEBHOOK_CURRENT_KEY` in the runtime secret storage, and use `STRIPE_WEBHOOK_NEXT_KEY` during rotation. Configure trusted proxies and client IP headers for the deployed Render topology, and validate the [official IP list](https://stripe.com/files/ips/ips_webhooks.json). Test signatures, replay idempotency and a complete asynchronous transaction after deployment.
+
+Use a limited-permission sandbox key. The independent real developer support link is an explicitly enabled HTTPS `buy.stripe.com` URL.
