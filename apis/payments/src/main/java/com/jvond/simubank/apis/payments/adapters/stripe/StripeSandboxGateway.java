@@ -2,6 +2,7 @@ package com.jvond.simubank.apis.payments.adapters.stripe;
 
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import com.jvond.simubank.apis.payments.domain.ports.PaymentStrategy.ProviderResult;
+import com.jvond.simubank.apis.payments.domain.ports.PaymentProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -13,12 +14,12 @@ import tools.jackson.databind.JsonNode;
 import java.time.Duration;
 
 @Component
-public final class StripeSandboxGateway {
+public final class StripeSandboxGateway implements PaymentProvider {
     private final WebClient api;
     private final Duration timeout;
     private final boolean configured;
     private final String successUrl,cancelUrl;
-    private final String approvedCard,declinedCard;
+    private final String approvedCard,approvedDebitCard,declinedCard;
 
     StripeSandboxGateway(@Value("${banking.payments.stripe.api-key:}") String key,
                          @Value("${banking.payments.stripe.api-version:2026-12-16.endive}") String version,
@@ -26,20 +27,23 @@ public final class StripeSandboxGateway {
                          @Value("${banking.payments.stripe.checkout-success-url:http://localhost:3000/payments/success}") String successUrl,
                          @Value("${banking.payments.stripe.checkout-cancel-url:http://localhost:3000/payments/cancel}") String cancelUrl,
                          @Value("${banking.payments.roulette.approved-test-method:pm_card_visa}") String approvedCard,
+                         @Value("${banking.payments.roulette.approved-debit-test-method:pm_card_visa_debit}") String approvedDebitCard,
                          @Value("${banking.payments.roulette.declined-test-method:pm_card_visa_chargeDeclined}") String declinedCard) {
         this.configured=!key.isBlank();
         if(configured&&!key.startsWith("sk_test_")&&!key.startsWith("rk_test_"))throw new IllegalArgumentException("STRIPE_TEST_KEY_REQUIRED");
-        if(!approvedCard.startsWith("pm_card_")||!declinedCard.startsWith("pm_card_"))throw new IllegalArgumentException("STRIPE_TEST_PAYMENT_METHOD_REQUIRED");
+        if(!approvedCard.startsWith("pm_card_")||!approvedDebitCard.startsWith("pm_card_")||!declinedCard.startsWith("pm_card_"))throw new IllegalArgumentException("STRIPE_TEST_PAYMENT_METHOD_REQUIRED");
         this.api=WebClient.builder().baseUrl("https://api.stripe.com/v1").defaultHeader("Stripe-Version",version)
                 .defaultHeaders(headers->{if(configured)headers.setBearerAuth(key);}).build();
-        this.timeout=timeout;this.successUrl=successUrl;this.cancelUrl=cancelUrl;this.approvedCard=approvedCard;this.declinedCard=declinedCard;
+        this.timeout=timeout;this.successUrl=successUrl;this.cancelUrl=cancelUrl;this.approvedCard=approvedCard;this.approvedDebitCard=approvedDebitCard;this.declinedCard=declinedCard;
     }
     public boolean configured(){return configured;}
 
     Mono<ProviderResult> card(Payment payment){
         var form=new LinkedMultiValueMap<String,String>();
         form.add("amount",Long.toString(payment.amount()));form.add("currency","brl");form.add("allowed_payment_method_types[]","card");
-        form.add("confirm","true");form.add("payment_method",Boolean.TRUE.equals(payment.expectedSuccess())?approvedCard:declinedCard);
+        form.add("confirm","true");
+        String approval=payment.method()==Payment.Method.DEBIT_CARD?approvedDebitCard:approvedCard;
+        form.add("payment_method",Boolean.TRUE.equals(payment.expectedSuccess())?approval:declinedCard);
         form.add("metadata[simubank_payment_id]",payment.id().toString());
         return post("/payment_intents",payment.id().toString(),form).map(result->{
             if(result.has("error")){
@@ -56,7 +60,7 @@ public final class StripeSandboxGateway {
         var form=new LinkedMultiValueMap<String,String>();
         form.add("mode","payment");form.add("success_url",successUrl);form.add("cancel_url",cancelUrl);
         for (String excluded : java.util.List.of("card","pix","boleto")) {
-            if (!type.equals(excluded)) form.add("excluded_payment_method_types[]",excluded);
+            if ("dynamic".equals(type)?"card".equals(excluded):!type.equals(excluded)) form.add("excluded_payment_method_types[]",excluded);
         }
         form.add("integration_identifier","simubank-checkout-vznqkhxu");
         form.add("metadata[simubank_payment_id]",payment.id().toString());
@@ -77,7 +81,11 @@ public final class StripeSandboxGateway {
                     requireSandbox(json);JsonNode details=json.path("latest_charge").path("payment_method_details");
                     String type=text(details,"type");if(type==null)throw new IllegalStateException("STRIPE_PAYMENT_METHOD_UNAVAILABLE");
                     String wallet=text(details.path("card").path("wallet"),"type");
-                    return (wallet==null?type:wallet).toUpperCase(java.util.Locale.ROOT);
+                    if(wallet!=null)return wallet.toUpperCase(java.util.Locale.ROOT);
+                    String funding=text(details.path("card"),"funding");
+                    if("card".equals(type)&&"debit".equals(funding))return "DEBIT_CARD";
+                    if("card".equals(type)&&"credit".equals(funding))return "CREDIT_CARD";
+                    return type.toUpperCase(java.util.Locale.ROOT);
                 });
     }
 

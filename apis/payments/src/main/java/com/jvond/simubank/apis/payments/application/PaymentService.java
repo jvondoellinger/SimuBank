@@ -3,7 +3,6 @@ package com.jvond.simubank.apis.payments.application;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment.*;
 import com.jvond.simubank.apis.payments.domain.ports.*;
-import com.jvond.simubank.apis.payments.adapters.stripe.StripeSandboxGateway;
 import com.jvond.simubank.shared.accounts.AccountLedger;
 import com.jvond.simubank.shared.accounts.AccountLedger.Operation;
 import com.jvond.simubank.shared.events.*;
@@ -31,7 +30,7 @@ final class PaymentService {
     private final PaymentRepository payments;
     private final AccountLedger ledger;
     private final DomainEvents events;
-    private final StripeSandboxGateway stripe;
+    private final PaymentProvider stripe;
     private final TransactionalOperator tx;
     private final UserLifecycleLock lifecycle;
     private final AccountIdentityLookup identities;
@@ -41,7 +40,7 @@ final class PaymentService {
     private final Duration lease,retry,timeout;
     private final int maxAttempts,batchSize;
 
-    PaymentService(PaymentRepository payments,AccountLedger ledger,DomainEvents events,StripeSandboxGateway stripe,
+    PaymentService(PaymentRepository payments,AccountLedger ledger,DomainEvents events,PaymentProvider stripe,
                    ReactiveTransactionManager manager,List<PaymentStrategy> strategies,UserLifecycleLock lifecycle,AccountIdentityLookup identities,
                    @Value("${banking.payments.minimum-amount:100}") long minimum,
                    @Value("${banking.payments.maximum-amount:99999999}") long maximum,
@@ -72,7 +71,7 @@ final class PaymentService {
                 return ledger.hasAccount(user).flatMap(hasAccount->{
                     if(!hasAccount)return Mono.error(new IllegalArgumentException("BANK_ACCOUNT_NOT_FOUND"));
                     Mono<Void> reservation=direction==Direction.PURCHASE?ledger.apply(user,id,Operation.RESERVE,money(amount)):Mono.empty();
-                    return reservation.then(Mono.defer(()->method==Method.CARD?payments.selectCardOutcome(user,random.nextBoolean())
+                    return reservation.then(Mono.defer(()->method.simulatedCard()?payments.selectCardOutcome(user,random.nextBoolean())
                             .flatMap(expected->payments.storeCardOutcome(id,expected)):Mono.just(candidate)))
                             .flatMap(p->publish(p).thenReturn(p));
                 });
@@ -84,7 +83,7 @@ final class PaymentService {
         return tx.transactional(lifecycle.acquire(user).then(identities.find(user).filter(owner->owner.active()).switchIfEmpty(Mono.error(new IllegalArgumentException("ACCOUNT_INACTIVE")))).then(payments.lock(id)).filter(p->p.userId().equals(user)).switchIfEmpty(Mono.error(new IllegalArgumentException("PAYMENT_NOT_FOUND")))
                 .flatMap(p->{
                     if(p.status()==Status.REFUND_PENDING||p.status()==Status.REFUNDED)return Mono.just(p);
-                    if(p.status()!=Status.SUCCEEDED||p.method()==Method.BOLETO||p.intentId()==null)return Mono.error(new IllegalArgumentException("PAYMENT_REFUND_UNAVAILABLE"));
+                    if(p.status()!=Status.SUCCEEDED||(p.method()==Method.BOLETO||"BOLETO".equals(p.actualMethod()))||p.intentId()==null)return Mono.error(new IllegalArgumentException("PAYMENT_REFUND_UNAVAILABLE"));
                     Mono<Void> reservation=p.direction()==Direction.DEPOSIT?ledger.apply(user,refundReference(p.id()),Operation.RESERVE,money(p.amount())):Mono.empty();
                     return reservation.then(change(p,Status.REFUND_PENDING,p.actualMethod(),p.intentId(),p.sessionId(),null,p.refundedAmount()));
                 }));
@@ -102,12 +101,13 @@ final class PaymentService {
                 PaymentStrategy.ProviderResult result=(p.status()==Status.REFUND_PENDING?stripe.refund(p):strategies.get(p.method()).start(p)).block(timeout);
                 if(result==null)throw new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE");
                 if(result.status()==Status.REFUND_PENDING){payments.retry(claim,retry).block(timeout);continue;}
+                String confirmedMethod=p.method().simulatedCard()&&result.status()==Status.SUCCEEDED?stripe.resolveActualMethod(result.intentId()).block(timeout):null;
                 Payment updated=tx.transactional(lifecycle.acquire(p.userId()).then(identities.find(p.userId())).flatMap(owner->payments.lock(p.id())).filter(current->current.version()==p.version())
-                        .flatMap(current->applyProviderResult(current,result))).block(timeout);
+                        .flatMap(current->applyProviderResult(current,result,confirmedMethod))).block(timeout);
                 if(updated==null&&payments.get(p.id()).block(timeout)==null&&(result.sessionId()!=null||result.intentId()!=null)){
                     tx.transactional(events.publish(new SandboxPaymentCleanupRequested(UUID.randomUUID(),Instant.now(),result.intentId(),result.sessionId()))).block(timeout);
                 }
-                LOG.info("Payment worker completed id={} providerStatus={}",p.id(),result.status());
+                LOG.info("Payment worker completed id={} providerStatus={} providerCode={}",p.id(),result.status(),safeProviderCode(result.errorCode()));
             }catch(RuntimeException error){
                 LOG.warn("Payment worker retry id={} errorType={}",claim.payment().id(),error.getClass().getSimpleName());
                 payments.retry(claim,retry).block(timeout);
@@ -132,7 +132,7 @@ final class PaymentService {
                 if(event.target()==Status.DISPUTED||event.target()==Status.REVIEW_REQUIRED){
                     return change(p,event.target(),p.actualMethod(),p.intentId(),p.sessionId(),null,p.refundedAmount()).then();
                 }
-                if(p.method()!=Method.CARD&&"payment_intent.payment_failed".equals(event.type()))return Mono.empty();
+                if(!p.method().simulatedCard()&&"payment_intent.payment_failed".equals(event.type()))return Mono.empty();
                 return transition(p,event.target(),method.isEmpty()?p.actualMethod():method,event.intentId()==null?p.intentId():event.intentId(),
                         event.sessionId()==null?p.sessionId():event.sessionId(),event.target()==Status.REQUIRES_ACTION?p.actionUrl():null).then();
             });
@@ -153,8 +153,8 @@ final class PaymentService {
     private Mono<Payment> markReview(PaymentRepository.Claim claim){return tx.transactional(payments.lock(claim.payment().id()).filter(p->p.version()==claim.payment().version())
             .flatMap(p->change(p,Status.REVIEW_REQUIRED,p.actualMethod(),p.intentId(),p.sessionId(),null,p.refundedAmount())));}
 
-    private Mono<Payment> applyProviderResult(Payment p,PaymentStrategy.ProviderResult result){
-        String actual=p.method()==Method.CARD?"CARD":p.actualMethod();String intent=result.intentId()==null?p.intentId():result.intentId();
+    private Mono<Payment> applyProviderResult(Payment p,PaymentStrategy.ProviderResult result,String confirmedMethod){
+        String actual=confirmedMethod==null?p.actualMethod():confirmedMethod;String intent=result.intentId()==null?p.intentId():result.intentId();
         String session=result.sessionId()==null?p.sessionId():result.sessionId();
         if(p.status()==Status.REFUND_PENDING&&result.status()==Status.REFUNDED)return settleRefund(p,p.amount());
         if(p.status()==Status.REFUND_PENDING&&result.status()==Status.REVIEW_REQUIRED)return change(p,Status.REVIEW_REQUIRED,actual,intent,session,null,p.refundedAmount());
@@ -190,6 +190,7 @@ final class PaymentService {
     }
     private Mono<Void> publish(Payment p){return events.publish(new PaymentStatusChanged(UUID.randomUUID(),p.updatedAt(),p.id(),p.userId(),p.method().name(),
             p.actualMethod(),p.direction().name(),p.amount(),p.refundedAmount(),p.status().name(),p.version(),p.createdAt(),p.description()));}
+    private String safeProviderCode(String code){return code!=null&&code.matches("[a-zA-Z0-9_]{1,80}")?code:null;}
     private Money money(long amount){return new Money(amount,"BRL");}
     private UUID refundReference(UUID id){return UUID.nameUUIDFromBytes(("refund-reservation:"+id).getBytes(StandardCharsets.UTF_8));}
 
