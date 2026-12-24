@@ -10,7 +10,7 @@ import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Scheduled;
+import com.jvond.simubank.shared.jobs.JobQueue;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.ReactiveTransactionManager;
 import org.springframework.transaction.reactive.TransactionalOperator;
@@ -30,12 +30,13 @@ public final class ScheduledPaymentService {
     private final UserLifecycleLock lifecycle;
     private final Duration horizon,timeout;
     private final int batch;
+    private final JobQueue jobs;
     ScheduledPaymentService(ScheduledPaymentRepository schedules,AccountService accounts,AccountIdentityLookup identities,DomainEvents events,
-                            ReactiveTransactionManager manager,UserLifecycleLock lifecycle,@Value("${banking.schedules.maximum-horizon:365d}") Duration horizon,
-                            @Value("${banking.schedules.worker.timeout:30s}") Duration timeout,@Value("${banking.schedules.worker.batch-size:20}") int batch){
+                            ReactiveTransactionManager manager,UserLifecycleLock lifecycle,JobQueue jobs,@Value("${banking.schedules.maximum-horizon:365d}") Duration horizon,
+                            @Value("${banking.schedules.worker.timeout:30s}") Duration timeout,@Value("${banking.schedules.worker.batch-size:500}") int batch){
         this.schedules=schedules;this.accounts=accounts;this.identities=identities;this.events=events;this.tx=TransactionalOperator.create(manager);this.lifecycle=lifecycle;
-        this.horizon=horizon;this.timeout=timeout;this.batch=batch;
-        if(horizon.isNegative()||horizon.isZero()||timeout.isNegative()||timeout.isZero()||batch<1)throw new IllegalArgumentException("INVALID_SCHEDULE_CONFIGURATION");
+        this.horizon=horizon;this.timeout=timeout;this.batch=batch;this.jobs=jobs;
+        if(horizon.isNegative()||horizon.isZero()||timeout.isNegative()||timeout.isZero()||batch<1||batch>500)throw new IllegalArgumentException("INVALID_SCHEDULE_CONFIGURATION");
     }
     public Mono<ScheduledPayment> create(UUID user,UUID id,Method method,UUID destination,long amount,String description,Instant due){
         return Mono.defer(()->{
@@ -56,12 +57,10 @@ public final class ScheduledPaymentService {
     public Mono<List<ScheduledPayment>> list(UUID user,int page,int size){if(page<0||size<1||size>100)return Mono.error(new IllegalArgumentException("INVALID_SCHEDULE_PAGE"));return schedules.list(user,size,(long)page*size).collectList();}
     public Mono<Void> cancel(UUID user,UUID id){return schedules.cancel(user,id).flatMap(changed->changed?Mono.empty():Mono.error(new IllegalArgumentException("SCHEDULE_NOT_CANCELABLE")));}
 
-    @Scheduled(fixedDelayString="${banking.schedules.worker.interval:1m}") void dispatch(){
-        for(int i=0;i<batch;i++){
-            ScheduledPayment claimed=tx.transactional(schedules.claimDue().flatMap(p->events.publish(new ScheduledPaymentDue(UUID.randomUUID(),Instant.now(),p.id(),p.userId(),p.method().name(),p.destinationAccount(),p.amount(),p.description())).thenReturn(p))).block(timeout);
-            if(claimed==null)return;
-            LOG.info("Scheduled payment dispatched id={} method={}",claimed.id(),claimed.method());
-        }
+    public Mono<JobQueue.DrainResult> dispatch(){
+        return jobs.drain(JobQueue.Kind.SCHEDULED_PAYMENT,batch,schedules::findDue,id ->
+                tx.transactional(schedules.claimDue(id).flatMap(p->events.publish(new ScheduledPaymentDue(UUID.randomUUID(),Instant.now(),p.id(),p.userId(),p.method().name(),p.destinationAccount(),p.amount(),p.description()))
+                        .thenReturn(true)).defaultIfEmpty(false)));
     }
     @EventListener public void internalTransfer(ScheduledPaymentDue event){
         if(!Method.INTERNAL_TRANSFER.name().equals(event.method()))return;

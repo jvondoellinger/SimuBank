@@ -30,7 +30,7 @@ public final class ProcessDeletionsEndpoint {
                 .map(body -> authenticatedRequest(signature, body))
                 .map(ProcessDeletionsMapper::toCommand)
                 .flatMap(commands::handle)
-                .map(result -> ResponseEntity.status(result.failed() == 0 ? 200 : 503)
+                .map(result -> ResponseEntity.status(result.failed() == 0 && !result.batchLimitReached() ? 200 : 503)
                         .body(ProcessDeletionsMapper.toResponse(result)));
     }
 

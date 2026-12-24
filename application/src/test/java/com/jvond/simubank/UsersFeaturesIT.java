@@ -27,7 +27,9 @@ import static org.junit.jupiter.api.Assertions.*;
                 "authentication.signing-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
                 "authentication.encryption-key=AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
                 "authentication.access-lifetime=30s",
-                "banking.schedules.worker.interval=500ms",
+                "banking.schedules.webhook.current-signing-key=integration-current-signing-key",
+                "banking.schedules.webhook.next-signing-key=integration-next-signing-key",
+                "banking.schedules.webhook.url=https://simubank.example.invalid/internal/accounts/scheduled-payments/process",
                 "authentication.stripe-webhook.current-signing-key=whsec_integration_test_secret",
                 "authentication.stripe-webhook.allowed-ips=127.0.0.1,0:0:0:0:0:0:0:1",
                 "authentication.renew-after=1s",
@@ -62,11 +64,16 @@ class UsersFeaturesIT {
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17");
     private static final org.testcontainers.containers.GenericContainer<?> REDIS =
             new org.testcontainers.containers.GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+    private static final org.testcontainers.containers.GenericContainer<?> RABBIT =
+            new org.testcontainers.containers.GenericContainer<>("rabbitmq:4-alpine")
+                    .withEnv("RABBITMQ_DEFAULT_USER", "test").withEnv("RABBITMQ_DEFAULT_PASS", "testpass").withExposedPorts(5672);
     private static final GreenMail MAIL = new GreenMail(new ServerSetup(0, "127.0.0.1", ServerSetup.PROTOCOL_SMTP));
     private int nextMessage;
     @DynamicPropertySource static void configure(DynamicPropertyRegistry properties) {
         POSTGRES.start();
         REDIS.start();
+        RABBIT.start();
+        properties.add("banking.jobs.uri", () -> "amqp://test:testpass@" + RABBIT.getHost() + ":" + RABBIT.getMappedPort(5672));
         properties.add("spring.data.redis.url", () -> "redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379));
         MAIL.setUser("smtp@example.invalid", "test-smtp-user", "test-smtp-password");
         MAIL.start();
@@ -84,7 +91,7 @@ class UsersFeaturesIT {
         properties.add("shared.email.sendpulse.security", () -> "NONE");
         properties.add("users.verification.public-base-url", () -> "http://localhost:8080");
     }
-    @AfterAll static void stop() { MAIL.stop(); POSTGRES.stop(); REDIS.stop(); }
+    @AfterAll static void stop() { MAIL.stop(); POSTGRES.stop(); REDIS.stop(); RABBIT.stop(); }
     @LocalServerPort int port;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.jvond.simubank.shared.identity.CurrentActor currentActor;
@@ -175,6 +182,9 @@ class UsersFeaturesIT {
         http.get().uri("/api/accounts/me").cookie("__Host-simubank-access",cookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.balance").isEqualTo(1000);
         http.post().uri("/api/payments/"+approved+"/refund").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
                 .exchange().expectStatus().isAccepted();
+        http.post().uri("/internal/accounts/scheduled-payments/process").exchange().expectStatus().isUnauthorized();
+        Thread.sleep(3100);
+        signedJobRequest("/internal/accounts/scheduled-payments/process", "").exchange().expectStatus().isOk();
         String status="";
         for(int i=0;i<60;i++){
             status=database.sql("SELECT status FROM simubank.payments WHERE id=:id").bind("id",approved).map((r,m)->r.get("status",String.class)).one().block();
@@ -277,6 +287,8 @@ class UsersFeaturesIT {
         UUID id=UUID.randomUUID();String route="/api/accounts/me/scheduled-payments";
         http.post().uri(route).cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
                 .bodyValue(Map.of("idempotencyKey",id,"method","PIX","amount",1000,"description","Scheduled Pix sandbox","dueAt",Instant.now().plusSeconds(2).toString())).exchange().expectStatus().isCreated();
+        Thread.sleep(2100);
+        signedJobRequest("/internal/accounts/scheduled-payments/process", "").exchange().expectStatus().isOk();
         String status="";
         for(int i=0;i<80;i++){
             status=database.sql("SELECT status FROM simubank.scheduled_payments WHERE id=:id").bind("id",id).map((r,m)->r.get("status",String.class)).one().block();
@@ -672,20 +684,24 @@ class UsersFeaturesIT {
     }
 
     private WebTestClient.RequestHeadersSpec<?> signedDeletionRequest(String body) throws Exception {
+        return signedJobRequest("/internal/users/deletions/process", body);
+    }
+
+    private WebTestClient.RequestHeadersSpec<?> signedJobRequest(String path, String body) throws Exception {
         var encoder = Base64.getUrlEncoder().withoutPadding();
         var json = tools.jackson.databind.json.JsonMapper.builder().build();
         long now = Instant.now().getEpochSecond();
         String header = encoder.encodeToString(json.writeValueAsBytes(Map.of("alg", "HS256")));
         byte[] rawBody = body.getBytes(StandardCharsets.UTF_8);
         String claims = encoder.encodeToString(json.writeValueAsBytes(Map.of(
-                "iss", "Upstash", "sub", "https://simubank.example.invalid/internal/users/deletions/process",
+                "iss", "Upstash", "sub", "https://simubank.example.invalid" + path,
                 "exp", now + 60, "nbf", now - 60,
                 "body", encoder.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(rawBody)))));
         String message = header + "." + claims;
         javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
         mac.init(new javax.crypto.spec.SecretKeySpec("integration-current-signing-key".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         String signature = message + "." + encoder.encodeToString(mac.doFinal(message.getBytes(StandardCharsets.US_ASCII)));
-        var request = http.post().uri("/internal/users/deletions/process").header("Upstash-Signature", signature);
+        var request = http.post().uri(path).header("Upstash-Signature", signature);
         return body.isEmpty() ? request : request.contentType(org.springframework.http.MediaType.APPLICATION_JSON).bodyValue(rawBody);
     }
 

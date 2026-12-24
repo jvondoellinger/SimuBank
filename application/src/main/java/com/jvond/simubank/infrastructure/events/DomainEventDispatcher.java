@@ -16,6 +16,8 @@ final class DomainEventDispatcher {
     private final ObjectMapper json;
     private final ApplicationEventPublisher publisher;
     private final OutboxProperties properties;
+    private final java.util.concurrent.ExecutorService virtualThreads = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+    private final reactor.core.scheduler.Scheduler worker = reactor.core.scheduler.Schedulers.fromExecutorService(virtualThreads);
 
     DomainEventDispatcher(R2dbcEventOutbox outbox, EventRegistry registry, ObjectMapper json,
                           ApplicationEventPublisher publisher, OutboxProperties properties) {
@@ -28,7 +30,12 @@ final class DomainEventDispatcher {
 
     // The scheduler uses a worker thread; listener completion is awaited before acknowledging delivery.
     @Scheduled(fixedDelayString="${banking.events.poll-interval:1s}", initialDelayString="${banking.events.poll-interval:1s}")
-    void dispatch() {
+    reactor.core.publisher.Mono<Void> dispatch() {
+        return reactor.core.publisher.Mono.fromRunnable(this::deliverBatch).subscribeOn(worker).then();
+    }
+    @jakarta.annotation.PreDestroy void stop() { worker.dispose(); virtualThreads.shutdown(); }
+
+    private void deliverBatch() {
         if (!properties.enabled()) return;
         for (int index = 0; index < properties.batchSize(); index++) {
             var event = outbox.claim().block(properties.operationTimeout());
