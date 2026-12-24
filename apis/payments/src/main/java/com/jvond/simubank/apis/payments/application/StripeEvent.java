@@ -4,9 +4,9 @@ import com.jvond.simubank.apis.payments.domain.aggregates.Payment.Status;
 import tools.jackson.databind.JsonNode;
 import java.util.UUID;
 
-record StripeEvent(String id,String type,UUID paymentId,String intentId,String sessionId,String currency,
+public record StripeEvent(String id,String type,UUID paymentId,String intentId,String sessionId,String currency,
                    long amount,long refunded,Status target) {
-    static StripeEvent parse(JsonNode event){
+    public static StripeEvent parse(JsonNode event){
         if(!event.has("livemode")||event.path("livemode").asBoolean(true))throw new IllegalArgumentException("STRIPE_LIVE_EVENT_REJECTED");
         String id=text(event,"id"),type=text(event,"type");
         if(id==null||!id.startsWith("evt_")||type==null)throw new IllegalArgumentException("INVALID_STRIPE_EVENT");
