@@ -19,7 +19,7 @@ import java.time.*;
 import java.util.UUID;
 
 @Service
-final class AccountService implements AccountLedger {
+public final class AccountService implements AccountLedger {
     private static final Logger LOG=LoggerFactory.getLogger(AccountService.class);
     private final AccountRepository accounts;
     private final AccountIdentityLookup identities;
@@ -30,7 +30,7 @@ final class AccountService implements AccountLedger {
         this.accounts=accounts;this.identities=identities;this.events=events;this.tx=TransactionalOperator.create(manager);this.lifecycle=lifecycle;
     }
 
-    Mono<BankAccount> get(UUID userId){return accounts.findByUser(userId);}
+    public Mono<BankAccount> get(UUID userId){return accounts.findByUser(userId);}
 
     @Override public Mono<Boolean> hasAccount(UUID userId){return accounts.findByUser(userId).hasElement();}
     @Override public Mono<Void> apply(UUID userId,UUID reference,Operation operation,Money amount){
@@ -59,7 +59,7 @@ final class AccountService implements AccountLedger {
                 .flatMap(alreadyResolved->alreadyResolved?Mono.error(new IllegalArgumentException("RESERVATION_ALREADY_RESOLVED")):Mono.empty());
     }
 
-    Mono<UUID> transfer(UUID userId,UUID destination,UUID reference,long minorUnits){
+    public Mono<UUID> transfer(UUID userId,UUID destination,UUID reference,long minorUnits){
         if(reference==null||destination==null)return Mono.error(new IllegalArgumentException("INVALID_TRANSFER"));
         Money amount=new Money(minorUnits,"BRL").requirePositive();
         return tx.transactional(accounts.lockTransfer(userId,destination).flatMap(locked->{
