@@ -23,6 +23,7 @@ RUN java -Djarmode=tools -jar application/target/simubank-application-0.0.1-SNAP
 
 FROM gcr.io/distroless/java21-debian12:nonroot AS runtime
 WORKDIR /app
+COPY deployment/supabase-root-ca.pem /opt/certs/supabase-root-ca.pem
 COPY --from=package /build/application/target/newrelic/ /opt/newrelic/
 COPY --from=package /layers/dependencies/ ./
 COPY --from=package /layers/spring-boot-loader/ ./

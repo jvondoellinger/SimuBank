@@ -16,3 +16,5 @@
 !application/src/main/**
 !application/newrelic/
 !application/newrelic/newrelic.yml
+!deployment/
+!deployment/supabase-root-ca.pem
