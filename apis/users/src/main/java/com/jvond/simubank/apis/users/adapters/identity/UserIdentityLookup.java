@@ -1,6 +1,7 @@
 package com.jvond.simubank.apis.users.adapters.identity;
 
 import com.jvond.simubank.shared.identity.AccountIdentityLookup;
+import com.jvond.simubank.shared.identity.VerifiedContactLookup;
 import com.jvond.simubank.apis.users.application.dispatch.UserQueryDispatcher;
 import com.jvond.simubank.apis.users.application.features.finduserbyemail.FindUserByEmailQuery;
 import com.jvond.simubank.apis.users.application.features.getuser.GetUserQuery;
@@ -13,7 +14,7 @@ import java.util.*;
 
 
 @Component
-public final class UserIdentityLookup implements AccountIdentityLookup {
+public final class UserIdentityLookup implements AccountIdentityLookup, VerifiedContactLookup {
     private final UserQueryDispatcher queries;
     private final PasswordHasher passwords;
 
@@ -38,6 +39,11 @@ public final class UserIdentityLookup implements AccountIdentityLookup {
 
     @Override public Mono<Account> find(UUID userId) {
         return queries.handle(new GetUserQuery(userId)).map(this::account);
+    }
+
+    @Override public Mono<Contact> findVerifiedContact(UUID userId) {
+        return queries.handle(new GetUserQuery(userId)).filter(User::canAccess)
+                .map(user -> new Contact(user.getEmail().value(), user.snapshot().version()));
     }
 
     private Account account(User user) {
