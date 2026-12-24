@@ -178,6 +178,17 @@ class UsersFeaturesIT {
         assertEquals("REFUNDED",status);
         long balance=database.sql("SELECT balance FROM simubank.bank_accounts WHERE user_id=:id").bind("id",owner).map((r,m)->r.get("balance",Long.class)).one().block();
         assertEquals(0,balance);
+        for(int i=0;i<30;i++){
+            Long projected=database.sql("SELECT count(*) AS total FROM simubank.statement_status_history WHERE user_id=:user AND reference_id=:id AND status='REFUNDED'")
+                    .bind("user",owner).bind("id",approved).map((r,m)->r.get("total",Long.class)).one().block();
+            if(projected==1L)break;
+            Thread.sleep(200);
+        }
+        String freshCookie=loginCookies(email).getFirst();
+        http.get().uri("/api/statements").cookie("__Host-simubank-access",freshCookie).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.total").isEqualTo(2);
+        http.get().uri("/api/statements/"+approved+"/history").cookie("__Host-simubank-access",freshCookie).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$[0].status").isEqualTo("PENDING").jsonPath("$[3].status").isEqualTo("REFUNDED");
     }
 
     @Test void productionSecurityAuthenticatesUsersRoutesAndEnforcesOwnership() {

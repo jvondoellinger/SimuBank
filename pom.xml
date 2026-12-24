@@ -21,6 +21,7 @@
 		<module>apis/clients</module>
 		<module>apis/accounts</module>
 		<module>apis/payments</module>
+		<module>apis/statements</module>
 		<module>application</module>
 	</modules>
 	<url/>
