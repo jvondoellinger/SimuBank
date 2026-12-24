@@ -1,0 +1,95 @@
+# Domínio bancário simulado
+
+## Identidade e privacidade
+
+A conta de acesso pertence a Users. Clients representa uma pessoa física maior de idade, com CPF único e imutável, nome completo, data de nascimento e endereço brasileiro. Há um cliente por usuário. ViaCEP valida CEP e componentes postais disponibilizados pelo serviço. Número e complemento são declarados pelo cliente. CPF, nome, e-mail e endereço devem permanecer fora dos logs, eventos de integração e metadados Stripe. Eventos usam identificadores mínimos vinculados ao titular e, quando necessário para o extrato, a descrição fornecida pelo usuário. O payload fica temporariamente na outbox e é eliminado após a entrega ou na limpeza definitiva.
+
+A alteração cadastral exige um código enviado ao e-mail verificado. Cada desafio é vinculado à solicitação exata e sua versão, expira e limita tentativas. A confirmação exige sessão autenticada.
+
+## Exclusão e retenção
+
+Os arts. 6, 15, 16 e 18 da [LGPD](https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm) orientam a minimização, o encerramento do tratamento e as hipóteses específicas de conservação. O art. 12 distingue dados anonimizados de dados que ainda permitem reidentificação. Os 30 dias são a janela de cancelamento definida pelo SimuBank.
+
+A [Circular BCB 3.978/2020](https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50905/Circ_3978_v5_L.pdf), arts. 1 e 67, estabelece retenção mínima de dez anos para determinados registros de instituições autorizadas a funcionar pelo Banco Central. O escopo atual é um simulador de saldo virtual e pagamentos em ambiente de teste. A aplicação de obrigações setoriais deve ser reavaliada se o modelo operacional mudar.
+
+O art. 15 do [Marco Civil da Internet](https://planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l12965.htm) prevê guarda de registros de acesso a aplicações por seis meses para provedores que sejam pessoas jurídicas e exerçam a atividade organizada, profissional e com fins econômicos. Essa avaliação depende do modelo de operação do SimuBank, inclusive eventual colaboração real. Registros de acesso sujeitos à guarda obrigatória devem ter finalidade, controle de acesso e prazo próprios.
+
+Após a exclusão definitiva, o fluxo bancário prevê:
+
+- Revogar sessões e apagar cadastro, CPF, endereço sem outros titulares e desafios de confirmação.
+- Encerrar a conta virtual, cancelar agendamentos e impedir novas operações.
+- Resolver operações pendentes de maneira idempotente e remover identificadores, descrições pessoais e vínculos que permitam reidentificação do histórico. Quando a anonimização efetiva não puder ser demonstrada, eliminar os dados sem base legal de conservação.
+- Conservar somente os registros exigidos por obrigação legal ou os efetivamente anonimizados para fins legítimos. Definir prazo e acesso restrito para registros com base legal específica.
+- Aplicar o prazo a cópias, filas e backups conforme sua política de expiração. Evitar o reprocessamento de dados excluídos durante restauração.
+- Mapear o tratamento da Stripe e de outros fornecedores. Dados reais de colaboração com o desenvolvedor seguem finalidade e política próprias.
+
+As regras são requisitos técnicos de privacidade. A avaliação jurídica e operacional deve considerar os tratamentos efetivamente realizados, incluindo logs, backups, fornecedores e eventuais obrigações de guarda aplicáveis.
+
+## Pagamentos, contas e extratos
+
+- Accounts é responsável pelo saldo virtual em BRL, lançamentos, reservas, transferências internas e agendamentos. Valores monetários usam unidades mínimas inteiras.
+- Payments integra a Stripe em sandbox e define uma Strategy por modalidade. A disponibilidade depende da conta, país e moeda. A chave aceita tem prefixo de teste e eventos devem indicar ambiente de teste.
+- A roleta de cartões opera sobre tentativas válidas por conta. Cada par contém um resultado esperado de aprovação e um de recusa, cuja ordem é sorteada. O resultado efetivo do provedor prevalece. A roleta usa identificadores oficiais de teste e dispensa dados reais de cartão.
+- Statements projeta eventos de pagamentos e lançamentos, incluindo situação, horário, modalidade, valor e estornos. Eventos devem ser idempotentes e versionados.
+- Webhooks Stripe exigem assinatura do corpo original, janela temporal, rotação de chaves e validação de origem na camada de Authentication. Logs estruturados registram identificadores e transições sem dados sensíveis.
+- A colaboração real com o desenvolvedor é uma rota independente, inicialmente desabilitada, que retorna um Stripe Payment Link configurado.
+
+## Integração entre módulos
+
+Os módulos de negócio dependem exclusivamente de Shared. Eventos registrados na transação de origem são entregues pelo mecanismo de eventos Spring por meio de uma outbox R2DBC. Consumidores devem tolerar entrega repetida e fora de ordem. A aplicação define propriedades de duração, tentativas, intervalos, limites e credenciais por ambiente.
+
+## Referências técnicas
+
+- [Stripe Sandbox e cartões de teste](https://docs.stripe.com/testing)
+- [Compatibilidade de métodos de pagamento](https://docs.stripe.com/payments/payment-methods/payment-method-support)
+- [Webhooks Stripe](https://docs.stripe.com/webhooks)
+- [ViaCEP](https://viacep.com.br/)
+- [Spring Modulith Events](https://docs.spring.io/spring-modulith/reference/events.html)
+
+## API e configurações
+
+Todos os valores de entrada e saída monetários usam centavos de BRL. As operações de escrita autenticadas exigem o cookie de sessão e a origem permitida configurada em Authentication.
+
+| Operação | Rota |
+| --- | --- |
+| Cadastrar cliente | `POST /api/clients` |
+| Consultar cliente | `GET /api/clients/me` |
+| Solicitar alteração | `POST /api/clients/me/changes` |
+| Confirmar alteração | `POST /api/clients/me/changes/{id}/confirm` |
+| Consultar saldo | `GET /api/accounts/me` |
+| Transferir internamente | `POST /api/accounts/me/transfers` |
+| Criar pagamento ou depósito | `POST /api/payments` |
+| Consultar métodos disponíveis | `GET /api/payments/methods` |
+| Consultar pagamento | `GET /api/payments/{id}` |
+| Solicitar estorno integral | `POST /api/payments/{id}/refund` |
+| Consultar extrato | `GET /api/statements?page=0&size=20` |
+| Consultar transições do extrato | `GET /api/statements/{reference}/history` |
+| Agendar operação | `POST /api/accounts/me/scheduled-payments` |
+| Consultar agendamentos | `GET /api/accounts/me/scheduled-payments` |
+| Consultar agendamento específico | `GET /api/accounts/me/scheduled-payments/{id}` |
+| Cancelar agendamento pendente | `DELETE /api/accounts/me/scheduled-payments/{id}` |
+| Obter link de colaboração | `GET /api/support/developer` |
+| Receber eventos Stripe | `POST /internal/payments/stripe/webhook` |
+
+O identificador de idempotência é um UUID enviado na operação de criar pagamento, transferir ou agendar. O mesmo identificador com dados diferentes gera conflito. Transferências internas são lançadas automaticamente na data programada. Pagamentos agendados via Stripe são iniciados quando vencem. Pix e outros meios que exigem ação retornam uma URL de Checkout e aguardam a confirmação do provedor.
+
+O sandbox brasileiro consultado oferece crédito, débito, Pix e Apple Pay. `DYNAMIC_CHECKOUT` permite descobrir modalidades adicionais não cartão, elegíveis para BRL e habilitadas pelo Stripe. A roleta se aplica às estratégias `CARD`, `CREDIT_CARD` e `DEBIT_CARD`, compartilhando o mesmo par por conta. Carteiras digitais usam Checkout de teste e dependem da seleção e elegibilidade do dispositivo. Boleto e Google Pay estão implementados como estratégias configuráveis e permanecem desabilitados até a habilitação no Dashboard. A disponibilidade de carteiras digitais depende também do navegador. A API registra a modalidade efetiva confirmada pelo Stripe. Outros métodos de pagamento precisam ser elegíveis para BRL e habilitados na conta, conforme a integração e o país. A Stripe não oferece estorno de boleto pela mesma API de estornos usada para cartão e Pix. O botão de colaboração real usa um Payment Link separado.
+
+Configurações principais em `application.properties`:
+
+- `banking.clients.*` — URL e timeout ViaCEP, duração da validação postal, validade, janela, limites e segredo de confirmação de cadastro.
+- `banking.events.*` — processamento de outbox, tentativas, intervalos, tamanho do lote e lease.
+- `banking.payments.stripe.*` — `STRIPE_SANDBOX_API_KEY`, versão da API, timeout e URLs de retorno do Checkout.
+- `banking.payments.methods.*` — métodos de pagamento habilitados.
+- `banking.payments.roulette.*` — identificadores de teste de aprovação e recusa.
+- `banking.payments.worker.*` — execução, timeout, lease, lote, tentativas e janela máxima de reenvio de pagamentos. O padrão de 20 horas fica abaixo da retenção de chaves de idempotência da [Stripe API v1](https://docs.stripe.com/api/idempotent_requests). Operações fora da janela passam para `REVIEW_REQUIRED` para conciliação.
+- `spring.task.scheduling.pool.size` — número de threads independentes para os workers duráveis.
+- `banking.schedules.*` — horizonte máximo e frequência de execução de agendamentos.
+- `banking.support.*` — `DEVELOPER_SUPPORT_ENABLED` e `DEVELOPER_SUPPORT_PAYMENT_LINK`.
+- `authentication.stripe-webhook.*` — `STRIPE_WEBHOOK_CURRENT_KEY`, `STRIPE_WEBHOOK_NEXT_KEY`, `STRIPE_WEBHOOK_ALLOWED_IPS`, tolerância temporal e limite de tamanho do corpo.
+
+## Configuração do webhook Stripe
+
+Após disponibilizar o endereço HTTPS da API, criar um endpoint de sandbox no Stripe Workbench com o caminho `/internal/payments/stripe/webhook`. Selecionar os eventos `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.processing`, `payment_intent.requires_action`, `payment_intent.canceled`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` e `refund.failed`. Salvar o segredo de assinatura em `STRIPE_WEBHOOK_CURRENT_KEY`, usando o armazenamento de segredos do ambiente de execução. A API aceita a chave próxima durante a rotação. Configurar proxies confiáveis e cabeçalho de origem de acordo com a topologia real do Render e validar a [lista oficial de IPs](https://stripe.com/files/ips/ips_webhooks.json). Executar testes de assinatura, replay idempotente e uma operação assíncrona completa após o deploy.
+
+A chave de colaboração real não é utilizada nos pagamentos simulados. A Stripe sandbox exige somente a chave com as permissões necessárias. O link de colaboração é uma URL HTTPS `buy.stripe.com` de modo real, ativada explicitamente.
