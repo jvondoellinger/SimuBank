@@ -15,7 +15,7 @@ import java.time.*;
 import java.util.UUID;
 
 @Service
-final class ClientService {
+public final class ClientService {
     private final ClientRepository clients;
     private final AddressValidator validator;
     private final DomainEvents events;
@@ -30,7 +30,7 @@ final class ClientService {
         this.tx=TransactionalOperator.create(manager); this.validationLifetime=validationLifetime; this.lifecycle=lifecycle;this.identities=identities;
     }
 
-    Mono<Client> create(UUID userId, String cpf, String name, LocalDate birth, Address address) {
+    public Mono<Client> create(UUID userId, String cpf, String name, LocalDate birth, Address address) {
         return Mono.defer(() -> {
             Client client = new Client(UUID.randomUUID(),userId,new Cpf(cpf),name,birth,address);
             client.validateAge(LocalDate.now(ZoneOffset.UTC));
@@ -49,7 +49,7 @@ final class ClientService {
         });
     }
 
-    Mono<Client> get(UUID userId) { return clients.findByUser(userId); }
+    public Mono<Client> get(UUID userId) { return clients.findByUser(userId); }
 
     @Bean static EventType clientCreatedEventType() { return new EventType("client.created.v1",ClientCreated.class); }
 }
