@@ -4,6 +4,7 @@ import com.jvond.simubank.apis.clients.domain.aggregates.Client;
 import com.jvond.simubank.apis.clients.domain.ports.*;
 import com.jvond.simubank.apis.clients.domain.valueobjects.*;
 import com.jvond.simubank.shared.events.*;
+import com.jvond.simubank.shared.identity.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Service;
@@ -19,12 +20,14 @@ final class ClientService {
     private final AddressValidator validator;
     private final DomainEvents events;
     private final TransactionalOperator tx;
+    private final UserLifecycleLock lifecycle;
+    private final AccountIdentityLookup identities;
     private final Duration validationLifetime;
 
-    ClientService(ClientRepository clients, AddressValidator validator, DomainEvents events, ReactiveTransactionManager manager,
+    ClientService(ClientRepository clients, AddressValidator validator, DomainEvents events, ReactiveTransactionManager manager, UserLifecycleLock lifecycle, AccountIdentityLookup identities,
                   @Value("${banking.clients.address-validation-lifetime:30d}") Duration validationLifetime) {
         this.clients=clients; this.validator=validator; this.events=events;
-        this.tx=TransactionalOperator.create(manager); this.validationLifetime=validationLifetime;
+        this.tx=TransactionalOperator.create(manager); this.validationLifetime=validationLifetime; this.lifecycle=lifecycle;this.identities=identities;
     }
 
     Mono<Client> create(UUID userId, String cpf, String name, LocalDate birth, Address address) {
@@ -37,7 +40,8 @@ final class ClientService {
                 return clients.hasValidatedAddress(address,now.minus(validationLifetime)).flatMap(cached -> {
                     if (cached) return Mono.just(now.minus(validationLifetime));
                     return validator.validate(address).thenReturn(Instant.now());
-                }).flatMap(verified -> tx.transactional(clients.saveValidatedAddress(address,verified)
+                }).flatMap(verified -> tx.transactional(lifecycle.acquire(userId).then(identities.find(userId).filter(owner->owner.active()).switchIfEmpty(Mono.error(new IllegalArgumentException("ACCOUNT_INACTIVE"))))
+                        .then(clients.saveValidatedAddress(address,verified))
                         .flatMap(id -> clients.insert(client,id))
                         .then(events.publish(new ClientCreated(UUID.randomUUID(),Instant.now(),client.id(),userId)))
                         .thenReturn(client)));

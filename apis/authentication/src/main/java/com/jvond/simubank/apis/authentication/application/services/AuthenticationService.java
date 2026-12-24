@@ -26,6 +26,11 @@ public final class AuthenticationService {
         this.accounts = accounts;
     }
 
+    @org.springframework.context.event.EventListener
+    public void eraseDeletedUser(com.jvond.simubank.shared.events.UserDeleted event) {
+        sessions.erase(event.userId()).block(java.time.Duration.ofSeconds(30));
+    }
+
     public Mono<IssuedTokens> openSession(AccountIdentityLookup.Account account) {
         return Mono.defer(() -> {
             long now = Instant.now().getEpochSecond();

@@ -17,17 +17,19 @@ public final class ProcessDeletionsHandler implements CommandHandler<ProcessDele
     private final UserDeletionRepository deletions;
     private final DomainEvents events;
     private final TransactionalOperator transactions;
-    public ProcessDeletionsHandler(UserDeletionRepository deletions, DomainEvents events, TransactionalOperator transactions) {
+    private final com.jvond.simubank.shared.identity.UserLifecycleLock lifecycle;
+    public ProcessDeletionsHandler(UserDeletionRepository deletions, DomainEvents events, TransactionalOperator transactions, com.jvond.simubank.shared.identity.UserLifecycleLock lifecycle) {
         this.deletions = deletions;
         this.events = events;
         this.transactions = transactions;
+        this.lifecycle = lifecycle;
     }
     @Bean static EventType userDeletedEventType() { return new EventType("user.deleted.v1", UserDeleted.class); }
     public Mono<ProcessDeletionsResult> handle(Command<ProcessDeletionsResult> input) {
         return Mono.defer(() -> {
             int limit = ((ProcessDeletionsCommand) input).batchSize();
             if (limit < 1 || limit > 500) { return Mono.error(new InvalidUserDataException("Batch size must be between 1 and 500.")); }
-            return deletions.findDueForDeletion(limit).concatMap(user -> transactions.transactional(deletions.deleteIfDue(user)
+            return deletions.findDueForDeletion(limit).concatMap(user -> transactions.transactional(lifecycle.acquire(user.getId()).then(deletions.deleteIfDue(user))
                             .flatMap(deleted -> deleted ? events.publish(new UserDeleted(UUID.randomUUID(), Instant.now(), user.getId())).thenReturn(true) : Mono.just(false)))
                             .map(deleted -> deleted ? Outcome.DELETED : Outcome.SKIPPED)
                             .onErrorResume(error -> {

@@ -5,6 +5,7 @@ import com.jvond.simubank.apis.clients.domain.ports.*;
 import com.jvond.simubank.apis.clients.domain.valueobjects.*;
 import com.jvond.simubank.shared.events.*;
 import com.jvond.simubank.shared.identity.VerifiedContactLookup;
+import com.jvond.simubank.shared.identity.UserLifecycleLock;
 import com.jvond.simubank.shared.email.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -27,19 +28,20 @@ final class ClientChangeService {
     private final EmailSender mail;
     private final DomainEvents events;
     private final TransactionalOperator tx;
+    private final UserLifecycleLock lifecycle;
     private final Duration lifetime, window, interval;
     private final int maxRequests, maxAttempts;
 
     ClientChangeService(ClientRepository clients, ClientChangeRepository changes, AddressValidator validator,
                         VerifiedContactLookup contacts, ClientChangeCodes codes, EmailSender mail, DomainEvents events,
-                        ReactiveTransactionManager manager,
+                        ReactiveTransactionManager manager, UserLifecycleLock lifecycle,
                         @Value("${banking.clients.verification.lifetime:15m}") Duration lifetime,
                         @Value("${banking.clients.verification.window:1h}") Duration window,
                         @Value("${banking.clients.verification.minimum-interval:1m}") Duration interval,
                         @Value("${banking.clients.verification.max-requests:3}") int maxRequests,
                         @Value("${banking.clients.verification.max-attempts:5}") int maxAttempts) {
         this.clients=clients;this.changes=changes;this.validator=validator;this.contacts=contacts;this.codes=codes;
-        this.mail=mail;this.events=events;this.tx=TransactionalOperator.create(manager);
+        this.mail=mail;this.events=events;this.tx=TransactionalOperator.create(manager);this.lifecycle=lifecycle;
         this.lifetime=lifetime;this.window=window;this.interval=interval;this.maxRequests=maxRequests;this.maxAttempts=maxAttempts;
         if(lifetime.isNegative()||lifetime.isZero()||window.isNegative()||window.isZero()||interval.isNegative()||maxRequests<1||maxAttempts<1)
             throw new IllegalArgumentException("INVALID_CLIENT_VERIFICATION_CONFIGURATION");
@@ -58,7 +60,8 @@ final class ClientChangeService {
                                 Instant now=Instant.now();UUID requestId=UUID.randomUUID();
                                 var pending=new ClientChangeRepository.Pending(requestId,current.id(),userId,contact.version(),
                                         new ClientChange(proposed.fullName(),proposed.birthDate(),proposed.address()),now,now.plus(lifetime),0);
-                                return tx.transactional(changes.acquireRequest(current.id(),now,window,maxRequests,interval)
+                                return tx.transactional(lifecycle.acquire(userId).then(contacts.findVerifiedContact(userId).filter(latest->latest.version()==contact.version()).switchIfEmpty(Mono.error(new IllegalArgumentException("CLIENT_CHANGE_STALE"))))
+                                        .then(changes.acquireRequest(current.id(),now,window,maxRequests,interval))
                                         .flatMap(allowed -> allowed?changes.replace(pending):Mono.error(new IllegalArgumentException("CLIENT_CHANGE_RATE_LIMIT")))
                                         .then(events.publish(new ClientChangeRequested(UUID.randomUUID(),now,requestId,current.id(),userId,contact.version())))
                                         .thenReturn(requestId));
@@ -67,7 +70,7 @@ final class ClientChangeService {
     }
 
     Mono<Void> confirm(UUID userId,UUID requestId,String code) {
-        return tx.transactional(changes.lock(userId,requestId).flatMap(pending -> {
+        return tx.transactional(lifecycle.acquire(userId).then(changes.lock(userId,requestId)).flatMap(pending -> {
             if (pending.expiresAt().isBefore(Instant.now())) return changes.remove(requestId).thenReturn("CLIENT_CODE_EXPIRED");
             if (pending.attempts()>=maxAttempts) return Mono.just("CLIENT_CODE_ATTEMPTS_EXCEEDED");
             if (!codes.matches(requestId,code)) return changes.failedAttempt(requestId).thenReturn("CLIENT_CODE_INVALID");

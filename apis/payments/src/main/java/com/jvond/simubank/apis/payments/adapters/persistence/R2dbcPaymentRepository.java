@@ -57,6 +57,10 @@ final class R2dbcPaymentRepository implements PaymentRepository {
             """).bind("retry",offset(Instant.now().plus(delay))).bind("id",claim.payment().id()).bind("token",claim.token()).fetch().rowsUpdated().then();}
     @Override public Mono<Boolean> registerEvent(String event,UUID payment){return db.sql("INSERT INTO simubank.stripe_events(event_id,payment_id) VALUES(:event,:payment) ON CONFLICT DO NOTHING")
             .bind("event",event).bind("payment",payment).fetch().rowsUpdated().map(count->count==1L);}
+    @Override public reactor.core.publisher.Flux<Payment> findUnfinishedByUser(UUID userId){
+        return db.sql("SELECT * FROM simubank.payments WHERE user_id=:user AND status IN ('PENDING','REQUIRES_ACTION','PROCESSING','REVIEW_REQUIRED') AND (intent_id IS NOT NULL OR session_id IS NOT NULL)")
+                .bind("user",userId).map((r,m)->payment(r)).all();
+    }
     @Override public Mono<Void> deleteByUser(UUID userId){return db.sql("DELETE FROM simubank.payments WHERE user_id=:user").bind("user",userId).fetch().rowsUpdated()
             .then(db.sql("DELETE FROM simubank.card_roulette WHERE user_id=:user").bind("user",userId).fetch().rowsUpdated()).then();}
     private DatabaseClient.GenericExecuteSpec nullable(DatabaseClient.GenericExecuteSpec spec,String name,String value){return value==null?spec.bindNull(name,String.class):spec.bind(name,value);}

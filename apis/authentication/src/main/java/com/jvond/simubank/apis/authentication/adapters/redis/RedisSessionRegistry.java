@@ -48,6 +48,8 @@ public final class RedisSessionRegistry implements SessionRegistry {
         return execute(userId, "revoke", Map.of("sessionId", sessionId.toString())).then();
     }
 
+    public Mono<Void> erase(UUID userId) { return execute(userId,"erase",Map.of()).then(); }
+
     public Mono<List<Session>> list(UUID userId) {
         return execute(userId, "list", Map.of()).map(result -> {
             List<Session> sessions = new ArrayList<>();

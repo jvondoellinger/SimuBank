@@ -5,6 +5,7 @@ import com.jvond.simubank.apis.accounts.domain.ports.AccountRepository;
 import com.jvond.simubank.shared.accounts.AccountLedger;
 import com.jvond.simubank.shared.events.*;
 import com.jvond.simubank.shared.identity.AccountIdentityLookup;
+import com.jvond.simubank.shared.identity.UserLifecycleLock;
 import com.jvond.simubank.shared.money.Money;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,8 +25,9 @@ final class AccountService implements AccountLedger {
     private final AccountIdentityLookup identities;
     private final DomainEvents events;
     private final TransactionalOperator tx;
-    AccountService(AccountRepository accounts,AccountIdentityLookup identities,DomainEvents events,ReactiveTransactionManager manager){
-        this.accounts=accounts;this.identities=identities;this.events=events;this.tx=TransactionalOperator.create(manager);
+    private final UserLifecycleLock lifecycle;
+    AccountService(AccountRepository accounts,AccountIdentityLookup identities,DomainEvents events,ReactiveTransactionManager manager,UserLifecycleLock lifecycle){
+        this.accounts=accounts;this.identities=identities;this.events=events;this.tx=TransactionalOperator.create(manager);this.lifecycle=lifecycle;
     }
 
     Mono<BankAccount> get(UUID userId){return accounts.findByUser(userId);}
@@ -80,7 +82,7 @@ final class AccountService implements AccountLedger {
     }
 
     @EventListener public void createAccount(ClientCreated event){
-        tx.transactional(identities.find(event.userId()).filter(account->account.active())
+        tx.transactional(lifecycle.acquire(event.userId()).then(identities.find(event.userId()))
                 .flatMap(ignored->accounts.create(event.userId(),event.clientId()))).block(Duration.ofSeconds(30));
     }
     @EventListener public void deleteAccount(UserDeleted event){

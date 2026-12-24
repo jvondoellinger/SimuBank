@@ -62,7 +62,7 @@ final class R2dbcEventOutbox implements DomainEvents {
 
     Mono<Void> delivered(ClaimedEvent event) {
         return database.sql("""
-                UPDATE simubank.domain_event_outbox SET delivered_at=now(), lease_token=NULL, lease_until=NULL
+                UPDATE simubank.domain_event_outbox SET delivered_at=now(), payload='{}'::jsonb, lease_token=NULL, lease_until=NULL
                 WHERE event_id=:id AND lease_token=:lease AND delivered_at IS NULL
                 """).bind("id", event.id()).bind("lease", event.lease()).fetch().rowsUpdated().then();
     }
@@ -70,12 +70,38 @@ final class R2dbcEventOutbox implements DomainEvents {
     Mono<Void> failed(ClaimedEvent event, String failure) {
         return database.sql("""
                 UPDATE simubank.domain_event_outbox
-                SET available_at=:retry, failed_at=CASE WHEN attempts>=:max THEN now() ELSE NULL END,
+                SET available_at=:retry, failed_at=CASE WHEN attempts>=:max AND event_type NOT IN ('user.deleted.v1','payment.sandbox-cleanup-requested.v1') THEN now() ELSE NULL END,
                     last_failure=:failure, lease_token=NULL, lease_until=NULL
                 WHERE event_id=:id AND lease_token=:lease AND delivered_at IS NULL
                 """).bind("retry", OffsetDateTime.now(java.time.ZoneOffset.UTC).plus(properties.retryDelay()))
                 .bind("max", properties.maxAttempts()).bind("failure", failure)
                 .bind("id", event.id()).bind("lease", event.lease()).fetch().rowsUpdated().then();
+    }
+
+    @org.springframework.context.event.EventListener
+    @org.springframework.core.annotation.Order(org.springframework.core.Ordered.LOWEST_PRECEDENCE)
+    public void eraseUserEvents(com.jvond.simubank.shared.events.UserDeleted event) {
+        String user=event.userId().toString();
+        database.sql("""
+                UPDATE simubank.domain_event_outbox SET payload='{}'::jsonb, delivered_at=COALESCE(delivered_at,now()),
+                    failed_at=NULL, lease_token=NULL,lease_until=NULL,last_failure=NULL
+                WHERE event_id<>:event AND payload->>'userId'=:user
+                  AND (lease_until IS NULL OR lease_until<=now())
+                """).bind("event",event.eventId()).bind("user",user).fetch().rowsUpdated()
+                .then(database.sql("""
+                        UPDATE simubank.domain_event_outbox
+                        SET payload=(CASE WHEN payload->>'sourceUserId'=:user THEN payload-'sourceUserId' ELSE payload END)
+                            - (CASE WHEN payload->>'destinationUserId'=:user THEN 'destinationUserId' ELSE '__no_field__' END)
+                        WHERE event_type='account.transfer-completed.v1'
+                          AND (payload->>'sourceUserId'=:user OR payload->>'destinationUserId'=:user)
+                          AND (lease_until IS NULL OR lease_until<=now())
+                        """).bind("user",user).fetch().rowsUpdated())
+                .then(database.sql("""
+                        SELECT count(*) AS total FROM simubank.domain_event_outbox WHERE event_id<>:event
+                          AND (payload->>'userId'=:user OR payload->>'sourceUserId'=:user OR payload->>'destinationUserId'=:user)
+                          AND lease_until>now()
+                        """).bind("event",event.eventId()).bind("user",user).map((r,m)->r.get("total",Long.class)).one())
+                .flatMap(pending->pending>0?Mono.error(new IllegalStateException("USER_EVENT_ERASURE_PENDING")):Mono.empty()).block(properties.operationTimeout());
     }
 
     record ClaimedEvent(UUID id, String type, String payload, int attempts, UUID lease) {
