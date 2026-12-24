@@ -30,6 +30,7 @@ final class AccountService implements AccountLedger {
 
     Mono<BankAccount> get(UUID userId){return accounts.findByUser(userId);}
 
+    @Override public Mono<Boolean> hasAccount(UUID userId){return accounts.findByUser(userId).hasElement();}
     @Override public Mono<Void> apply(UUID userId,UUID reference,Operation operation,Money amount){
         return tx.transactional(accounts.lockByUser(userId).switchIfEmpty(Mono.error(new IllegalArgumentException("BANK_ACCOUNT_NOT_FOUND")))
                 .flatMap(account->post(account,reference,operation,amount)));
