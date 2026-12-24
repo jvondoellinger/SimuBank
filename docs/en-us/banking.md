@@ -78,6 +78,8 @@ The queried Brazilian sandbox offers credit cards, debit cards, Pix and Apple Pa
 
 Principal settings in `application.properties` include `banking.clients.*`, `banking.events.*`, `banking.payments.stripe.*` (`STRIPE_SANDBOX_API_KEY`, API version, timeout, checkout URLs), `banking.payments.methods.*`, `banking.payments.roulette.*`, `banking.payments.worker.*`, `banking.schedules.*`, `banking.support.*` and `authentication.stripe-webhook.*` (signing keys, allowed IPs, timestamp tolerance and request size limit).
 
+The default provider retry window is 20 hours, within [Stripe API v1 idempotency key retention](https://docs.stripe.com/api/idempotent_requests). Operations outside the window enter `REVIEW_REQUIRED` for reconciliation. `spring.task.scheduling.pool.size` controls the independent worker threads.
+
 ## Stripe webhook setup
 
 Once the public HTTPS API is available, create a sandbox endpoint in Stripe Workbench at `/internal/payments/stripe/webhook`. Subscribe to `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.processing`, `payment_intent.requires_action`, `payment_intent.canceled`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` and `refund.failed`. Store the signing secret as `STRIPE_WEBHOOK_CURRENT_KEY` in the runtime secret storage, and use `STRIPE_WEBHOOK_NEXT_KEY` during rotation. Configure trusted proxies and client IP headers for the deployed Render topology, and validate the [official IP list](https://stripe.com/files/ips/ips_webhooks.json). Test signatures, replay idempotency and a complete asynchronous transaction after deployment.

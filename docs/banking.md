@@ -82,7 +82,8 @@ Configurações principais em `application.properties`:
 - `banking.payments.stripe.*` — `STRIPE_SANDBOX_API_KEY`, versão da API, timeout e URLs de retorno do Checkout.
 - `banking.payments.methods.*` — métodos de pagamento habilitados.
 - `banking.payments.roulette.*` — identificadores de teste de aprovação e recusa.
-- `banking.payments.worker.*` — execução, timeout, lease, lote e tentativas de pagamentos.
+- `banking.payments.worker.*` — execução, timeout, lease, lote, tentativas e janela máxima de reenvio de pagamentos. O padrão de 20 horas fica abaixo da retenção de chaves de idempotência da [Stripe API v1](https://docs.stripe.com/api/idempotent_requests). Operações fora da janela passam para `REVIEW_REQUIRED` para conciliação.
+- `spring.task.scheduling.pool.size` — número de threads independentes para os workers duráveis.
 - `banking.schedules.*` — horizonte máximo e frequência de execução de agendamentos.
 - `banking.support.*` — `DEVELOPER_SUPPORT_ENABLED` e `DEVELOPER_SUPPORT_PAYMENT_LINK`.
 - `authentication.stripe-webhook.*` — `STRIPE_WEBHOOK_CURRENT_KEY`, `STRIPE_WEBHOOK_NEXT_KEY`, `STRIPE_WEBHOOK_ALLOWED_IPS`, tolerância temporal e limite de tamanho do corpo.

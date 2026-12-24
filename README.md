@@ -22,6 +22,7 @@ A arquitetura proposta combina **Domain-Driven Design (DDD), Ports and Adapters,
 - [Features de usuários e confirmação de e-mail](docs/users-features.md)
 - [Persistência PostgreSQL/R2DBC e logs de usuários](docs/users-persistence.md)
 - [Limites de dependências do domínio](docs/domain-boundaries.md)
+- [Clientes, contas, pagamentos, extratos e privacidade](docs/banking.md)
 - [Modelo de documentação de feature](docs/templates/feature.md)
 
 Esta documentação registra a arquitetura e suas convenções. Os documentos do módulo de usuários descrevem o core, a persistência e as features implementadas. O conteúdo será refinado em etapas, após revisão.
