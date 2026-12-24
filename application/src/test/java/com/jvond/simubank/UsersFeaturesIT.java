@@ -158,7 +158,7 @@ class UsersFeaturesIT {
         UUID first=UUID.randomUUID(),second=UUID.randomUUID();
         for(UUID id:List.of(first,second)){
             http.post().uri("/api/payments").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
-                    .bodyValue(Map.of("idempotencyKey",id,"method","CARD","direction","DEPOSIT","amount",1000,"description","Sandbox test"))
+                    .bodyValue(Map.of("idempotencyKey",id,"method","DEBIT_CARD","direction","DEPOSIT","amount",1000,"description","Sandbox test"))
                     .exchange().expectStatus().isAccepted();
         }
         Map<UUID,String> settled=new HashMap<>();
@@ -171,6 +171,7 @@ class UsersFeaturesIT {
         }
         assertEquals(Set.of("SUCCEEDED","FAILED"),new HashSet<>(settled.values()));
         UUID approved=settled.entrySet().stream().filter(e->e.getValue().equals("SUCCEEDED")).findFirst().orElseThrow().getKey();
+        http.get().uri("/api/payments/"+approved).cookie("__Host-simubank-access",cookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.actualMethod").isEqualTo("DEBIT_CARD");
         http.get().uri("/api/accounts/me").cookie("__Host-simubank-access",cookie).exchange().expectStatus().isOk().expectBody().jsonPath("$.balance").isEqualTo(1000);
         http.post().uri("/api/payments/"+approved+"/refund").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
                 .exchange().expectStatus().isAccepted();
