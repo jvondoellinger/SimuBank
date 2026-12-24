@@ -85,6 +85,8 @@ class UsersFeaturesIT {
     @LocalServerPort int port;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.jvond.simubank.shared.identity.CurrentActor currentActor;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.jvond.simubank.apis.clients.domain.ports.AddressValidator clientAddresses;
     @Autowired UserRepository users;
     @Autowired UserDeletionRepository deletions;
     @Autowired EmailVerificationRepository verifications;
@@ -99,6 +101,36 @@ class UsersFeaturesIT {
         nextMessage=0;
         http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).defaultHeader("X-Users-Feature-Test","true").responseTimeout(Duration.ofSeconds(20)).build();
     }
+    @Test void clientRegistrationAndVerifiedChangeUseDurableEvents() throws Exception {
+        UUID owner = UUID.randomUUID();
+        String email = "client-owner@example.com";
+        createActiveUser(owner,email);
+        org.mockito.Mockito.when(currentActor.current()).thenReturn(reactor.core.publisher.Mono.just(
+                new com.jvond.simubank.shared.identity.CurrentActor.Actor(owner,false)));
+        org.mockito.Mockito.when(clientAddresses.validate(org.mockito.ArgumentMatchers.any())).thenReturn(reactor.core.publisher.Mono.empty());
+        String cookie = loginCookies(email).getFirst();
+        Map<String,String> address=Map.of("postalCode","01001000","street","Praça da Sé","number","100","neighborhood","Sé","city","São Paulo","state","SP");
+        http.post().uri("/api/clients").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("cpf","52998224725","fullName","Example Client","birthDate","1990-01-01","address",address))
+                .exchange().expectStatus().isCreated().expectBody().jsonPath("$.cpf").isEqualTo("***.***.***-25");
+        var request=http.post().uri("/api/clients/me/changes").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("fullName","Changed Client")).exchange().expectStatus().isAccepted().expectBody().returnResult();
+        String requestId=tools.jackson.databind.json.JsonMapper.builder().build().readTree(request.getResponseBody()).get("requestId").asText();
+        assertTrue(MAIL.waitForIncomingEmail(10000,1));
+        var code=Pattern.compile("código de confirmação é ([0-9]{8})").matcher(plainText(MAIL.getReceivedMessages()[0]));
+        assertTrue(code.find());
+        String route="/api/clients/me/changes/"+requestId+"/confirm";
+        String wrong=code.group(1).equals("00000000")?"00000001":"00000000";
+        http.post().uri(route).cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("code",wrong)).exchange().expectStatus().isBadRequest();
+        http.post().uri(route).cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
+                .bodyValue(Map.of("code",code.group(1))).exchange().expectStatus().isNoContent();
+        http.get().uri("/api/clients/me").cookie("__Host-simubank-access",cookie).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.fullName").isEqualTo("Changed Client");
+        assertEquals(0L,database.sql("SELECT count(*) AS total FROM simubank.client_changes WHERE user_id=:id").bind("id",owner)
+                .map((row,metadata)->row.get("total",Long.class)).one().block());
+    }
+
     @Test void productionSecurityAuthenticatesUsersRoutesAndEnforcesOwnership() {
         UUID ownerId = UUID.randomUUID();
         UUID otherId = UUID.randomUUID();
