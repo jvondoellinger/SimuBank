@@ -69,6 +69,14 @@ The sample limit neither guarantees every log is collected nor caps account char
 
 If data is missing, check license/environment, account region, outbound HTTPS, actual agent attachment, and account forwarding settings. Avoid creating or deleting records merely to test logging.
 
+## Trace requests and bottlenecks
+
+API responses carry `X-Request-Id`. Use it to find the matching `HTTP` entry and operation logs. Entries include the route template, HTTP status, and `durationMs`. Timer logs include the module or integration, fixed operation name, outcome, and error type on failures. Metric dimensions use bounded operation names and outcomes.
+
+An authenticated administrator can query `/actuator/metrics` with their access cookie. Use `/actuator/metrics/http.server.requests` for HTTP latency and `/actuator/metrics/simubank.operation.duration?tag=component:stripe` for Stripe operations. The list also includes JVM and Spring-instrumented integration metrics. `/actuator/health` exposes aggregate health only.
+
+With the agent running, operation timers appear in New Relic as `Custom/SimuBank/<component>/<operation>/<outcome>`. In **APM & services**, use transactions to locate slow routes. In **Logs**, search for the request ID to trace a request. The application name identifies the local or hosted environment.
+
 ## Validation and scope
 
 `.\mvnw.cmd -Pnewrelic clean verify` runs the suite and `NewRelicPackagingIT`: separate packaging, credential-free configuration, and real Java 21 loading with the agent explicitly disabled. That subprocess removes inherited New Relic variables and Java options. Tests neither use environment keys nor send telemetry.

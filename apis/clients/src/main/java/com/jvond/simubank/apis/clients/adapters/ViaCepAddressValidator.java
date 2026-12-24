@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.clients.adapters;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.clients.domain.ports.AddressValidator;
 import com.jvond.simubank.apis.clients.domain.valueobjects.Address;
@@ -22,7 +23,7 @@ final class ViaCepAddressValidator implements AddressValidator {
     }
 
     @Override public Mono<Void> validate(Address address) {
-        return web.get().uri("/ws/{cep}/json/", address.postalCode()).retrieve().bodyToMono(PostalResult.class)
+        return OperationTelemetry.measure("viacep", "validate", () -> web.get().uri("/ws/{cep}/json/", address.postalCode()).retrieve().bodyToMono(PostalResult.class)
                 .timeout(timeout).onErrorMap(error -> new IllegalStateException("ADDRESS_VALIDATION_UNAVAILABLE"))
                 .switchIfEmpty(Mono.error(new IllegalStateException("ADDRESS_VALIDATION_UNAVAILABLE")))
                 .flatMap(result -> {
@@ -33,7 +34,7 @@ final class ViaCepAddressValidator implements AddressValidator {
                         return Mono.error(new IllegalArgumentException("ADDRESS_NOT_VALIDATED"));
                     }
                     return Mono.empty();
-                });
+                }));
     }
 
     private boolean optionalMatch(String expected, String provided) {

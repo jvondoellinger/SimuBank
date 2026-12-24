@@ -1,4 +1,5 @@
 package com.jvond.simubank.infrastructure.events;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.shared.events.DomainEvent;
 import org.slf4j.Logger;
@@ -40,14 +41,19 @@ final class DomainEventDispatcher {
         for (int index = 0; index < properties.batchSize(); index++) {
             var event = outbox.claim().block(properties.operationTimeout());
             if (event == null) return;
+            long started = System.nanoTime();
             try {
                 LOG.info("Domain event delivery started eventId={} type={} attempt={}", event.id(), event.type(), event.attempts());
                 DomainEvent payload = json.readValue(event.payload(), registry.type(event.type()));
                 if (!event.id().equals(payload.eventId())) throw new IllegalStateException("Event identifier mismatch.");
                 publisher.publishEvent(payload);
                 outbox.delivered(event).block(properties.operationTimeout());
+                OperationTelemetry.record("outbox", event.type(), "success",
+                        System.nanoTime() - started, event.id().toString(), "none");
                 LOG.info("Domain event delivery completed eventId={} type={}", event.id(), event.type());
             } catch (RuntimeException error) {
+                OperationTelemetry.record("outbox", event.type(), "error",
+                        System.nanoTime() - started, event.id().toString(), error.getClass().getSimpleName());
                 LOG.warn("Domain event delivery failed eventId={} type={} errorType={}",
                         event.id(), event.type(), error.getClass().getSimpleName());
                 outbox.failed(event, error.getClass().getSimpleName()).block(properties.operationTimeout());

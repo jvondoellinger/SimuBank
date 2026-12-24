@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.users.application.dispatch;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.users.application.features.getuser.GetUserHandler;
 import com.jvond.simubank.apis.users.application.features.getuser.GetUserQuery;
@@ -29,7 +30,8 @@ public final class UserQueryDispatcher {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new QueryExecutionException("No registered query handler."));
             }
-            return ((QueryHandler<T>) handlers.get(message.getClass())).handle(message);
+            return OperationTelemetry.measure("users",
+                    message.getClass().getSimpleName(), () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

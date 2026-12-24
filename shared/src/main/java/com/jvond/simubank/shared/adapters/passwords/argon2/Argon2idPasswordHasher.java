@@ -1,4 +1,5 @@
 package com.jvond.simubank.shared.adapters.passwords.argon2;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.shared.configs.PasswordHashingProperties;
 import com.jvond.simubank.shared.exceptions.PasswordHashingException;
@@ -99,7 +100,7 @@ public final class Argon2idPasswordHasher implements PasswordHasher {
     private enum Operation { HASH, VERIFY }
 
     private <T> Mono<T> execute(Operation operation, Supplier<T> action) {
-        return Mono.defer(() -> {
+        return OperationTelemetry.measure("password", operation.name(), () -> Mono.defer(() -> {
             UUID operationId = UUID.randomUUID();
             LOG.info("Password hashing operation={} operationId={} outcome=started", operation, operationId);
             return Mono.fromCallable(action::get).subscribeOn(scheduler)
@@ -113,6 +114,6 @@ public final class Argon2idPasswordHasher implements PasswordHasher {
                             LOG.warn("Password hashing operation={} operationId={} outcome=cancelled detail=In-flight_hashing_may_still_complete", operation, operationId);
                         }
                     });
-        });
+        }));
     }
 }

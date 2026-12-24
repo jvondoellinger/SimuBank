@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.users.application.dispatch;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.users.application.features.createuser.CreateUserHandler;
 import com.jvond.simubank.apis.users.application.features.registeruser.*;
@@ -59,7 +60,8 @@ public final class UserCommandDispatcher {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new CommandExecutionException("No registered command handler."));
             }
-            return ((CommandHandler<T>) handlers.get(message.getClass())).handle(message);
+            return OperationTelemetry.measure("users",
+                    message.getClass().getSimpleName(), () -> ((CommandHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

@@ -69,6 +69,14 @@ O limite de amostras não garante coleta de todos os logs nem estabelece um teto
 
 Se não houver dados, confira licença/ambiente, região da conta, saída HTTPS, carregamento efetivo do agente e configurações de encaminhamento da conta. Não crie nem exclua dados apenas para testar logging.
 
+## Rastrear requisições e gargalos
+
+A resposta da API inclui `X-Request-Id`. Use esse valor para encontrar a linha `HTTP` e os logs de operação correspondentes. As linhas registram a rota parametrizada, o status e `durationMs`. Os logs dos timers registram o módulo ou integração, o nome fixo da operação, o resultado e o tipo de erro quando houver falha. As dimensões das métricas ficam limitadas a nomes de operações e resultados.
+
+Um administrador autenticado pode consultar `/actuator/metrics` com seu cookie de acesso. Use `/actuator/metrics/http.server.requests` para a latência HTTP e `/actuator/metrics/simubank.operation.duration?tag=component:stripe` para as operações da Stripe. A lista mostra também as métricas de JVM e das integrações instrumentadas pelo Spring. `/actuator/health` expõe apenas o estado agregado.
+
+Com o agente ativo, os timers de operação aparecem no New Relic como `Custom/SimuBank/<componente>/<operação>/<resultado>`. Em **APM & services**, use as transações para localizar rotas lentas. Em **Logs**, procure pelo valor do ID para rastrear uma requisição. O nome da aplicação identifica o ambiente local ou hospedado.
+
 ## Validação e limites
 
 `.\mvnw.cmd -Pnewrelic clean verify` executa a suíte e os testes `NewRelicPackagingIT`: empacotamento separado, configuração sem credenciais e carregamento real no Java 21 com o agente explicitamente desabilitado. Esse subprocesso remove variáveis New Relic e opções Java herdadas. Os testes não usam as chaves do ambiente nem enviam telemetria.

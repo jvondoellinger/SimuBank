@@ -25,8 +25,10 @@ class NewRelicPackagingIT {
         try (var agent = new JarFile(agentDirectory().resolve("newrelic.jar").toFile());
              var application = new JarFile(System.getProperty("newrelic.application.jar"))) {
             assertNotNull(agent.getManifest().getMainAttributes().getValue("Premain-Class"));
-            assertTrue(application.stream().noneMatch(entry -> entry.getName().startsWith("BOOT-INF/lib/")
-                    && entry.getName().toLowerCase(java.util.Locale.ROOT).contains("newrelic")));
+            var newRelicLibraries = application.stream().map(java.util.jar.JarEntry::getName)
+                    .filter(name -> name.startsWith("BOOT-INF/lib/newrelic")).toList();
+            assertEquals(1, newRelicLibraries.size());
+            assertTrue(newRelicLibraries.getFirst().startsWith("BOOT-INF/lib/newrelic-api-"));
         }
     }
 

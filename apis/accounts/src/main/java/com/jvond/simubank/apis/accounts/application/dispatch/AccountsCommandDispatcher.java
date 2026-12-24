@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.accounts.application.dispatch;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.accounts.application.features.transfer.TransferCommand;
 import com.jvond.simubank.apis.accounts.application.features.transfer.TransferHandler;
@@ -32,7 +33,8 @@ public final class AccountsCommandDispatcher {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new CommandExecutionException("No registered command handler."));
             }
-            return ((CommandHandler<T>) handlers.get(message.getClass())).handle(message);
+            return OperationTelemetry.measure("accounts",
+                    message.getClass().getSimpleName(), () -> ((CommandHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

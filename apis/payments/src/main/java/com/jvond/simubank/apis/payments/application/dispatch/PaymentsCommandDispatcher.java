@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.payments.application.dispatch;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.payments.application.features.createpayment.CreatePaymentCommand;
 import com.jvond.simubank.apis.payments.application.features.createpayment.CreatePaymentHandler;
@@ -29,7 +30,8 @@ public final class PaymentsCommandDispatcher {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new CommandExecutionException("No registered command handler."));
             }
-            return ((CommandHandler<T>) handlers.get(message.getClass())).handle(message);
+            return OperationTelemetry.measure("payments",
+                    message.getClass().getSimpleName(), () -> ((CommandHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

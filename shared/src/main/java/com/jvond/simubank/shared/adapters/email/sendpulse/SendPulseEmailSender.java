@@ -1,4 +1,5 @@
 package com.jvond.simubank.shared.adapters.email.sendpulse;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.shared.configs.SendPulseProperties;
 import com.jvond.simubank.shared.email.EmailMessage;
@@ -37,7 +38,7 @@ public final class SendPulseEmailSender implements EmailSender {
 
     @Override
     public Mono<Void> send(EmailMessage message) {
-        return Mono.defer(() -> {
+        return OperationTelemetry.measure("sendpulse", "send", () -> Mono.defer(() -> {
             UUID operationId = UUID.randomUUID();
             var smtpErrorType = new AtomicReference<String>();
             LOG.info("Email delivery provider=SendPulse operationId={} outcome=started", operationId);
@@ -69,7 +70,7 @@ public final class SendPulseEmailSender implements EmailSender {
                             LOG.warn("Email delivery provider=SendPulse operationId={} outcome=cancelled detail=SMTP_may_still_accept_message", operationId);
                         }
                     });
-        });
+        }));
     }
 
     private static String text(EmailMessage message) {

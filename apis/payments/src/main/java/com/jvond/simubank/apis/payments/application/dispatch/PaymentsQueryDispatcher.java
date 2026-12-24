@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.payments.application.dispatch;
+import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.payments.application.features.getpaymentmethods.GetPaymentMethodsQuery;
 import com.jvond.simubank.apis.payments.application.features.getpaymentmethods.GetPaymentMethodsHandler;
@@ -29,7 +30,8 @@ public final class PaymentsQueryDispatcher {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new QueryExecutionException("No registered query handler."));
             }
-            return ((QueryHandler<T>) handlers.get(message.getClass())).handle(message);
+            return OperationTelemetry.measure("payments",
+                    message.getClass().getSimpleName(), () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }
