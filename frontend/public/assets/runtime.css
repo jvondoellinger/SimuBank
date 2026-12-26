@@ -1,0 +1,113 @@
+
+@font-face {
+  font-family: Mulish;
+  src: url(mulish-latin-700-normal.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Mulish;
+  src: url(mulish-latin-800-normal.woff2) format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Radio Canada Big";
+  src: url(radio-canada-big-latin-400-normal.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Radio Canada Big";
+  src: url(radio-canada-big-latin-600-normal.woff2) format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Code Pro";
+  src: url(source-code-pro-latin-500-normal.woff2) format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Material Symbols Outlined";
+  src: url(icons.woff2) format("woff2");
+  font-weight: 100 700;
+  font-display: block;
+}
+.material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  letter-spacing: normal;
+  text-transform: none;
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+}
+[hidden] {
+  display: none !important;
+}
+#stitch-screen {
+  display: contents;
+}
+#route-loading,
+#operation-status {
+  position: fixed;
+  z-index: 100;
+  padding: 16px;
+  border: 1px solid #e2bfb0;
+  border-radius: 12px;
+  background: #faf8ff;
+  color: #191b22;
+  box-shadow: 0 8px 24px #12131a22;
+}
+.dark #route-loading,
+.dark #operation-status {
+  border-color: #45464d;
+  background: #1d1f26;
+  color: #e2e2ea;
+}
+#route-loading {
+  top: 16px;
+  right: 16px;
+  width: min(290px, calc(100% - 32px));
+}
+#operation-status {
+  right: 16px;
+  bottom: 24px;
+  width: max-content;
+  max-width: min(424px, calc(100% - 32px));
+}
+.stitch-skeleton {
+  height: 12px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: linear-gradient(95deg, #ea7a3026 18%, #ea7a3070 50%, #ea7a3026 78%);
+  background-size: 200% 100%;
+  animation: stitch-shimmer 1.2s linear infinite;
+}
+.stitch-skeleton:nth-child(2) {
+  width: 70%;
+}
+.stitch-spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: stitch-spin 650ms linear infinite;
+}
+@keyframes stitch-shimmer {
+  to { background-position: -200% 0; }
+}
+@keyframes stitch-spin {
+  to { transform: rotate(360deg); }
+}
+@media (max-width: 767px) {
+  #operation-status { bottom: 84px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stitch-skeleton, .stitch-spinner { animation: none; }
+}

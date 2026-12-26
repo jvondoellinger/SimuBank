@@ -1,0 +1,165 @@
+<style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<div class="min-h-screen flex bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
+
+    <!-- Sidebar -->
+    <aside class="w-[260px] shrink-0 min-h-screen bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-r border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between p-gutter-lg">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex items-center gap-gutter-sm">
+          <img src="/assets/simubank-500bb1bf97b4.jpg" alt="Logo SimuBank" class="w-10 h-10 rounded-md object-cover" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
+          <div class="flex flex-col">
+            <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">SimuBank</span>
+            <span class="font-label text-label-sm text-light-primary dark:text-orange-vibrant" data-design-text-token="label-sm">Estilo Jorge</span>
+          </div>
+        </div>
+
+        <nav aria-label="Menu principal" class="flex flex-col gap-gutter-xs">
+          <a href="#inicio" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg">Início</span>
+          </a>
+          <a href="#pix" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-orange-vibrant/15 text-light-primary dark:text-orange-vibrant border border-orange-vibrant/25 font-label text-label-lg transition-transform duration-state-change ease-state-change active:scale-95">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true" data-original-icon="pix">circle</span>
+            <span data-design-text-token="label-lg">Pix e Transferências</span>
+          </a>
+          <a href="#boletos" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">barcode_scanner</span>
+            <span data-design-text-token="label-lg">Boletos</span>
+          </a>
+          <a href="#extrato" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-lg">Extrato</span>
+          </a>
+          <a href="#conta" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield_lock</span>
+              <span data-design-text-token="label-lg">Conta e Sessões</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-6 h-6 px-gutter-xs rounded-full bg-red-vibrant text-on-red-vibrant font-label text-label-sm tabular-nums">
+              <span data-design-text-token="label-sm">2</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded-full bg-blue-vibrant text-on-blue-vibrant flex items-center justify-center font-headline text-label-lg shrink-0">
+          <span data-design-text-token="label-lg">JO</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="label-lg">Jorge Oliveira</span>
+          <span class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">Ag 0001 • Cc 84920-3</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Conteúdo Principal -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="px-gutter-xl py-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col">
+          <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Pix e Transferências</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Escaneie QR Code, informe chave Pix ou transfira entre contas</p>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button id="theme-toggle-pix" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Alternar tema claro e escuro" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change active:scale-95">
+            <span id="theme-icon-pix" class="material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
+          </button>
+          <button id="toggle-balance-pix" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Ocultar ou mostrar saldo" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change active:scale-95">
+            <span id="eye-icon-pix" class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+          </button>
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-lg transition-transform duration-state-change ease-state-change hover:opacity-90 active:scale-95">
+            <span data-design-text-token="label-lg">Transferir agora</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-xl max-w-[1280px] w-full mx-auto grid grid-cols-12 gap-gutter-lg items-start">
+
+        <!-- Coluna Principal: Formulário de Transferência / Pix -->
+        <section class="col-span-12 lg:col-span-8 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Dados da transferência</h2>
+            <span class="balance-mask font-label text-label-md text-light-primary dark:text-orange-vibrant tabular-nums" data-real="Disponível: R$ 14.820,50" data-design-text-token="label-md">Disponível: R$ 14.820,50</span>
+          </header>
+
+          <form class="flex flex-col gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="pix-dest-desktop" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Chave Pix</label>
+              <div class="flex items-center gap-gutter-sm">
+                <input id="pix-dest-desktop" type="text" value="ana.beatriz@simubank.dev" class="flex-1 min-w-0 px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md focus:border-orange-vibrant focus:ring-0">
+                <button id="scan-qr-desktop" type="button" aria-label="Escanear QR Code" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-on-surface hover:border-orange-vibrant transition-colors duration-state-change ease-state-change shrink-0">
+                  <span class="material-symbols-outlined text-[20px] text-light-primary dark:text-orange-vibrant" aria-hidden="true">qr_code_scanner</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="pix-amount-desktop" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Valor (BRL)</label>
+                <input id="pix-amount-desktop" type="text" value="R$ 350,00" class="w-full px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-headline text-title-md tabular-nums focus:border-orange-vibrant focus:ring-0">
+              </div>
+
+              <div class="flex flex-col gap-gutter-xs">
+                <label for="pix-date-desktop" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Quando enviar</label>
+                <select id="pix-date-desktop" class="w-full px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-orange-vibrant focus:ring-0">
+                  <option>Agora (imediato)</option>
+                  <option>Programar para 28/12</option>
+                  <option>Programar para 02/01</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <label for="pix-desc-desktop" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Descrição no extrato</label>
+              <input id="pix-desc-desktop" type="text" value="Pagamento projeto design" class="w-full px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-orange-vibrant focus:ring-0">
+            </div>
+
+            <div class="flex items-center gap-gutter-sm mt-gutter-xs">
+              <button id="send-pix-desktop" type="button" class="flex-1 px-gutter-lg py-gutter-md rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-lg transition-transform duration-state-change ease-state-change hover:opacity-90 active:scale-95">
+                <span data-design-text-token="label-lg">Confirmar envio</span>
+              </button>
+              <button type="button" class="px-gutter-md py-gutter-md rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg">Pix Copia e Cola</span>
+              </button>
+              <button id="clear-pix-desktop" type="button" class="px-gutter-md py-gutter-md rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:text-red-vibrant">
+                <span data-design-text-token="label-lg">Limpar tudo</span>
+              </button>
+            </div>
+            <p id="pix-feedback-desktop" class="font-label text-label-md text-on-success dark:text-success hidden">Transferência confirmada!</p>
+          </form>
+        </section>
+
+        <!-- Coluna Direita: Contatos Frequentes -->
+        <aside class="col-span-12 lg:col-span-4 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+          <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Contatos frequentes</h2>
+          <div class="flex flex-col gap-gutter-sm">
+            <button type="button" class="flex items-center justify-between p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-orange-vibrant transition-colors duration-state-change">
+              <div>
+                <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Ana Beatriz Silva</p>
+                <p class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant">ana.beatriz@simubank.dev</p>
+              </div>
+              <span class="material-symbols-outlined text-light-primary dark:text-orange-vibrant text-[20px]" aria-hidden="true">arrow_forward</span>
+            </button>
+            <button type="button" class="flex items-center justify-between p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-orange-vibrant transition-colors duration-state-change">
+              <div>
+                <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Café Central Ltda</p>
+                <p class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant">cafecentral@simubank.dev</p>
+              </div>
+              <span class="material-symbols-outlined text-light-primary dark:text-orange-vibrant text-[20px]" aria-hidden="true">arrow_forward</span>
+            </button>
+            <button type="button" class="flex items-center justify-between p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-orange-vibrant transition-colors duration-state-change">
+              <div>
+                <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Lucas Mendes</p>
+                <p class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant">+55 11 98412-0039</p>
+              </div>
+              <span class="material-symbols-outlined text-light-primary dark:text-orange-vibrant text-[20px]" aria-hidden="true">arrow_forward</span>
+            </button>
+          </div>
+        </aside>
+
+      </main>
+    </div>
+  </div>

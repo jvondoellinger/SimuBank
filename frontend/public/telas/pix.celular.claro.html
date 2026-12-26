@@ -1,0 +1,92 @@
+<style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<div class="min-h-screen bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface flex flex-col pb-24">
+
+    <!-- Header -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <img src="/assets/simubank-500bb1bf97b4.jpg" alt="Logo SimuBank" class="w-9 h-9 rounded-md object-cover" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Pix e Envios</span>
+          <span class="font-label text-label-sm text-light-primary dark:text-orange-vibrant" data-design-text-token="label-sm">QR Code &amp; Chave</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs">
+        <button id="theme-toggle-pix-m" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Alternar tema claro e escuro" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant active:scale-95">
+          <span id="theme-icon-pix-m" class="material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
+        </button>
+        <button id="toggle-balance-pix-m" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Ocultar ou mostrar saldo" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant active:scale-95">
+          <span id="eye-icon-pix-m" class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+        </button>
+        <a href="#sessoes" aria-label="Sessões ativas" class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield_lock</span>
+          <span class="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-red-vibrant"></span>
+        </a>
+      </div>
+    </header>
+
+    <main class="px-page-margin py-gutter-md flex flex-col gap-gutter-md">
+      <!-- Formulário de Transferência -->
+      <section class="p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <h1 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Transferir via Pix</h1>
+          <span class="balance-mask-pix font-label text-label-sm text-light-primary dark:text-orange-vibrant tabular-nums" data-real="R$ 14.820,50">R$ 14.820,50</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="pix-dest-mobile" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Chave Pix</label>
+          <div class="flex items-center gap-gutter-xs">
+            <input id="pix-dest-mobile" type="text" value="ana.beatriz@simubank.dev" class="flex-1 min-w-0 px-gutter-sm py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md">
+            <button id="scan-qr-mobile" type="button" aria-label="Escanear QR Code" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-on-surface shrink-0 active:scale-95">
+              <span class="material-symbols-outlined text-[20px] text-light-primary dark:text-orange-vibrant" aria-hidden="true">qr_code_scanner</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="pix-amount-mobile" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Valor (BRL)</label>
+          <input id="pix-amount-mobile" type="text" value="R$ 350,00" class="w-full px-gutter-sm py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-headline text-title-md tabular-nums">
+        </div>
+
+        <div class="flex items-center gap-gutter-xs mt-gutter-xs">
+          <button id="send-pix-mobile" type="button" class="flex-1 py-gutter-sm rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-lg active:scale-95">
+            Confirmar envio
+          </button>
+          <button id="clear-pix-mobile" type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md active:scale-95">
+            Limpar tudo
+          </button>
+        </div>
+        <p id="pix-feedback-mobile" class="font-label text-label-sm text-on-success dark:text-success hidden">Envio confirmado!</p>
+      </section>
+    </main>
+
+    <!-- Bottom Nav -->
+    <nav aria-label="Navegação inferior" class="fixed bottom-0 inset-x-0 z-20 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-t border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm py-gutter-sm grid grid-cols-5 gap-gutter-xs">
+      <a href="#inicio" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+        <span class="font-label text-label-sm">Início</span>
+      </a>
+      <a href="#pix" class="flex flex-col items-center gap-gutter-xs text-light-primary dark:text-orange-vibrant">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M16.24 16.56a2.34 2.34 0 0 1-1.66-.69l-2.38-2.38a.49.49 0 0 0-.69 0l-2.39 2.39a2.34 2.34 0 0 1-1.66.69h-.47l3.01 3.01a3.22 3.22 0 0 0 4.55 0l3.02-3.02h-.33ZM7.46 7.44a2.34 2.34 0 0 1 1.66.69l2.39 2.39a.49.49 0 0 0 .69 0l2.38-2.38a2.34 2.34 0 0 1 1.66-.69h.33l-3.02-3.02a3.22 3.22 0 0 0-4.55 0L6 7.44h1.46Z"></path>
+          <path d="m19.57 9.73-1.83-1.83h-.85a1.55 1.55 0 0 0-1.1.46l-2.38 2.38a1.28 1.28 0 0 1-1.82 0L9.21 8.36a1.55 1.55 0 0 0-1.1-.46H6.95L5.12 9.73a3.22 3.22 0 0 0 0 4.54l1.83 1.83h1.16c.41 0 .81-.16 1.1-.46l2.38-2.38a1.28 1.28 0 0 1 1.82 0l2.38 2.38c.29.3.69.46 1.1.46h.85l1.83-1.83a3.22 3.22 0 0 0 0-4.54Z"></path>
+        </svg>
+        <span class="font-label text-label-sm">Pix</span>
+      </a>
+      <a href="#boletos" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">barcode_scanner</span>
+        <span class="font-label text-label-sm">Boletos</span>
+      </a>
+      <a href="#extrato" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">receipt_long</span>
+        <span class="font-label text-label-sm">Extrato</span>
+      </a>
+      <a href="#conta" class="flex flex-col items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+        <span class="font-label text-label-sm">Conta</span>
+      </a>
+    </nav>
+  </div>

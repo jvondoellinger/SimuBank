@@ -1,0 +1,228 @@
+<style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+<div class="min-h-screen flex bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
+
+    <!-- Sidebar -->
+    <aside class="w-[260px] shrink-0 min-h-screen bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-r border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between p-gutter-lg">
+      <div class="flex flex-col gap-gutter-xl">
+        <div class="flex items-center gap-gutter-sm">
+          <img src="/assets/simubank-500bb1bf97b4.jpg" alt="Logo SimuBank" class="w-10 h-10 rounded-md object-cover" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
+          <div class="flex flex-col">
+            <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">SimuBank</span>
+            <span class="font-label text-label-sm text-orange-vibrant" data-design-text-token="label-sm">Estilo Jorge</span>
+          </div>
+        </div>
+
+        <nav aria-label="Menu principal" class="flex flex-col gap-gutter-xs">
+          <a href="#inicio" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span>
+            <span data-design-text-token="label-lg">Início</span>
+          </a>
+          <a href="#pix" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true" data-original-icon="pix">circle</span>
+            <span data-design-text-token="label-lg">Pix e Transferências</span>
+          </a>
+          <a href="#boletos" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">barcode_scanner</span>
+            <span data-design-text-token="label-lg">Boletos</span>
+          </a>
+          <a href="#extrato" class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-orange-vibrant/15 text-light-primary dark:text-orange-vibrant border border-orange-vibrant/25 font-label text-label-lg transition-transform duration-state-change ease-state-change active:scale-95">
+            <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-lg">Extrato</span>
+          </a>
+          <a href="#conta" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">shield_lock</span>
+              <span data-design-text-token="label-lg">Conta e Sessões</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-6 h-6 px-gutter-xs rounded-full bg-red-vibrant text-on-red-vibrant font-label text-label-sm tabular-nums">
+              <span data-design-text-token="label-sm">2</span>
+            </span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-sm">
+        <div class="w-10 h-10 rounded-full bg-blue-vibrant text-on-blue-vibrant flex items-center justify-center font-headline text-label-lg shrink-0">
+          <span data-design-text-token="label-lg">JO</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="label-lg">Jorge Oliveira</span>
+          <span class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">Ag 0001 • Cc 84920-3</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Conteúdo Principal -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="px-gutter-xl py-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col">
+          <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Extrato e Histórico</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Lançamentos, transições de status e estornos integrais</p>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button id="theme-toggle-extrato" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Alternar tema claro e escuro" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change active:scale-95">
+            <span id="theme-icon-extrato" class="material-symbols-outlined text-[20px]" aria-hidden="true">light_mode</span>
+          </button>
+          <button id="toggle-balance-extrato" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Ocultar ou mostrar saldo" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change active:scale-95">
+            <span id="eye-icon-extrato" class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+          </button>
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-lg transition-transform duration-state-change ease-state-change hover:opacity-90 active:scale-95">
+            <span data-design-text-token="label-lg">Transferir agora</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-xl max-w-[1280px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+        <!-- Métricas de Resumo do Período -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+          <article class="p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Saldo disponível</span>
+            <p class="balance-mask font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums mt-gutter-xs" data-real="R$ 14.820,50" data-design-text-token="headline-md">R$ 14.820,50</p>
+          </article>
+          <article class="p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Entradas (Dezembro)</span>
+            <p class="balance-mask font-headline text-headline-md text-success tabular-nums mt-gutter-xs" data-real="+ R$ 6.450,00" data-design-text-token="headline-md">+ R$ 6.450,00</p>
+          </article>
+          <article class="p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Saídas e reservas</span>
+            <p class="balance-mask font-headline text-headline-md text-orange-vibrant tabular-nums mt-gutter-xs" data-real="- R$ 2.189,50" data-design-text-token="headline-md">- R$ 2.189,50</p>
+          </article>
+        </section>
+
+        <!-- Filtros e Lista + Detalhe de Transições -->
+        <section class="grid grid-cols-12 gap-gutter-lg items-start">
+          <div class="col-span-12 lg:col-span-8 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div role="tablist" aria-label="Filtrar extrato" class="inline-flex p-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-gutter-xs">
+                <button type="button" data-filter="all" class="filter-btn px-gutter-md py-gutter-xs rounded-sm bg-orange-vibrant text-on-orange-vibrant font-label text-label-md">Todos</button>
+                <button type="button" data-filter="in" class="filter-btn px-gutter-md py-gutter-xs rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Entradas</button>
+                <button type="button" data-filter="out" class="filter-btn px-gutter-md py-gutter-xs rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Saídas</button>
+                <button type="button" data-filter="refund" class="filter-btn px-gutter-md py-gutter-xs rounded-sm text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md">Estornos</button>
+              </div>
+              <span class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-md">Página 1 • 4 lançamentos</span>
+            </div>
+
+            <div id="statement-list" class="flex flex-col gap-gutter-sm">
+              <button type="button" data-type="in" data-ref="REF-89241-PIX" class="statement-item w-full text-left p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-orange-vibrant flex items-center justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+                <div class="flex items-center gap-gutter-md">
+                  <div class="w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high flex items-center justify-center text-success">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">south_west</span>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Depósito via Pix</span>
+                    <span class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-md">Hoje às 14:32 • REF-89241-PIX</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-md">
+                  <span class="balance-mask font-headline text-title-md text-success tabular-nums" data-real="+ R$ 2.500,00" data-design-text-token="title-md">+ R$ 2.500,00</span>
+                  <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success text-on-success font-label text-label-sm">Liquidado</span>
+                </div>
+              </button>
+
+              <button type="button" data-type="out" data-ref="REF-89210-TRF" class="statement-item w-full text-left p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+                <div class="flex items-center gap-gutter-md">
+                  <div class="w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high flex items-center justify-center text-orange-vibrant">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">north_east</span>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Transferência interna — Ana Beatriz</span>
+                    <span class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-md">Hoje às 11:15 • REF-89210-TRF</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-md">
+                  <span class="balance-mask font-headline text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-real="- R$ 420,00" data-design-text-token="title-md">- R$ 420,00</span>
+                  <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success text-on-success font-label text-label-sm">Liquidado</span>
+                </div>
+              </button>
+
+              <button type="button" data-type="out" data-ref="REF-89105-BOL" class="statement-item w-full text-left p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+                <div class="flex items-center gap-gutter-md">
+                  <div class="w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high flex items-center justify-center text-orange-vibrant">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">barcode_scanner</span>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Boleto — Energia Elétrica</span>
+                    <span class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-md">25/12 às 16:40 • REF-89105-BOL</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-md">
+                  <span class="balance-mask font-headline text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-real="- R$ 519,50" data-design-text-token="title-md">- R$ 519,50</span>
+                  <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success text-on-success font-label text-label-sm">Pago</span>
+                </div>
+              </button>
+
+              <button type="button" data-type="refund" data-ref="REF-88992-EST" class="statement-item w-full text-left p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md transition-transform duration-state-change ease-state-change hover:-translate-y-0.5">
+                <div class="flex items-center gap-gutter-md">
+                  <div class="w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high flex items-center justify-center text-red-vibrant">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">undo</span>
+                  </div>
+                  <div class="flex flex-col">
+                    <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Estorno integral — Cartão Crédito</span>
+                    <span class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-md">24/12 às 09:10 • REF-88992-EST</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-gutter-md">
+                  <span class="balance-mask font-headline text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-real="+ R$ 289,50" data-design-text-token="title-md">+ R$ 289,50</span>
+                  <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-red-vibrant text-on-red-vibrant font-label text-label-sm">Estornado</span>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Painel lateral: Transições do Extrato e Estorno -->
+          <aside class="col-span-12 lg:col-span-4 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface flex flex-col gap-gutter-md">
+            <header class="flex items-start justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-lg">Linha do tempo</h2>
+                <span id="selected-ref" class="font-mono text-mono-md text-light-primary dark:text-orange-vibrant" data-design-text-token="mono-md">REF-89241-PIX</span>
+              </div>
+              <div class="relative shrink-0">
+                <button id="timeline-menu-btn" type="button" aria-label="Mais opções da transação" aria-expanded="false" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:border-orange-vibrant transition-colors">
+                  <span class="material-symbols-outlined text-[20px]">more_vert</span>
+                </button>
+                <div id="timeline-menu" hidden="" class="absolute right-0 mt-gutter-xs w-64 p-gutter-xs rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant z-30">
+                  <button type="button" disabled="" class="w-full px-gutter-sm py-gutter-sm rounded-sm flex items-start gap-gutter-sm text-left cursor-not-allowed">
+                    <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0 mt-0.5" aria-hidden="true">warning</span>
+                    <div class="flex flex-col">
+                      <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Solicitar estorno integral</span>
+                      <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Em desenvolvimento</span>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-on-success dark:text-success text-[20px]" aria-hidden="true">check_circle</span>
+                <div class="flex flex-col">
+                  <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Liquidado em conta</span>
+                  <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">Hoje às 14:32:08</span>
+                </div>
+              </div>
+              <div class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-light-primary dark:text-orange-vibrant text-[20px]" aria-hidden="true">sync</span>
+                <div class="flex flex-col">
+                  <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Confirmado pelo provedor</span>
+                  <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">Hoje às 14:32:03</span>
+                </div>
+              </div>
+              <div class="flex items-start gap-gutter-sm">
+                <span class="material-symbols-outlined text-light-on-surface-variant dark:text-dark-on-surface-variant text-[20px]" aria-hidden="true">bolt</span>
+                <div class="flex flex-col">
+                  <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Intenção criada</span>
+                  <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">Hoje às 14:31:55</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+      </main>
+    </div>
+  </div>

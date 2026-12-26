@@ -1,0 +1,98 @@
+<style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+<div class="min-h-screen bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface flex flex-col">
+
+    <!-- Cabeçalho -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <img src="/assets/simubank-500bb1bf97b4.jpg" alt="Logo SimuBank" class="w-9 h-9 rounded-md object-cover" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">SimuBank</span>
+          <span class="font-label text-label-sm text-light-primary dark:text-orange-vibrant" data-design-text-token="label-sm">Abrir Conta</span>
+        </div>
+      </div>
+
+      <button id="theme-toggle-onb-c-mobile" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Alternar tema claro e escuro" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant active:scale-95">
+        <span id="theme-icon-onb-c-mobile" class="material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
+      </button>
+    </header>
+
+    <main class="px-page-margin py-gutter-md flex flex-col gap-gutter-md flex-1">
+
+      <!-- Barra de Progresso -->
+      <section aria-label="Progresso do cadastro" class="p-gutter-md rounded-lg bg-light-surface-container-low border border-light-outline-variant text-light-on-surface flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-md text-light-primary" data-design-text-token="label-md">Etapa 2 de 3 • Criar conta</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Obrigatório</span>
+        </div>
+        <div class="grid grid-cols-3 gap-gutter-xs">
+          <div class="h-1.5 rounded-full bg-orange-vibrant"></div>
+          <div class="h-1.5 rounded-full bg-orange-vibrant"></div>
+          <div class="h-1.5 rounded-full bg-light-surface-container-high"></div>
+        </div>
+      </section>
+
+      <!-- Formulário de Endereço (CEP) e Conta -->
+      <section class="p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+        <h1 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Endereço e Conta</h1>
+
+        <div class="flex items-end gap-gutter-sm">
+          <label class="flex-1 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">CEP (ViaCEP)</span>
+            <input id="cep-input-m" type="text" value="01310-100" maxlength="9" class="px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md tabular-nums focus:border-orange-vibrant focus:ring-0">
+          </label>
+          <button id="btn-buscar-cep-m" type="button" aria-label="Buscar CEP" class="w-10 h-10 rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-orange-vibrant flex items-center justify-center shrink-0 active:scale-95">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
+          </button>
+        </div>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">Logradouro</span>
+          <input id="logradouro-m" type="text" value="Avenida Paulista" class="px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md">
+        </label>
+
+        <div class="grid grid-cols-12 gap-gutter-sm">
+          <label class="col-span-4 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">Número</span>
+            <input id="numero-m" type="text" value="1578" class="px-gutter-sm py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md tabular-nums">
+          </label>
+          <label class="col-span-8 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">Bairro / Cidade</span>
+            <input id="cidade-m" type="text" value="Bela Vista • São Paulo/SP" class="px-gutter-sm py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md">
+          </label>
+        </div>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">Chave Pix inicial</span>
+          <select class="px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md">
+            <option>CPF (391.482.910-08)</option>
+            <option>E-mail (jorge@simubank.com.br)</option>
+            <option>Chave aleatória</option>
+          </select>
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">PIN transacional (4 dígitos)</span>
+          <input type="password" maxlength="4" value="1234" class="px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md tabular-nums">
+        </label>
+
+        <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+          <a href="#etapa-1" class="text-center py-gutter-sm rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md">
+            <span data-design-text-token="label-md">Voltar</span>
+          </a>
+          <a href="#etapa-3" class="text-center py-gutter-sm rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-md active:scale-95">
+            <span data-design-text-token="label-md">Criar conta</span>
+          </a>
+        </div>
+      </section>
+
+    </main>
+  </div>
