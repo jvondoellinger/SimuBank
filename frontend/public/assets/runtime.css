@@ -111,3 +111,20 @@
 @media (prefers-reduced-motion: reduce) {
   .stitch-skeleton, .stitch-spinner { animation: none; }
 }
+.simubank-dialog {
+  color: inherit;
+  width: min(calc(100% - 32px), 480px);
+  max-height: calc(100svh - 32px);
+  overflow: auto;
+}
+.simubank-dialog::backdrop {
+  background: #0c0e14bd;
+}
+#stitch-screen [aria-disabled="true"],
+#stitch-screen button:disabled:not([aria-busy]),
+.simubank-dialog button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+[data-feedback]:empty { display: none; }

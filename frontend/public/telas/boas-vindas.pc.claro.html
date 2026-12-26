@@ -1,0 +1,116 @@
+<style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+
+  <div class="min-h-screen flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface">
+
+    <!-- Header minimalista de Boas-vindas -->
+    <header class="px-gutter-xl py-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <img src="/assets/simubank-500bb1bf97b4.jpg" alt="Logo SimuBank" class="w-10 h-10 rounded-md object-cover" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
+        <div class="flex flex-col">
+          <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">SimuBank</span>
+          <span class="font-label text-label-sm text-light-primary dark:text-orange-vibrant" data-design-text-token="label-sm">Estilo Jorge • Boas-vindas</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Acesso seguro</span>
+        <button id="theme-toggle-welcome-desktop-light" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Alternar tema claro e escuro" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change active:scale-95">
+          <span id="theme-icon-welcome-desktop-light" class="material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 px-gutter-xl py-gutter-xl max-w-[1040px] w-full mx-auto flex flex-col justify-center gap-gutter-xl">
+
+      <!-- Cabeçalho de Apresentação -->
+      <section class="flex flex-col items-center text-center gap-gutter-md max-w-[640px] mx-auto">
+        <img src="/assets/simubank-500bb1bf97b4.jpg" alt="SimuBank" class="w-16 h-16 rounded-lg object-cover border border-light-outline-variant dark:border-dark-outline-variant" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-primary dark:text-orange-vibrant" data-design-text-token="label-md">CONTA DIGITAL SIMUBANK</span>
+          <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="headline-md">Você já tem uma conta no SimuBank?</h1>
+          <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-lg">
+            Escolha como deseja começar. Entre na sua conta existente ou faça o cadastro completo para abrir uma nova.
+          </p>
+        </div>
+      </section>
+
+      <!-- Opções de Entrada vs Cadastro -->
+      <section aria-label="Opções de acesso" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg">
+
+        <!-- Opção 1: Já tenho conta (Entrar) -->
+        <article class="p-gutter-xl rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-md bg-orange-vibrant/15 border border-orange-vibrant/25 flex items-center justify-center text-light-primary dark:text-orange-vibrant">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">login</span>
+              </div>
+              <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Já sou cliente</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Já tenho conta</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+                Acesse seu saldo, extrato, Pix, boletos e cartões informando seu e-mail e senha.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="#login" data-choice="login" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-lg transition-opacity duration-state-change ease-state-change hover:opacity-90 active:scale-95">
+              <span data-design-text-token="label-lg">Entrar na conta</span>
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+        </article>
+
+        <!-- Opção 2: Ainda não tenho conta (Criar conta) -->
+        <article class="p-gutter-xl rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div class="w-12 h-12 rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center text-light-on-surface dark:text-dark-on-surface">
+                <span class="material-symbols-outlined text-[24px]" aria-hidden="true">person_add</span>
+              </div>
+              <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Primeiro acesso</span>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Ainda não tenho conta</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+                Crie seu usuário, aceite as políticas de privacidade e abra sua conta corrente digital em 3 etapas obrigatórias.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="#cadastro" data-choice="signup" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container dark:hover:bg-dark-surface-container active:scale-95">
+              <span data-design-text-token="label-lg">Criar nova conta</span>
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+        </article>
+
+      </section>
+
+      <!-- Barra de Segurança e Conformidade -->
+      <footer class="p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-on-success dark:text-success text-[20px]" aria-hidden="true">verified_user</span>
+          <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+            Sessões protegidas com tokens JWE HttpOnly e conformidade total com a LGPD (Lei nº 13.709/2018).
+          </span>
+        </div>
+        <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Não é possível pular o cadastro ou autenticação</span>
+      </footer>
+
+    </main>
+  </div>

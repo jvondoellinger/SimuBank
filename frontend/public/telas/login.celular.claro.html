@@ -1,0 +1,108 @@
+<style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+
+  <div class="min-h-screen bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface flex flex-col">
+
+    <!-- Cabeçalho -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <a href="#boas-vindas" aria-label="Voltar para boas-vindas" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        </a>
+        <img src="/assets/simubank-500bb1bf97b4.jpg" alt="Logo SimuBank" class="w-9 h-9 rounded-md object-cover" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">SimuBank</span>
+          <span class="font-label text-label-sm text-light-primary dark:text-orange-vibrant" data-design-text-token="label-sm">Entrar na conta</span>
+        </div>
+      </div>
+
+      <button id="theme-toggle-login-mobile-light" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Alternar tema claro e escuro" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant active:scale-95">
+        <span id="theme-icon-login-mobile-light" class="material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
+      </button>
+    </header>
+
+    <main class="px-page-margin py-gutter-lg flex flex-col justify-between gap-gutter-lg flex-1">
+
+      <!-- Formulário de Login -->
+      <section class="p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-primary dark:text-orange-vibrant" data-design-text-token="label-sm">ACESSO DO CLIENTE</span>
+          <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Entrar na conta</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+            Informe seu e-mail e senha para acessar o aplicativo.
+          </p>
+        </div>
+
+        <form id="login-form-ml" class="flex flex-col gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">E-mail</span>
+            <input id="login-id-ml" type="email" placeholder="voce@email.com" class="px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-orange-vibrant focus:ring-0" name="email" autocomplete="username" maxlength="254" required="">
+          </label>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex items-center justify-between">
+              <label for="login-pass-ml" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">Senha</label>
+              <button id="btn-forgot-ml" type="button" class="font-label text-label-sm text-light-primary dark:text-orange-vibrant">Esqueci a senha</button>
+            </div>
+            <div class="relative flex items-center">
+              <input id="login-pass-ml" type="password" placeholder="Digite sua senha" class="w-full pr-12 px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-orange-vibrant focus:ring-0" name="password" autocomplete="current-password" maxlength="1024" required="">
+              <button id="toggle-pass-ml" type="button" aria-label="Mostrar ou ocultar senha" class="absolute right-2 inline-flex items-center justify-center w-9 h-9 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span id="toggle-pass-icon-ml" class="material-symbols-outlined text-[20px]" aria-hidden="true">visibility</span>
+              </button>
+            </div>
+          </div>
+
+          <label class="flex items-center gap-gutter-sm cursor-pointer pt-gutter-xs">
+            <input type="checkbox" class="rounded-sm border-light-outline-variant dark:border-dark-outline-variant text-orange-vibrant focus:ring-0" disabled="" title="A duração da sessão é definida pelo servidor">
+            <span class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Manter sessão ativa neste aparelho</span>
+          </label>
+
+          <p id="login-err-ml" hidden="" class="font-label text-label-sm text-light-tertiary dark:text-red-vibrant" role="alert">Informe seu e-mail e sua senha.</p>
+          <p id="login-ok-ml" hidden="" class="font-label text-label-sm text-on-success dark:text-success" role="status">Autenticado! Abrindo sua conta...</p>
+
+          <button id="btn-login-ml" type="submit" class="w-full mt-gutter-xs inline-flex items-center justify-center gap-gutter-xs py-gutter-sm rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-lg active:scale-95">
+            <span data-design-text-token="label-lg">Entrar na conta</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">login</span>
+          </button>
+        </form>
+
+        <div class="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+          <span class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Não tem conta?</span>
+          <a href="#cadastro" class="font-label text-label-md text-light-primary dark:text-orange-vibrant" data-design-text-token="label-md">Criar nova conta</a>
+        </div>
+      </section>
+
+      <!-- Rodapé Segurança -->
+      <footer class="p-gutter-sm rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-on-success dark:text-success text-[18px] shrink-0" aria-hidden="true">lock</span>
+        <span class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">
+          Sessão protegida com JWE HttpOnly. Contas excluídas podem ser recuperadas em até 30 dias.
+        </span>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- Modal Esqueci minha senha Mobile -->
+  <div id="modal-forgot-ml" hidden="" role="dialog" aria-modal="true" aria-labelledby="modal-forgot-title-ml" class="fixed inset-0 z-50 bg-dark-surface/75 flex items-end justify-center p-gutter-sm">
+    <div class="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+      <header class="flex items-center justify-between gap-gutter-sm">
+        <h2 id="modal-forgot-title-ml" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Recuperar senha</h2>
+        <button id="close-forgot-ml" type="button" aria-label="Fechar" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+      <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+        Enviamos um link de redefinição para <strong>jorge@simubank.com.br</strong>.
+      </p>
+      <button id="ok-forgot-ml" type="button" class="w-full py-gutter-sm rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-md">Entendi</button>
+    </div>
+  </div>

@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import { open } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Readable } from "node:stream";
+import { authorizeScreen, forwardApi, privatePath } from "./public/_worker.js";
 
 const root = fileURLToPath(new URL("./public", import.meta.url));
 const types = {
@@ -23,16 +25,44 @@ function cachePolicy(pathname) {
 }
 
 const server = createServer(async (request, response) => {
+  let pathname;
+  let url;
+  try {
+    url = new URL(request.url, "http://" + request.headers.host);
+    pathname = decodeURIComponent(url.pathname);
+  } catch {
+    response.writeHead(400).end();
+    return;
+  }
+
+  const protectedScreen = privatePath(url.pathname);
+  if (pathname.startsWith("/api/") || protectedScreen) {
+    const headers = new Headers();
+    for (const [key, value] of Object.entries(request.headers)) {
+      if (value !== undefined) headers.set(key, Array.isArray(value) ? value.join(", ") : value);
+    }
+    const hasBody = !["HEAD", "GET"].includes(request.method);
+    const incoming = new Request(url, { method: request.method, headers,
+      ...(hasBody ? { duplex: "half", body: Readable.toWeb(request) } : {}) });
+    const upstream = process.env.SIMUBANK_API_ORIGIN;
+    const result = protectedScreen ? await authorizeScreen(incoming, upstream) : await forwardApi(incoming, upstream);
+    if (result) {
+      const outgoing = Object.fromEntries(result.headers);
+      const cookies = result.headers.getSetCookie();
+      if (cookies.length) outgoing["set-cookie"] = cookies;
+      response.writeHead(result.status, outgoing);
+      if (result.body) Readable.fromWeb(result.body).pipe(response);
+      else response.end();
+      return;
+    }
+  }
+
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.writeHead(405, { Allow: "GET, HEAD" }).end();
     return;
   }
-
-  let pathname;
-  try {
-    pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
-  } catch {
-    response.writeHead(400).end();
+  if (pathname === "/_worker.js") {
+    response.writeHead(404).end();
     return;
   }
 
@@ -55,7 +85,7 @@ const server = createServer(async (request, response) => {
 
     const etag = '"' + info.size.toString(16) + "-" + Math.floor(info.mtimeMs).toString(16) + '"';
     const headers = {
-      "Cache-Control": cachePolicy(pathname),
+      "Cache-Control": protectedScreen ? "private, no-store" : cachePolicy(pathname),
       "Content-Type": type,
       "X-Content-Type-Options": "nosniff",
       ETag: etag,
