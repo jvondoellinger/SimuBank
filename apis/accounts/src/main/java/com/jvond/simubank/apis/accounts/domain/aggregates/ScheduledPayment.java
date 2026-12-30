@@ -24,8 +24,9 @@ public record ScheduledPayment(
 		if (id == null || userId == null || method == null || dueAt == null || status == null || amount <= 0
 			|| description == null || description.isBlank() || description.length() > 140 || description.chars()
 				.anyMatch(Character::isISOControl)
-			|| (method == PaymentMethod.INTERNAL_TRANSFER) != (destinationAccount != null))
+			|| (method == PaymentMethod.INTERNAL_TRANSFER) != (destinationAccount != null)) {
 			throw new IllegalArgumentException("INVALID_SCHEDULED_PAYMENT");
+		}
 
 		description = description.strip();
 	}

@@ -34,18 +34,34 @@ return new PaymentIntent(
 );
 ```
 
+Todo `if` usa chaves. Abra o bloco na linha da condição e deixe o corpo e o fechamento em linhas separadas. Nas consultas SQL em Java e nos arquivos `.sql`, inicie cada cláusula em uma nova linha e use palavras-chave em maiúsculas.
+
+```java
+if (active) {
+    refresh();
+}
+```
+
+```sql
+SELECT *
+FROM simubank.clients
+WHERE id = :id
+```
+
+O job `verify` verifica a formatação em cada PR antes dos testes. O script adiciona chaves e quebra listas longas. Corrija o SQL manualmente. A verificação cobre consultas e comandos de manipulação de dados. Preserve os checksums das migrações Flyway já aplicadas.
+
 Na raiz do projeto, com JDK 21, execute o script antes do formatador. Ele usa o parser Java para contar argumentos por chamada, inclusive nas chamadas aninhadas. O [perfil Eclipse JDT](../.mvn/java-formatter.xml) aplica a indentação e preserva as quebras, com largura de referência de 120 colunas.
 
 ```powershell
-java scripts/VerticalArguments.java
+java scripts/BackendStyle.java
 .\mvnw.cmd formatter:format
 ```
 
 Para verificar sem alterar arquivos, execute os comandos abaixo. No Linux e no macOS, substitua `.\mvnw.cmd` por `./mvnw`.
 
 ```powershell
-java scripts/VerticalArguments.java --check
-.\mvnw.cmd formatter:validate
+java scripts/BackendStyle.java --check
+.\mvnw.cmd formatter:validate "-Dformatter.cache.skip=true"
 ```
 
 ## Organização proposta

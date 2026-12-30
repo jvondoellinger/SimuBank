@@ -298,13 +298,22 @@ class UserR2dbcPostgresIT {
 	void nativeUuidTimeZoneAndPrivateSchemaAreUsedWithoutPublicTables() {
 		var database = context.getBean(org.springframework.r2dbc.core.DatabaseClient.class);
 		var tables = database.sql(
-			"SELECT count(*) AS total FROM information_schema.tables "
-				+ "WHERE table_schema='public' AND table_name IN ('users','user_email_verifications')"
+			"""
+				SELECT count(*) AS total
+				FROM information_schema.tables
+				WHERE table_schema = 'public'
+				    AND table_name IN ('users', 'user_email_verifications')
+				"""
 		).map((row, metadata) -> row.get("total", Long.class)).one().block();
 		assertEquals(0L, tables);
 		var type = database.sql(
-			"SELECT data_type FROM information_schema.columns "
-				+ "WHERE table_schema='simubank' AND table_name='users' AND column_name='id'"
+			"""
+				SELECT data_type
+				FROM information_schema.columns
+				WHERE table_schema = 'simubank'
+				    AND table_name = 'users'
+				    AND column_name = 'id'
+				"""
 		).map((row, metadata) -> row.get("data_type", String.class)).one().block();
 		assertEquals("uuid", type);
 		var timestamp = Instant.parse("2026-01-01T00:00:00.123456Z");

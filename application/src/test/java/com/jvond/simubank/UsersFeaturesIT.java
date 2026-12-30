@@ -333,7 +333,11 @@ class UsersFeaturesIT {
 			.isEqualTo("Changed Client");
 		assertEquals(
 			0L,
-			database.sql("SELECT count(*) AS total FROM simubank.client_changes WHERE user_id=:id")
+			database.sql("""
+				SELECT count(*) AS total
+				FROM simubank.client_changes
+				WHERE user_id = :id
+				""")
 				.bind("id", owner)
 				.map((row, metadata) -> row.get("total", Long.class))
 				.one()
@@ -394,14 +398,19 @@ class UsersFeaturesIT {
 			.isCreated();
 
 		for (int i = 0; i < 30; i++) {
-			long count = database.sql("SELECT count(*) AS total FROM simubank.bank_accounts WHERE user_id=:id")
+			long count = database.sql("""
+				SELECT count(*) AS total
+				FROM simubank.bank_accounts
+				WHERE user_id = :id
+				""")
 				.bind("id", owner)
 				.map((r, m) -> r.get("total", Long.class))
 				.one()
 				.block();
 
-			if (count == 1)
+			if (count == 1) {
 				break;
+			}
 
 			Thread.sleep(200);
 		}
@@ -445,18 +454,24 @@ class UsersFeaturesIT {
 
 		for (int i = 0; i < 80 && settled.size() < 2; i++) {
 			for (UUID id : List.of(first, second)) {
-				String status = database.sql("SELECT status FROM simubank.payments WHERE id=:id")
+				String status = database.sql("""
+					SELECT status
+					FROM simubank.payments
+					WHERE id = :id
+					""")
 					.bind("id", id)
 					.map((r, m) -> r.get("status", String.class))
 					.one()
 					.block();
 
-				if ("SUCCEEDED".equals(status) || "FAILED".equals(status))
+				if ("SUCCEEDED".equals(status) || "FAILED".equals(status)) {
 					settled.put(id, status);
+				}
 			}
 
-			if (settled.size() < 2)
+			if (settled.size() < 2) {
 				Thread.sleep(250);
+			}
 		}
 
 		assertEquals(Set.of("SUCCEEDED", "FAILED"), new HashSet<>(settled.values()));
@@ -494,20 +509,29 @@ class UsersFeaturesIT {
 		String status = "";
 
 		for (int i = 0; i < 60; i++) {
-			status = database.sql("SELECT status FROM simubank.payments WHERE id=:id")
+			status = database.sql("""
+				SELECT status
+				FROM simubank.payments
+				WHERE id = :id
+				""")
 				.bind("id", approved)
 				.map((r, m) -> r.get("status", String.class))
 				.one()
 				.block();
 
-			if ("REFUNDED".equals(status))
+			if ("REFUNDED".equals(status)) {
 				break;
+			}
 
 			Thread.sleep(250);
 		}
 
 		assertEquals("REFUNDED", status);
-		long balance = database.sql("SELECT balance FROM simubank.bank_accounts WHERE user_id=:id")
+		long balance = database.sql("""
+			SELECT balance
+			FROM simubank.bank_accounts
+			WHERE user_id = :id
+			""")
 			.bind("id", owner)
 			.map((r, m) -> r.get("balance", Long.class))
 			.one()
@@ -516,11 +540,18 @@ class UsersFeaturesIT {
 
 		for (int i = 0; i < 30; i++) {
 			Long projected = database.sql(
-				"SELECT count(*) AS total FROM simubank.statement_status_history WHERE user_id=:user AND reference_id=:id AND status='REFUNDED'"
+				"""
+					SELECT count(*) AS total
+					FROM simubank.statement_status_history
+					WHERE user_id = :user
+					    AND reference_id = :id
+					    AND status = 'REFUNDED'
+					"""
 			).bind("user", owner).bind("id", approved).map((r, m) -> r.get("total", Long.class)).one().block();
 
-			if (projected == 1L)
+			if (projected == 1L) {
 				break;
+			}
 
 			Thread.sleep(200);
 		}
@@ -603,8 +634,9 @@ class UsersFeaturesIT {
 		for (int i = 0; i < 35; i++) {
 			if (Boolean.TRUE.equals(ledger.hasAccount(sender).block()) && Boolean.TRUE.equals(
 				ledger.hasAccount(receiver).block()
-			))
+			)) {
 				break;
+			}
 
 			Thread.sleep(200);
 		}
@@ -615,7 +647,11 @@ class UsersFeaturesIT {
 			com.jvond.simubank.shared.accounts.AccountLedger.Operation.DEPOSIT,
 			com.jvond.simubank.shared.money.Money.brl(2000)
 		).block();
-		UUID destination = database.sql("SELECT id FROM simubank.bank_accounts WHERE user_id=:user")
+		UUID destination = database.sql("""
+			SELECT id
+			FROM simubank.bank_accounts
+			WHERE user_id = :user
+			""")
 			.bind("user", receiver)
 			.map((r, m) -> r.get("id", UUID.class))
 			.one()
@@ -653,14 +689,19 @@ class UsersFeaturesIT {
 		String status = "";
 
 		for (int i = 0; i < 60; i++) {
-			status = database.sql("SELECT status FROM simubank.scheduled_payments WHERE id=:id")
+			status = database.sql("""
+				SELECT status
+				FROM simubank.scheduled_payments
+				WHERE id = :id
+				""")
 				.bind("id", id)
 				.map((r, m) -> r.get("status", String.class))
 				.one()
 				.block();
 
-			if ("COMPLETED".equals(status))
+			if ("COMPLETED".equals(status)) {
 				break;
+			}
 
 			Thread.sleep(200);
 		}
@@ -668,7 +709,11 @@ class UsersFeaturesIT {
 		assertEquals("COMPLETED", status);
 		assertEquals(
 			1300L,
-			database.sql("SELECT balance FROM simubank.bank_accounts WHERE user_id=:user")
+			database.sql("""
+				SELECT balance
+				FROM simubank.bank_accounts
+				WHERE user_id = :user
+				""")
 				.bind("user", sender)
 				.map((r, m) -> r.get("balance", Long.class))
 				.one()
@@ -676,7 +721,11 @@ class UsersFeaturesIT {
 		);
 		assertEquals(
 			700L,
-			database.sql("SELECT balance FROM simubank.bank_accounts WHERE user_id=:user")
+			database.sql("""
+				SELECT balance
+				FROM simubank.bank_accounts
+				WHERE user_id = :user
+				""")
 				.bind("user", receiver)
 				.map((r, m) -> r.get("balance", Long.class))
 				.one()
@@ -684,14 +733,19 @@ class UsersFeaturesIT {
 		);
 
 		for (int i = 0; i < 30; i++) {
-			Long count = database.sql("SELECT count(*) AS total FROM simubank.statement_entries WHERE reference_id=:id")
+			Long count = database.sql("""
+				SELECT count(*) AS total
+				FROM simubank.statement_entries
+				WHERE reference_id = :id
+				""")
 				.bind("id", id)
 				.map((r, m) -> r.get("total", Long.class))
 				.one()
 				.block();
 
-			if (count == 2L)
+			if (count == 2L) {
 				break;
+			}
 
 			Thread.sleep(200);
 		}
@@ -777,7 +831,15 @@ class UsersFeaturesIT {
 			.isAccepted();
 		Instant due = Instant.now().minusSeconds(1), requested = due.minus(User.DELETION_DELAY);
 		database.sql(
-			"UPDATE simubank.users SET created_at=:created,updated_at=:requested,deletion_requested_at=:requested,deletion_scheduled_at=:due,password_updated_at=:requested WHERE id=:id"
+			"""
+				UPDATE simubank.users
+				SET created_at = :created,
+				    updated_at = :requested,
+				    deletion_requested_at = :requested,
+				    deletion_scheduled_at = :due,
+				    password_updated_at = :requested
+				WHERE id = :id
+				"""
 		)
 			.bind("created", requested.minusSeconds(1))
 			.bind("requested", requested)
@@ -795,11 +857,18 @@ class UsersFeaturesIT {
 
 		for (int i = 0; i < 50; i++) {
 			Long count = database.sql(
-				"SELECT count(*) AS total FROM simubank.domain_event_outbox WHERE event_type='user.deleted.v1' AND delivered_at IS NOT NULL AND payload='{}'::jsonb"
+				"""
+					SELECT count(*) AS total
+					FROM simubank.domain_event_outbox
+					WHERE event_type = 'user.deleted.v1'
+					    AND delivered_at IS NOT NULL
+					    AND payload = '{}'::jsonb
+					"""
 			).map((r, m) -> r.get("total", Long.class)).one().block();
 
-			if (count > 0)
+			if (count > 0) {
 				break;
+			}
 
 			Thread.sleep(200);
 		}
@@ -812,7 +881,11 @@ class UsersFeaturesIT {
 			"payments",
 			"client_changes"
 		)) {
-			Long count = database.sql("SELECT count(*) AS total FROM simubank." + table + " WHERE user_id=:user")
+			Long count = database.sql("""
+				SELECT count(*) AS total
+				FROM simubank.%s
+				WHERE user_id = :user
+				""".formatted(table))
 				.bind("user", sender)
 				.map((r, m) -> r.get("total", Long.class))
 				.one()
@@ -825,13 +898,24 @@ class UsersFeaturesIT {
 		assertEquals(
 			1L,
 			database.sql(
-				"SELECT count(*) AS total FROM simubank.statement_entries WHERE user_id=:user AND reference_id=:id"
+				"""
+					SELECT count(*) AS total
+					FROM simubank.statement_entries
+					WHERE user_id = :user
+					    AND reference_id = :id
+					"""
 			).bind("user", receiver).bind("id", id).map((r, m) -> r.get("total", Long.class)).one().block()
 		);
 		assertEquals(
 			0L,
 			database.sql(
-				"SELECT count(*) AS total FROM simubank.domain_event_outbox WHERE payload->>'userId'=:user OR payload->>'sourceUserId'=:user OR payload->>'destinationUserId'=:user"
+				"""
+					SELECT count(*) AS total
+					FROM simubank.domain_event_outbox
+					WHERE payload->>'userId' = :user
+					    OR payload->>'sourceUserId' = :user
+					    OR payload->>'destinationUserId' = :user
+					"""
 			).bind("user", sender.toString()).map((r, m) -> r.get("total", Long.class)).one().block()
 		);
 	}
@@ -889,8 +973,9 @@ class UsersFeaturesIT {
 			.isCreated();
 
 		for (int i = 0; i < 35; i++) {
-			if (Boolean.TRUE.equals(ledger.hasAccount(owner).block()))
+			if (Boolean.TRUE.equals(ledger.hasAccount(owner).block())) {
 				break;
+			}
 
 			Thread.sleep(200);
 		}
@@ -929,14 +1014,19 @@ class UsersFeaturesIT {
 		String status = "";
 
 		for (int i = 0; i < 80; i++) {
-			status = database.sql("SELECT status FROM simubank.scheduled_payments WHERE id=:id")
+			status = database.sql("""
+				SELECT status
+				FROM simubank.scheduled_payments
+				WHERE id = :id
+				""")
 				.bind("id", id)
 				.map((r, m) -> r.get("status", String.class))
 				.one()
 				.block();
 
-			if ("WAITING_ACTION".equals(status))
+			if ("WAITING_ACTION".equals(status)) {
 				break;
+			}
 
 			Thread.sleep(250);
 		}
@@ -944,13 +1034,21 @@ class UsersFeaturesIT {
 		assertEquals("WAITING_ACTION", status);
 		assertEquals(
 			1000L,
-			database.sql("SELECT reserved FROM simubank.bank_accounts WHERE user_id=:user")
+			database.sql("""
+				SELECT reserved
+				FROM simubank.bank_accounts
+				WHERE user_id = :user
+				""")
 				.bind("user", owner)
 				.map((r, m) -> r.get("reserved", Long.class))
 				.one()
 				.block()
 		);
-		String sessionId = database.sql("SELECT session_id FROM simubank.payments WHERE id=:id")
+		String sessionId = database.sql("""
+			SELECT session_id
+			FROM simubank.payments
+			WHERE id = :id
+			""")
 			.bind("id", id)
 			.map((r, m) -> r.get("session_id", String.class))
 			.one()
@@ -1006,14 +1104,19 @@ class UsersFeaturesIT {
 				.isNoContent();
 
 		for (int i = 0; i < 30; i++) {
-			status = database.sql("SELECT status FROM simubank.scheduled_payments WHERE id=:id")
+			status = database.sql("""
+				SELECT status
+				FROM simubank.scheduled_payments
+				WHERE id = :id
+				""")
 				.bind("id", id)
 				.map((r, m) -> r.get("status", String.class))
 				.one()
 				.block();
 
-			if ("FAILED".equals(status))
+			if ("FAILED".equals(status)) {
 				break;
+			}
 
 			Thread.sleep(200);
 		}
@@ -1021,7 +1124,11 @@ class UsersFeaturesIT {
 		assertEquals("FAILED", status);
 		assertEquals(
 			0L,
-			database.sql("SELECT reserved FROM simubank.bank_accounts WHERE user_id=:user")
+			database.sql("""
+				SELECT reserved
+				FROM simubank.bank_accounts
+				WHERE user_id = :user
+				""")
 				.bind("user", owner)
 				.map((r, m) -> r.get("reserved", Long.class))
 				.one()
@@ -1710,7 +1817,12 @@ class UsersFeaturesIT {
 		String code = readCode();
 		Instant expires = Instant.now().minusSeconds(1);
 		database.sql(
-			"UPDATE simubank.user_email_verifications SET requested_at=:requested,expires_at=:expires WHERE user_id=:id"
+			"""
+				UPDATE simubank.user_email_verifications
+				SET requested_at = :requested,
+				    expires_at = :expires
+				WHERE user_id = :id
+				"""
 		)
 			.bind("requested", expires.minus(Duration.ofMinutes(15)))
 			.bind("expires", expires)
@@ -2232,7 +2344,15 @@ class UsersFeaturesIT {
 		Instant now = Instant.now().minusSeconds(1);
 		Instant requested = now.minus(User.DELETION_DELAY);
 		database.sql(
-			"UPDATE simubank.users SET created_at=:created, updated_at=:requested, deletion_requested_at=:requested, deletion_scheduled_at=:due, password_updated_at=:requested WHERE id=:id"
+			"""
+				UPDATE simubank.users
+				SET created_at = :created,
+				    updated_at = :requested,
+				    deletion_requested_at = :requested,
+				    deletion_scheduled_at = :due,
+				    password_updated_at = :requested
+				WHERE id = :id
+				"""
 		)
 			.bind("created", requested.minusSeconds(1))
 			.bind("requested", requested)
@@ -2269,10 +2389,14 @@ class UsersFeaturesIT {
 
 		Instant requestedAt = Instant.now().minus(Duration.ofDays(30)).minusSeconds(1);
 		database.sql("""
-                UPDATE simubank.users SET created_at=:created, updated_at=:requested,
-                    deletion_requested_at=:requested, deletion_scheduled_at=:due, password_updated_at=:requested
-                WHERE id=:id
-                """)
+			UPDATE simubank.users
+			SET created_at = :created,
+			    updated_at = :requested,
+			    deletion_requested_at = :requested,
+			    deletion_scheduled_at = :due,
+			    password_updated_at = :requested
+			WHERE id = :id
+			""")
 			.bind("created", requestedAt.minusSeconds(1))
 			.bind("requested", requestedAt)
 			.bind("due", requestedAt.plus(Duration.ofDays(30)))
@@ -2383,7 +2507,11 @@ class UsersFeaturesIT {
 		assertTrue(passwords.matches("Test-only password 123!".toCharArray(), encoded).block());
 		assertEquals(
 			encoded,
-			database.sql("SELECT password_hash FROM simubank.users WHERE id=:id")
+			database.sql("""
+				SELECT password_hash
+				FROM simubank.users
+				WHERE id = :id
+				""")
 				.bind("id", UUID.fromString(id))
 				.map((row, meta) -> row.get("password_hash", String.class))
 				.one()
@@ -2710,7 +2838,11 @@ class UsersFeaturesIT {
 			.expectBody()
 			.isEmpty();
 		String code = readRecoveryCode();
-		String digest = database.sql("SELECT digest FROM simubank.user_password_recoveries WHERE user_id=:id")
+		String digest = database.sql("""
+			SELECT digest
+			FROM simubank.user_password_recoveries
+			WHERE user_id = :id
+			""")
 			.bind("id", UUID.fromString(id))
 			.map((row, metadata) -> row.get("digest", String.class))
 			.one()
@@ -2867,7 +2999,11 @@ class UsersFeaturesIT {
 		assertEquals(UserStatus.ACTIVE, user(id).getStatus());
 		assertEquals(
 			5,
-			database.sql("SELECT failed_attempts FROM simubank.user_password_recoveries WHERE user_id=:id")
+			database.sql("""
+				SELECT failed_attempts
+				FROM simubank.user_password_recoveries
+				WHERE user_id = :id
+				""")
 				.bind("id", UUID.fromString(id))
 				.map((row, metadata) -> row.get("failed_attempts", Integer.class))
 				.one()
@@ -2961,7 +3097,11 @@ class UsersFeaturesIT {
 
 		assertEquals(
 			5,
-			database.sql("SELECT failed_attempts FROM simubank.user_password_recoveries WHERE user_id=:id")
+			database.sql("""
+				SELECT failed_attempts
+				FROM simubank.user_password_recoveries
+				WHERE user_id = :id
+				""")
 				.bind("id", UUID.fromString(id))
 				.map((row, metadata) -> row.get("failed_attempts", Integer.class))
 				.one()

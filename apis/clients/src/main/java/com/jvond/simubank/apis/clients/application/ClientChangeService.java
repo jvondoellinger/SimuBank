@@ -64,8 +64,9 @@ public final class ClientChangeService {
 		this.maxAttempts = maxAttempts;
 
 		if (lifetime.isNegative() || lifetime.isZero() || window.isNegative() || window.isZero() || interval
-			.isNegative() || maxRequests < 1 || maxAttempts < 1)
+			.isNegative() || maxRequests < 1 || maxAttempts < 1) {
 			throw new IllegalArgumentException("INVALID_CLIENT_VERIFICATION_CONFIGURATION");
+		}
 	}
 
 	public Mono<UUID> request(UUID userId, ClientChange requested) {
@@ -82,8 +83,9 @@ public final class ClientChangeService {
 				);
 				proposed.validateAge(LocalDate.now(ZoneOffset.UTC));
 
-				if (proposed.equals(current))
+				if (proposed.equals(current)) {
 					return Mono.error(new IllegalArgumentException("NO_CLIENT_CHANGE"));
+				}
 
 				Mono<Void> addressValidation = proposed.address().equals(current.address())
 					? Mono.empty()
@@ -146,14 +148,17 @@ public final class ClientChangeService {
 
 	public Mono<Void> confirm(UUID userId, UUID requestId, String code) {
 		return tx.transactional(lifecycle.acquire(userId).then(changes.lock(userId, requestId)).flatMap(pending -> {
-			if (pending.expiresAt().isBefore(Instant.now()))
+			if (pending.expiresAt().isBefore(Instant.now())) {
 				return changes.remove(requestId).thenReturn("CLIENT_CODE_EXPIRED");
+			}
 
-			if (pending.attempts() >= maxAttempts)
+			if (pending.attempts() >= maxAttempts) {
 				return Mono.just("CLIENT_CODE_ATTEMPTS_EXCEEDED");
+			}
 
-			if (!codes.matches(requestId, code))
+			if (!codes.matches(requestId, code)) {
 				return changes.failedAttempt(requestId).thenReturn("CLIENT_CODE_INVALID");
+			}
 
 			return contacts.findVerifiedContact(userId)
 				.filter(contact -> contact.version() == pending.contactVersion())

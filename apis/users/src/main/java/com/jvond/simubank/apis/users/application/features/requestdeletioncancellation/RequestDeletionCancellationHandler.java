@@ -34,8 +34,9 @@ public final class RequestDeletionCancellationHandler implements CommandHandler<
 
 		return Mono.defer(() -> cancellations.withLockedAccount(new Email(request.email()), (user, existing) -> {
 			if (user.getStatus() != UserStatus.DELETION_SCHEDULED || !Instant.now()
-				.isBefore(user.snapshot().deletionScheduledAt()))
+				.isBefore(user.snapshot().deletionScheduledAt())) {
 				return Mono.empty();
+			}
 
 			String code = codes.generate();
 			String digest = codes.deletionCancellationDigest(user.getId(), user.getEmail(), code);
@@ -44,11 +45,13 @@ public final class RequestDeletionCancellationHandler implements CommandHandler<
 			try {
 				challenge = existing.orElseGet(() -> PasswordRecovery.issue(user, digest));
 
-				if (existing.isPresent())
+				if (existing.isPresent()) {
 					challenge.replace(user, digest);
+				}
 			} catch (VerificationException limited) {
-				if (limited.getReason() == RATE_LIMITED)
+				if (limited.getReason() == RATE_LIMITED) {
 					return Mono.empty();
+				}
 
 				return Mono.error(limited);
 			}

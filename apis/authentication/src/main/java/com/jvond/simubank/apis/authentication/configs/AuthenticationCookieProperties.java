@@ -25,8 +25,9 @@ public record AuthenticationCookieProperties(
 		).contains(sameSite) || secure && (!accessCookie.startsWith("__Host-") || !refreshCookie.startsWith("__Host-"))
 			|| !secure && (accessCookie.startsWith("__Host-") || refreshCookie.startsWith("__Host-") || sameSite.equals(
 				"None"
-			)) || maxRequests < 1 || rateWindow == null || rateWindow.toSeconds() < 1)
+			)) || maxRequests < 1 || rateWindow == null || rateWindow.toSeconds() < 1) {
 			throw new IllegalArgumentException("Invalid authentication HTTP settings.");
+		}
 
 		allowedOrigins = List.copyOf(allowedOrigins);
 
@@ -37,10 +38,11 @@ public record AuthenticationCookieProperties(
 
 			if (uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri
 				.getFragment() != null || !uri.getPath().isEmpty() || !("https".equals(uri.getScheme()) || loopback
-					&& "http".equals(uri.getScheme())))
+					&& "http".equals(uri.getScheme()))) {
 				throw new IllegalArgumentException(
 					"Authentication origins must be exact HTTPS origins or local HTTP origins."
 				);
+			}
 		}
 	}
 	@Configuration

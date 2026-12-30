@@ -27,8 +27,9 @@ public final class RevokeSessionEndpoint {
 		ServerWebExchange exchange
 	) {
 		return commands.handle(new RevokeSessionCommand(token, id)).map(current -> {
-			if (current)
+			if (current) {
 				http.clear(exchange);
+			}
 
 			return ResponseEntity.noContent().<Void>build();
 		});

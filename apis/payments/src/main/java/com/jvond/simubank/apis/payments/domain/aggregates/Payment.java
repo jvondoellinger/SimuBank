@@ -64,8 +64,9 @@ public record Payment(
 
 		if (amount <= 0 || refundedAmount < 0 || refundedAmount > amount || version < 0 || description == null
 			|| description.isBlank() || description.length() > 140 || description.chars()
-				.anyMatch(Character::isISOControl))
+				.anyMatch(Character::isISOControl)) {
 			throw new IllegalArgumentException("INVALID_PAYMENT");
+		}
 
 		description = description.strip();
 	}

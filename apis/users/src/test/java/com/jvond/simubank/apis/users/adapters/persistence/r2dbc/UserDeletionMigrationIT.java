@@ -32,10 +32,10 @@ class UserDeletionMigrationIT {
 				postgres.getPassword()
 			)) {
 				try (var insert = connection.prepareStatement("""
-                        INSERT INTO simubank.users (id, email, display_name, status, created_at, updated_at,
-                            deletion_requested_at, deletion_scheduled_at, status_before_deletion, version)
-                        VALUES (?, 'legacy@example.invalid', 'Legacy', 'DELETION_SCHEDULED', ?, ?, ?, ?, 'PENDING', 4)
-                        """)) {
+					INSERT INTO simubank.users (id, email, display_name, status, created_at, updated_at,
+					    deletion_requested_at, deletion_scheduled_at, status_before_deletion, version)
+					VALUES (?, 'legacy@example.invalid', 'Legacy', 'DELETION_SCHEDULED', ?, ?, ?, ?, 'PENDING', 4)
+					""")) {
 					insert.setObject(1, id);
 					insert.setObject(2, OffsetDateTime.parse(requested.minusSeconds(1).toString()));
 					insert.setObject(3, OffsetDateTime.parse(requested.toString()));
@@ -47,7 +47,11 @@ class UserDeletionMigrationIT {
 				configuration.target("2").load().migrate();
 
 				try (var query = connection.prepareStatement(
-					"SELECT status, deletion_requested_at, deletion_scheduled_at, version FROM simubank.users WHERE id = ?"
+					"""
+						SELECT status, deletion_requested_at, deletion_scheduled_at, version
+						FROM simubank.users
+						WHERE id = ?
+						"""
 				)) {
 					query.setObject(1, id);
 

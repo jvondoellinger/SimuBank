@@ -10,8 +10,9 @@ public record SessionProperties(
 ) {
 
 	public SessionProperties {
-		if (maxActive < 1 || maxActive > 100)
+		if (maxActive < 1 || maxActive > 100) {
 			throw new IllegalArgumentException("Invalid active session limit.");
+		}
 	}
 	@Configuration
 	@EnableConfigurationProperties(SessionProperties.class)

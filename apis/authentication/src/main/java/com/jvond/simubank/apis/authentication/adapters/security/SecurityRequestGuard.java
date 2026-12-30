@@ -58,8 +58,9 @@ public final class SecurityRequestGuard {
 		var request = exchange.getRequest();
 		HttpMethod method = request.getMethod();
 
-		if (method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS)
+		if (method == HttpMethod.GET || method == HttpMethod.HEAD || method == HttpMethod.OPTIONS) {
 			return chain.filter(exchange);
+		}
 
 		String path = request.getPath()
 			.pathWithinApplication()
@@ -78,22 +79,25 @@ public final class SecurityRequestGuard {
 				: errors.write(exchange, ACCESS_DENIED);
 		}
 
-		if (method == HttpMethod.POST && path.equals("/internal/payments/stripe/webhook"))
+		if (method == HttpMethod.POST && path.equals("/internal/payments/stripe/webhook")) {
 			return stripe.filter(exchange, chain);
+		}
 
 		boolean code = method == HttpMethod.POST && CODE_ROUTES.contains(path);
 
 		if (!code) {
 			String origin = request.getHeaders().getOrigin();
 
-			if (origin == null || !properties.allowedOrigins().contains(origin))
+			if (origin == null || !properties.allowedOrigins().contains(origin)) {
 				return errors.write(exchange, ACCESS_DENIED);
+			}
 		}
 
 		String bucket = rateBucket(method, path, code);
 
-		if (bucket == null)
+		if (bucket == null) {
 			return chain.filter(exchange);
+		}
 
 		return limiter.check(bucket, addresses.resolve(request))
 			.then(Mono.defer(() -> chain.filter(exchange)))
@@ -101,15 +105,18 @@ public final class SecurityRequestGuard {
 	}
 
 	private String rateBucket(HttpMethod method, String path, boolean code) {
-		if (code || path.equals("/api/users/register"))
+		if (code || path.equals("/api/users/register")) {
 			return path;
+		}
 
 		if (path.startsWith("/api/authentication/")) {
-			if (method == HttpMethod.DELETE)
+			if (method == HttpMethod.DELETE) {
 				return "session-revocation";
+			}
 
-			if (method == HttpMethod.POST)
+			if (method == HttpMethod.POST) {
 				return path;
+			}
 		}
 
 		return null;

@@ -11,8 +11,9 @@ public record BankAccount(
 	long reserved
 ) {
 	public BankAccount {
-		if (id == null || userId == null || balance < 0 || reserved < 0 || reserved > balance)
+		if (id == null || userId == null || balance < 0 || reserved < 0 || reserved > balance) {
 			throw new IllegalArgumentException("INVALID_ACCOUNT_STATE");
+		}
 	}
 
 	public long available() {
@@ -20,8 +21,9 @@ public record BankAccount(
 	}
 
 	public BankAccount apply(Operation operation, Money amount) {
-		if (!Money.BRL.equals(amount.currency()))
+		if (!Money.BRL.equals(amount.currency())) {
 			throw new IllegalArgumentException("INVALID_ACCOUNT_CURRENCY");
+		}
 
 		long value = amount.requirePositive().minorUnits();
 
@@ -72,12 +74,14 @@ public record BankAccount(
 	}
 
 	private void requireAvailable(long amount) {
-		if (available() < amount)
+		if (available() < amount) {
 			throw new IllegalArgumentException("INSUFFICIENT_ACCOUNT_FUNDS");
+		}
 	}
 
 	private void requireReserved(long amount) {
-		if (reserved < amount)
+		if (reserved < amount) {
 			throw new IllegalArgumentException("INSUFFICIENT_RESERVED_FUNDS");
+		}
 	}
 }

@@ -15,8 +15,9 @@ public final class AuthenticationAdministrators {
 		Set<UUID> parsed = new HashSet<>();
 
 		for (String id : administratorIds.split(","))
-			if (!id.isBlank())
+			if (!id.isBlank()) {
 				parsed.add(UUID.fromString(id.strip()));
+			}
 
 		ids = Set.copyOf(parsed);
 	}
@@ -26,8 +27,9 @@ public final class AuthenticationAdministrators {
 	}
 
 	public AuthenticationToken require(AuthenticationToken token) {
-		if (!contains(token.userId()))
+		if (!contains(token.userId())) {
 			throw new AuthenticationException(ACCESS_DENIED);
+		}
 
 		return token;
 	}

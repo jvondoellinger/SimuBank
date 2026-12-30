@@ -108,8 +108,9 @@ public final class RedisSessionRegistry implements SessionRegistry {
 			).single().map(json::readTree).flatMap(result -> {
 				String status = result.get("status").asText();
 
-				if ("OK".equals(status))
+				if ("OK".equals(status)) {
 					return Mono.just(result);
+				}
 
 				return Mono.error(new AuthenticationException(AuthenticationException.Reason.valueOf(status)));
 			});

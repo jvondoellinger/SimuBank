@@ -31,8 +31,9 @@ final class ModuleDependencyRule {
 	}
 
 	private static String moduleRoot(String packageName) {
-		if (within(packageName, SHARED))
+		if (within(packageName, SHARED)) {
 			return SHARED;
+		}
 
 		int next = packageName.indexOf('.', APIS.length());
 

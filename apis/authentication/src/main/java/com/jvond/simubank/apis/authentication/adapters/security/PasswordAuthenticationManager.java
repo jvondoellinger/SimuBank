@@ -21,23 +21,26 @@ public final class PasswordAuthenticationManager implements ReactiveAuthenticati
 	@Override
 	public Mono<Authentication> authenticate(Authentication request) {
 		if (!(request.getCredentials() instanceof String password) || request.getName().isBlank() || password
-			.length() > 1024)
+			.length() > 1024) {
 			return Mono.error(new SecurityAuthenticationFailure(new AuthenticationException(INVALID_CREDENTIALS)));
+		}
 
 		return accounts.verifyCredentials(request.getName(), password)
 			.switchIfEmpty(
 				Mono.error(new SecurityAuthenticationFailure(new AuthenticationException(INVALID_CREDENTIALS)))
 			)
 			.flatMap(account -> {
-				if (account.emailPending())
+				if (account.emailPending()) {
 					return Mono.error(
 						new SecurityAuthenticationFailure(new AuthenticationException(EMAIL_NOT_VERIFIED))
 					);
+				}
 
-				if (!account.active())
+				if (!account.active()) {
 					return Mono.error(
 						new SecurityAuthenticationFailure(new AuthenticationException(ACCOUNT_UNAVAILABLE))
 					);
+				}
 
 				return Mono.just(UsernamePasswordAuthenticationToken.authenticated(account, null, List.of()));
 			});

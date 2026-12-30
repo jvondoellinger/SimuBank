@@ -15,34 +15,55 @@ interface AccountDataRepository extends R2dbcRepository<AccountRow, UUID> {
 
 	@Modifying
 	@Query("""
-            INSERT INTO simubank.bank_accounts(id,user_id,client_id) VALUES(:id,:user,:client) ON CONFLICT(user_id) DO NOTHING
-            """)
+		INSERT INTO simubank.bank_accounts (id, user_id, client_id)
+		VALUES (:id, :user, :client)
+		ON CONFLICT (user_id)
+		    DO NOTHING
+		""")
 	Mono<Void> open(UUID id, UUID user, UUID client);
 
-	@Query("SELECT * FROM simubank.bank_accounts WHERE user_id=:user FOR UPDATE")
+	@Query("""
+		SELECT *
+		FROM simubank.bank_accounts
+		WHERE user_id = :user
+		FOR UPDATE
+		""")
 	Mono<AccountRow> lockByUser(UUID user);
 
 	@Query("""
-            SELECT * FROM simubank.bank_accounts WHERE user_id=:user OR id=:destination
-            ORDER BY id FOR UPDATE
-            """)
+		SELECT *
+		FROM simubank.bank_accounts
+		WHERE user_id = :user
+		    OR id = :destination
+		ORDER BY id
+		FOR UPDATE
+		""")
 	Flux<AccountRow> lockTransfer(UUID user, UUID destination);
 
 	@Query("""
-            SELECT amount FROM simubank.account_entries WHERE account_id=:account AND reference_id=:reference
-            AND operation=:operation
-            """)
+		SELECT amount
+		FROM simubank.account_entries
+		WHERE account_id = :account
+		    AND reference_id = :reference
+		    AND operation = :operation
+		""")
 	Mono<Long> entryAmount(UUID account, UUID reference, String operation);
 
 	@Modifying
-	@Query("UPDATE simubank.bank_accounts SET balance=:balance,reserved=:reserved WHERE id=:id")
+	@Query("""
+		UPDATE simubank.bank_accounts
+		SET balance = :balance,
+		    reserved = :reserved
+		WHERE id = :id
+		""")
 	Mono<Integer> updateBalance(UUID id, long balance, long reserved);
 
 	@Modifying
 	@Query("""
-            INSERT INTO simubank.account_entries(account_id,reference_id,operation,amount,balance_delta,reserved_delta)
-            VALUES(:account,:reference,:operation,:amount,:balance,:reserved)
-            """)
+		INSERT INTO simubank.account_entries (account_id, reference_id, operation, amount,
+		    balance_delta, reserved_delta)
+		VALUES (:account, :reference, :operation, :amount, :balance, :reserved)
+		""")
 	Mono<Void> appendEntry(
 		UUID account,
 		UUID reference,

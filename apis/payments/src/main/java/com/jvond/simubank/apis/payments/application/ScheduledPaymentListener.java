@@ -34,8 +34,9 @@ final class ScheduledPaymentListener {
 
 	@EventListener
 	public void execute(ScheduledPaymentDue event) {
-		if (event.method() == PaymentMethod.INTERNAL_TRANSFER)
+		if (event.method() == PaymentMethod.INTERNAL_TRANSFER) {
 			return;
+		}
 
 		identities.find(event.userId())
 			.filter(owner -> owner.active())

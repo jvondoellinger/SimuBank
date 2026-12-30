@@ -66,8 +66,9 @@ final class RabbitJobQueue implements JobQueue {
 		IntFunction<Flux<UUID>> eligible,
 		Function<UUID, Mono<Boolean>> handler
 	) {
-		if (limit < 1 || limit > 500)
+		if (limit < 1 || limit > 500) {
 			return Mono.error(new IllegalArgumentException("Invalid job batch size."));
+		}
 
 		return OperationTelemetry.measure(
 			"cloudamqp",
@@ -91,7 +92,7 @@ final class RabbitJobQueue implements JobQueue {
 	) throws Exception {
 		Semaphore gate = gates.get(kind);
 
-		if (!gate.tryAcquire())
+		if (!gate.tryAcquire()) {
 			return new DrainResult(
 				0,
 				0,
@@ -99,6 +100,7 @@ final class RabbitJobQueue implements JobQueue {
 				0,
 				true
 			);
+		}
 
 		String queue = queueName(kind);
 		Instant deadline = Instant.now().plus(settings.runTimeout());
@@ -116,8 +118,9 @@ final class RabbitJobQueue implements JobQueue {
 				GetResponse delivery = channel.basicGet(queue, false);
 
 				if (delivery == null) {
-					if (seeded)
+					if (seeded) {
 						break;
+					}
 
 					seeded = true;
 					int remaining = limit - scanned;
@@ -127,8 +130,9 @@ final class RabbitJobQueue implements JobQueue {
 						.collectList()
 						.block(remainingTime(deadline));
 
-					if (references == null || references.isEmpty())
+					if (references == null || references.isEmpty()) {
 						break;
+					}
 
 					for (UUID reference : references) {
 						channel.basicPublish(
@@ -166,9 +170,9 @@ final class RabbitJobQueue implements JobQueue {
 					Boolean changed = handler.apply(reference).block(remainingTime(deadline));
 					channel.basicAck(tag, false);
 
-					if (Boolean.TRUE.equals(changed))
+					if (Boolean.TRUE.equals(changed)) {
 						completed++;
-					else
+					} else
 						skipped++;
 				} catch (RuntimeException failure) {
 					retryTags.add(tag);
@@ -212,8 +216,9 @@ final class RabbitJobQueue implements JobQueue {
 	private Duration remainingTime(Instant deadline) {
 		Duration remaining = Duration.between(Instant.now(), deadline);
 
-		if (remaining.isZero() || remaining.isNegative())
+		if (remaining.isZero() || remaining.isNegative()) {
 			throw new IllegalStateException("JOB_RUN_DEADLINE_EXCEEDED");
+		}
 
 		return remaining.compareTo(settings.itemTimeout()) < 0 ? remaining : settings.itemTimeout();
 	}

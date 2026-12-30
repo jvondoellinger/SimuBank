@@ -55,8 +55,9 @@ final class R2dbcAccountRepository implements AccountRepository {
 		long amount
 	) {
 		return data.updateBalance(after.id(), after.balance(), after.reserved()).flatMap(count -> {
-			if (count != 1)
+			if (count != 1) {
 				return Mono.error(new IllegalStateException("ACCOUNT_NOT_FOUND"));
+			}
 
 			return data.appendEntry(
 				after.id(),

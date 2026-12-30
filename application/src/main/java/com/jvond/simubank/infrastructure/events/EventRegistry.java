@@ -32,8 +32,9 @@ final class EventRegistry {
 	String name(DomainEvent event) {
 		String name = byClass.get(event.getClass());
 
-		if (name == null)
+		if (name == null) {
 			throw new IllegalArgumentException("Unregistered domain event.");
+		}
 
 		return name;
 	}
@@ -41,8 +42,9 @@ final class EventRegistry {
 	Class<? extends DomainEvent> type(String name) {
 		Class<? extends DomainEvent> type = byName.get(name);
 
-		if (type == null)
+		if (type == null) {
 			throw new IllegalArgumentException("Unrecognized domain event.");
+		}
 
 		return type;
 	}

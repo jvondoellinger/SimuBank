@@ -34,11 +34,13 @@ public final class CookieAuthenticationConverter implements ServerAuthentication
 		Kind kind = Kind.ACCESS;
 
 		if (exchange.getRequest().getMethod() == HttpMethod.POST) {
-			if (path.equals("/api/authentication/refresh"))
+			if (path.equals("/api/authentication/refresh")) {
 				kind = Kind.REFRESH;
+			}
 
-			if (path.equals("/api/authentication/logout"))
+			if (path.equals("/api/authentication/logout")) {
 				kind = Kind.LOGOUT;
+			}
 		}
 
 		return Mono.just(

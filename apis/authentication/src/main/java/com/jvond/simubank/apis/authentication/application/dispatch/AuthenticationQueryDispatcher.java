@@ -23,8 +23,9 @@ public final class AuthenticationQueryDispatcher {
 	@SuppressWarnings("unchecked")
 	public <T> Mono<T> handle(Query<T> operation) {
 		return Mono.defer(() -> {
-			if (operation == null || !handlers.containsKey(operation.getClass()))
+			if (operation == null || !handlers.containsKey(operation.getClass())) {
 				return Mono.error(new QueryExecutionException("No registered authentication handler."));
+			}
 
 			return OperationTelemetry.measure(
 				"authentication",

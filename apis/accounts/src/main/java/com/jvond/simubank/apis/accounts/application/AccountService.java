@@ -78,13 +78,15 @@ public final class AccountService implements AccountLedger {
 		Money amount
 	) {
 		return accounts.entryAmount(account.id(), reference, operation).map(previous -> {
-			if (previous != amount.minorUnits())
+			if (previous != amount.minorUnits()) {
 				throw new IllegalArgumentException("LEDGER_IDEMPOTENCY_CONFLICT");
+			}
 
 			return true;
 		}).defaultIfEmpty(false).flatMap(recorded -> {
-			if (recorded)
+			if (recorded) {
 				return Mono.empty();
+			}
 
 			return verifyReservation(
 				account,
@@ -114,8 +116,9 @@ public final class AccountService implements AccountLedger {
 		Operation operation,
 		Money amount
 	) {
-		if (operation != Operation.CAPTURE && operation != Operation.RELEASE)
+		if (operation != Operation.CAPTURE && operation != Operation.RELEASE) {
 			return Mono.empty();
+		}
 
 		Operation opposite = operation == Operation.CAPTURE ? Operation.RELEASE : Operation.CAPTURE;
 
@@ -136,8 +139,9 @@ public final class AccountService implements AccountLedger {
 		UUID reference,
 		long minorUnits
 	) {
-		if (reference == null || destination == null)
+		if (reference == null || destination == null) {
 			return Mono.error(new IllegalArgumentException("INVALID_TRANSFER"));
+		}
 
 		Money amount = Money.brl(minorUnits).requirePositive();
 
@@ -151,18 +155,21 @@ public final class AccountService implements AccountLedger {
 				.findFirst()
 				.orElseThrow(() -> new IllegalArgumentException("DESTINATION_NOT_FOUND"));
 
-			if (source.id().equals(receiver.id()))
+			if (source.id().equals(receiver.id())) {
 				return Mono.error(new IllegalArgumentException("SAME_ACCOUNT_TRANSFER"));
+			}
 
 			return accounts.findTransfer(reference).map(existing -> {
 				if (!source.id().equals(existing.sourceAccount()) || !receiver.id()
-					.equals(existing.destinationAccount()) || existing.amount() != minorUnits)
+					.equals(existing.destinationAccount()) || existing.amount() != minorUnits) {
 					throw new IllegalArgumentException("TRANSFER_IDEMPOTENCY_CONFLICT");
+				}
 
 				return true;
 			}).defaultIfEmpty(false).flatMap(recorded -> {
-				if (recorded)
+				if (recorded) {
 					return Mono.just(reference);
+				}
 
 				return post(
 					source,

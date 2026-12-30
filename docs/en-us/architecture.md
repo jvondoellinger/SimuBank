@@ -34,18 +34,34 @@ return new PaymentIntent(
 );
 ```
 
+Use braces for every `if`. Open the block on the condition line and place the body and closing brace on separate lines. In Java SQL strings and `.sql` files, start each clause on a new line and uppercase its keywords.
+
+```java
+if (active) {
+    refresh();
+}
+```
+
+```sql
+SELECT *
+FROM simubank.clients
+WHERE id = :id
+```
+
+The `verify` job checks formatting on each PR before tests. The script adds braces and splits long lists. Correct SQL manually. The check covers queries and data manipulation statements. Preserve the checksums of previously applied Flyway migrations.
+
 From the project root with JDK 21, run the script before the formatter. It uses the Java parser to count arguments per invocation, including nested calls. The [Eclipse JDT profile](../../.mvn/java-formatter.xml) applies indentation and preserves breaks with a target width of 120 columns.
 
 ```powershell
-java scripts/VerticalArguments.java
+java scripts/BackendStyle.java
 .\mvnw.cmd formatter:format
 ```
 
 To check without rewriting files, run the following commands. On Linux or macOS, replace `.\mvnw.cmd` with `./mvnw`.
 
 ```powershell
-java scripts/VerticalArguments.java --check
-.\mvnw.cmd formatter:validate
+java scripts/BackendStyle.java --check
+.\mvnw.cmd formatter:validate "-Dformatter.cache.skip=true"
 ```
 
 ## Proposed organization

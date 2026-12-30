@@ -63,8 +63,9 @@ public final class AuthenticationService {
 
 	public Mono<AuthenticationToken> authenticateForLogout(String access, String refresh) {
 		return authenticate(access).onErrorResume(AuthenticationException.class, error -> {
-			if (error.reason() != EXPIRED_TOKEN && error.reason() != INVALID_TOKEN && error.reason() != TOKEN_REVOKED)
+			if (error.reason() != EXPIRED_TOKEN && error.reason() != INVALID_TOKEN && error.reason() != TOKEN_REVOKED) {
 				return Mono.error(error);
+			}
 
 			return Mono.fromCallable(() -> codec.decode(refresh, TokenKind.REFRESH))
 				.flatMap(token -> sessions.validate(token).thenReturn(token));
@@ -72,8 +73,9 @@ public final class AuthenticationService {
 	}
 
 	public Mono<IssuedTokens> refresh(AuthenticationToken token) {
-		if (token.kind() != TokenKind.REFRESH)
+		if (token.kind() != TokenKind.REFRESH) {
 			return Mono.error(new AuthenticationException(INVALID_TOKEN));
+		}
 
 		return Mono.defer(() -> {
 			long now = Instant.now().getEpochSecond();
@@ -126,8 +128,9 @@ public final class AuthenticationService {
 		return accounts.find(token.userId())
 			.switchIfEmpty(Mono.error(new AuthenticationException(TOKEN_REVOKED)))
 			.flatMap(user -> {
-				if (!user.active() || user.version() != token.accountVersion())
+				if (!user.active() || user.version() != token.accountVersion()) {
 					return Mono.error(new AuthenticationException(TOKEN_REVOKED));
+				}
 
 				return Mono.empty();
 			});
@@ -140,8 +143,9 @@ public final class AuthenticationService {
 		long now,
 		long deadline
 	) {
-		if (deadline <= now)
+		if (deadline <= now) {
 			throw new AuthenticationException(EXPIRED_TOKEN);
+		}
 
 		return new Session(
 			user,

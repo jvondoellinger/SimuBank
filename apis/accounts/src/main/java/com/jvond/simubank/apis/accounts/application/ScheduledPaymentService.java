@@ -57,8 +57,9 @@ public final class ScheduledPaymentService {
 		this.jobs = jobs;
 
 		if (horizon.isNegative() || horizon.isZero() || timeout.isNegative() || timeout.isZero() || batch < 1
-			|| batch > 500)
+			|| batch > 500) {
 			throw new IllegalArgumentException("INVALID_SCHEDULE_CONFIGURATION");
+		}
 	}
 
 	public Mono<ScheduledPayment> create(
@@ -71,8 +72,9 @@ public final class ScheduledPaymentService {
 		Instant due
 	) {
 		return Mono.defer(() -> {
-			if (due == null)
+			if (due == null) {
 				return Mono.error(new IllegalArgumentException("INVALID_SCHEDULE_DATE"));
+			}
 
 			ScheduledPayment candidate = new ScheduledPayment(
 				id,
@@ -88,15 +90,17 @@ public final class ScheduledPaymentService {
 			);
 
 			return schedules.get(user, id).map(existing -> {
-				if (!same(existing, candidate))
+				if (!same(existing, candidate)) {
 					throw new IllegalArgumentException("SCHEDULE_IDEMPOTENCY_CONFLICT");
+				}
 
 				return existing;
 			}).switchIfEmpty(Mono.defer(() -> {
 				Instant now = Instant.now();
 
-				if (!due.isAfter(now) || due.isAfter(now.plus(horizon)))
+				if (!due.isAfter(now) || due.isAfter(now.plus(horizon))) {
 					return Mono.error(new IllegalArgumentException("INVALID_SCHEDULE_DATE"));
+				}
 
 				return tx.transactional(
 					lifecycle.acquire(user)
@@ -137,8 +141,9 @@ public final class ScheduledPaymentService {
 	}
 
 	public Mono<List<ScheduledPayment>> list(UUID user, int page, int size) {
-		if (page < 0 || size < 1 || size > 100)
+		if (page < 0 || size < 1 || size > 100) {
 			return Mono.error(new IllegalArgumentException("INVALID_SCHEDULE_PAGE"));
+		}
 
 		return schedules.list(user, size, (long) page * size).collectList();
 	}
@@ -178,8 +183,9 @@ public final class ScheduledPaymentService {
 
 	@EventListener
 	public void internalTransfer(ScheduledPaymentDue event) {
-		if (event.method() != PaymentMethod.INTERNAL_TRANSFER)
+		if (event.method() != PaymentMethod.INTERNAL_TRANSFER) {
 			return;
+		}
 
 		identities.find(event.userId())
 			.filter(owner -> owner.active())

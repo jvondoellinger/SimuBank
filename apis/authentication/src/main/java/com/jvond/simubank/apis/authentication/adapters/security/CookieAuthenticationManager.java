@@ -27,8 +27,9 @@ public final class CookieAuthenticationManager implements ReactiveAuthentication
 
 	@Override
 	public Mono<Authentication> authenticate(Authentication request) {
-		if (!(request.getPrincipal() instanceof CookieCredentials credentials))
+		if (!(request.getPrincipal() instanceof CookieCredentials credentials)) {
 			return Mono.empty();
+		}
 
 		var verified = switch (credentials.kind()) {
 			case ACCESS -> authentication.authenticate(credentials.access());

@@ -18,8 +18,9 @@ final class ClientChangeCodes {
 	ClientChangeCodes(@Value("${banking.clients.verification.secret:${users.verification.secret}}") String secret) {
 		key = secret.getBytes(StandardCharsets.UTF_8);
 
-		if (key.length < 32)
+		if (key.length < 32) {
 			throw new IllegalArgumentException("CLIENT_VERIFICATION_SECRET_TOO_SHORT");
+		}
 	}
 
 	String code(UUID requestId) {

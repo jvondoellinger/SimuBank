@@ -50,8 +50,9 @@ public final class ProcessDeletionsHandler implements CommandHandler<ProcessDele
 		return Mono.defer(() -> {
 			int limit = ((ProcessDeletionsCommand) input).batchSize();
 
-			if (limit < 1 || limit > 500)
+			if (limit < 1 || limit > 500) {
 				return Mono.error(new InvalidUserDataException("Batch size must be between 1 and 500."));
+			}
 
 			return jobs.drain(
 				JobQueue.Kind.USER_DELETION,

@@ -44,8 +44,9 @@ public record Address(
 	);
 
 	public Address {
-		if (postalCode == null || !postalCode.matches("[0-9]{5}-?[0-9]{3}"))
+		if (postalCode == null || !postalCode.matches("[0-9]{5}-?[0-9]{3}")) {
 			throw new IllegalArgumentException("INVALID_POSTAL_CODE");
+		}
 
 		postalCode = postalCode.replace("-", "");
 		street = required(street, 160);
@@ -55,8 +56,9 @@ public record Address(
 		city = required(city, 100);
 		state = required(state, 2).toUpperCase(Locale.ROOT);
 
-		if (!STATES.contains(state))
+		if (!STATES.contains(state)) {
 			throw new IllegalArgumentException("INVALID_ADDRESS_STATE");
+		}
 	}
 
 	private static String required(String value, int max) {

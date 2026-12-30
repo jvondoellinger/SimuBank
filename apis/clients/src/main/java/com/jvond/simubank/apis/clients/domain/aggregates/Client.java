@@ -22,8 +22,9 @@ public record Client(
 		Objects.requireNonNull(address);
 
 		if (fullName == null || fullName.isBlank() || fullName.strip().length() > 160 || fullName.chars()
-			.anyMatch(Character::isISOControl))
+			.anyMatch(Character::isISOControl)) {
 			throw new IllegalArgumentException("INVALID_FULL_NAME");
+		}
 
 		fullName = fullName.strip();
 	}

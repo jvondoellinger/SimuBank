@@ -36,8 +36,9 @@ public final class ProcessScheduledPaymentsEndpoint {
 		@RequestBody(required = false) Mono<byte[]> body
 	) {
 		return body.defaultIfEmpty(new byte[0]).flatMap(raw -> {
-			if (!verifier.verify(signature, raw))
+			if (!verifier.verify(signature, raw)) {
 				return Mono.error(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+			}
 
 			return commands.handle(new ProcessScheduledPaymentsCommand());
 		})

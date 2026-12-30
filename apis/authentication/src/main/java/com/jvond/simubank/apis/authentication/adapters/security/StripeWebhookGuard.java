@@ -28,18 +28,21 @@ final class StripeWebhookGuard {
 		this.errors = errors;
 		this.maxBytes = maxBytes;
 
-		if (maxBytes < 1)
+		if (maxBytes < 1) {
 			throw new IllegalArgumentException("INVALID_STRIPE_WEBHOOK_BODY_LIMIT");
+		}
 	}
 
 	Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-		if (!verifier.allows(addresses.resolve(exchange.getRequest())))
+		if (!verifier.allows(addresses.resolve(exchange.getRequest()))) {
 			return errors.write(exchange, ACCESS_DENIED);
+		}
 
 		var signature = exchange.getRequest().getHeaders().get("Stripe-Signature");
 
-		if (signature == null || signature.size() != 1)
+		if (signature == null || signature.size() != 1) {
 			return errors.write(exchange, ACCESS_DENIED);
+		}
 
 		return DataBufferUtils.join(exchange.getRequest().getBody(), maxBytes).map(buffer -> {
 			byte[] payload = new byte[buffer.readableByteCount()];
@@ -51,8 +54,9 @@ final class StripeWebhookGuard {
 				DataBufferUtils.release(buffer);
 			}
 		}).defaultIfEmpty(new byte[0]).flatMap(payload -> {
-			if (payload.length == 0 || !verifier.verify(signature.getFirst(), payload, Instant.now()))
+			if (payload.length == 0 || !verifier.verify(signature.getFirst(), payload, Instant.now())) {
 				return errors.write(exchange, ACCESS_DENIED);
+			}
 
 			var request = new ServerHttpRequestDecorator(exchange.getRequest()) {
 				@Override

@@ -18,18 +18,21 @@ public record StripeEvent(
 	Status target
 ) {
 	public static StripeEvent parse(JsonNode event) {
-		if (!event.has("livemode") || event.path("livemode").asBoolean(true))
+		if (!event.has("livemode") || event.path("livemode").asBoolean(true)) {
 			throw new IllegalArgumentException("STRIPE_LIVE_EVENT_REJECTED");
+		}
 
 		String id = text(event, "id"), type = text(event, "type");
 
-		if (id == null || !id.startsWith("evt_") || type == null)
+		if (id == null || !id.startsWith("evt_") || type == null) {
 			throw new IllegalArgumentException("INVALID_STRIPE_EVENT");
+		}
 
 		JsonNode object = event.path("data").path("object");
 
-		if (object.has("livemode") && object.path("livemode").asBoolean(true))
+		if (object.has("livemode") && object.path("livemode").asBoolean(true)) {
 			throw new IllegalArgumentException("STRIPE_LIVE_EVENT_REJECTED");
+		}
 
 		String reference = text(object.path("metadata"), "simubank_payment_id");
 		UUID paymentId = reference == null ? null : UUID.fromString(reference);

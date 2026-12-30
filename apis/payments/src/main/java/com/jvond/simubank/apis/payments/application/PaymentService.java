@@ -83,8 +83,9 @@ public final class PaymentService {
 		this.batchSize = batchSize;
 
 		if (minimum < 1 || maximum < minimum || lease.compareTo(timeout) <= 0 || maxAttempts < 1 || batchSize < 1
-			|| retry.isNegative() || retry.isZero())
+			|| retry.isNegative() || retry.isZero()) {
 			throw new IllegalArgumentException("INVALID_PAYMENT_CONFIGURATION");
+		}
 	}
 
 	public Map<Method, Boolean> methods() {
@@ -105,8 +106,9 @@ public final class PaymentService {
 	) {
 		return Mono.defer(() -> {
 			if (id == null || method == null || direction == null || description == null || amount < minimum
-				|| amount > maximum)
+				|| amount > maximum) {
 				return Mono.error(new IllegalArgumentException("INVALID_PAYMENT_REQUEST"));
+			}
 
 			Instant now = Instant.now();
 			Payment candidate = new Payment(
@@ -137,7 +139,7 @@ public final class PaymentService {
 					)
 					.then(payments.insert(candidate))
 					.flatMap(inserted -> {
-						if (!inserted)
+						if (!inserted) {
 							return payments.lock(id)
 								.filter(
 									p -> p.matches(
@@ -151,14 +153,16 @@ public final class PaymentService {
 								.switchIfEmpty(
 									Mono.error(new IllegalArgumentException("PAYMENT_IDEMPOTENCY_CONFLICT"))
 								);
+						}
 
 						if (!strategies.enabled(method)) {
 							return Mono.error(new IllegalArgumentException("PAYMENT_METHOD_UNAVAILABLE"));
 						}
 
 						return ledger.hasAccount(user).flatMap(hasAccount -> {
-							if (!hasAccount)
+							if (!hasAccount) {
 								return Mono.error(new IllegalArgumentException("BANK_ACCOUNT_NOT_FOUND"));
+							}
 
 							Mono<Void> reservation = direction == Direction.PURCHASE
 								? ledger.apply(
@@ -203,13 +207,15 @@ public final class PaymentService {
 				.filter(p -> p.userId().equals(user))
 				.switchIfEmpty(Mono.error(new IllegalArgumentException("PAYMENT_NOT_FOUND")))
 				.flatMap(p -> {
-					if (p.status() == Status.REFUND_PENDING || p.status() == Status.REFUNDED)
+					if (p.status() == Status.REFUND_PENDING || p.status() == Status.REFUNDED) {
 						return Mono.just(p);
+					}
 
 					if (p.status() != Status.SUCCEEDED || (p.method() == Method.BOLETO || ActualPaymentMethod.of(
 						PaymentMethod.BOLETO
-					).equals(p.actualMethod())) || p.intentId() == null)
+					).equals(p.actualMethod())) || p.intentId() == null) {
 						return Mono.error(new IllegalArgumentException("PAYMENT_REFUND_UNAVAILABLE"));
+					}
 
 					Mono<Void> reservation = p.direction() == Direction.DEPOSIT
 						? ledger.apply(
@@ -258,8 +264,9 @@ public final class PaymentService {
 		);
 
 		return Mono.defer(() -> {
-			if (!retryPolicy.allows(p, claim.attempts(), Instant.now()))
+			if (!retryPolicy.allows(p, claim.attempts(), Instant.now())) {
 				return markReview(claim).thenReturn(true);
+			}
 
 			Mono<PaymentStrategy.ProviderResult> provider = p.status() == Status.REFUND_PENDING
 				? stripe.refund(p)
@@ -279,8 +286,9 @@ public final class PaymentService {
 			)
 				.switchIfEmpty(Mono.error(new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE")))
 				.flatMap(result -> {
-					if (result.status() == Status.REFUND_PENDING)
+					if (result.status() == Status.REFUND_PENDING) {
 						return payments.retry(claim, retry).thenReturn(true);
+					}
 
 					Mono<Optional<ActualPaymentMethod>> actual = p.method().simulatedCard() && result
 						.status() == Status.SUCCEEDED
@@ -297,8 +305,9 @@ public final class PaymentService {
 								.filter(current -> current.version() == p.version())
 								.flatMap(current -> applyProviderResult(current, result, method.orElse(null)))
 						).map(Optional::of).defaultIfEmpty(Optional.empty()).flatMap(updated -> {
-							if (updated.isPresent() || (result.sessionId() == null && result.intentId() == null))
+							if (updated.isPresent() || (result.sessionId() == null && result.intentId() == null)) {
 								return Mono.empty();
+							}
 
 							return payments.get(p.id())
 								.hasElement()
@@ -334,8 +343,9 @@ public final class PaymentService {
 	}
 
 	public Mono<Void> webhook(StripeEvent event) {
-		if (event.target() == null || (event.paymentId() == null && event.intentId() == null))
+		if (event.target() == null || (event.paymentId() == null && event.intentId() == null)) {
 			return Mono.empty();
+		}
 
 		Mono<Optional<ActualPaymentMethod>> actual = event.target() == Status.SUCCEEDED
 			? stripe.resolveActualMethod(event.intentId()).map(Optional::of)
@@ -354,8 +364,9 @@ public final class PaymentService {
 							validateWebhook(p, event);
 
 							return payments.registerEvent(event.id(), p.id()).flatMap(fresh -> {
-								if (!fresh)
+								if (!fresh) {
 									return Mono.empty();
+								}
 
 								LOG.info(
 									"Verified Stripe event received eventId={} paymentId={} type={}",
@@ -365,7 +376,7 @@ public final class PaymentService {
 								);
 
 								if (event.target() == Status.REFUNDED) {
-									if (p.status().awaitingSettlement())
+									if (p.status().awaitingSettlement()) {
 										return transition(
 											p,
 											Status.SUCCEEDED,
@@ -374,6 +385,7 @@ public final class PaymentService {
 											p.sessionId(),
 											null
 										).flatMap(settled -> settleRefund(settled, event.refunded())).then();
+									}
 
 									return settleRefund(p, event.refunded()).then();
 								}
@@ -390,8 +402,11 @@ public final class PaymentService {
 									).then();
 								}
 
-								if (!p.method().simulatedCard() && "payment_intent.payment_failed".equals(event.type()))
+								if (!p.method().simulatedCard() && "payment_intent.payment_failed".equals(
+									event.type()
+								)) {
 									return Mono.empty();
+								}
 
 								return transition(
 									p,
@@ -409,25 +424,31 @@ public final class PaymentService {
 	}
 
 	private void validateWebhook(Payment p, StripeEvent event) {
-		if (event.currency() != null && !Money.BRL.equals(event.currency()))
+		if (event.currency() != null && !Money.BRL.equals(event.currency())) {
 			throw new IllegalArgumentException("STRIPE_CURRENCY_MISMATCH");
+		}
 
 		if (event.amount() >= 0 && event.target() != Status.DISPUTED && event.target() != Status.REVIEW_REQUIRED
-			&& event.amount() != p.amount())
+			&& event.amount() != p.amount()) {
 			throw new IllegalArgumentException("STRIPE_AMOUNT_MISMATCH");
+		}
 
-		if (event.paymentId() != null && !p.id().equals(event.paymentId()))
+		if (event.paymentId() != null && !p.id().equals(event.paymentId())) {
 			throw new IllegalArgumentException("STRIPE_PAYMENT_MISMATCH");
+		}
 
-		if (p.intentId() != null && event.intentId() != null && !p.intentId().equals(event.intentId()))
+		if (p.intentId() != null && event.intentId() != null && !p.intentId().equals(event.intentId())) {
 			throw new IllegalArgumentException("STRIPE_INTENT_MISMATCH");
+		}
 
-		if (p.sessionId() != null && event.sessionId() != null && !p.sessionId().equals(event.sessionId()))
+		if (p.sessionId() != null && event.sessionId() != null && !p.sessionId().equals(event.sessionId())) {
 			throw new IllegalArgumentException("STRIPE_SESSION_MISMATCH");
+		}
 
 		if (event.target() == Status.SUCCEEDED && (event.amount() != p.amount() || !Money.BRL.equals(event.currency())
-			|| event.intentId() == null))
+			|| event.intentId() == null)) {
 			throw new IllegalArgumentException("STRIPE_SETTLEMENT_DETAILS_REQUIRED");
+		}
 	}
 
 	private Mono<Payment> markReview(PaymentRepository.Claim claim) {
@@ -459,10 +480,11 @@ public final class PaymentService {
 		String intent = result.intentId() == null ? p.intentId() : result.intentId();
 		String session = result.sessionId() == null ? p.sessionId() : result.sessionId();
 
-		if (p.status() == Status.REFUND_PENDING && result.status() == Status.REFUNDED)
+		if (p.status() == Status.REFUND_PENDING && result.status() == Status.REFUNDED) {
 			return settleRefund(p, p.amount());
+		}
 
-		if (p.status() == Status.REFUND_PENDING && result.status() == Status.REVIEW_REQUIRED)
+		if (p.status() == Status.REFUND_PENDING && result.status() == Status.REVIEW_REQUIRED) {
 			return change(
 				p,
 				Status.REVIEW_REQUIRED,
@@ -472,6 +494,7 @@ public final class PaymentService {
 				null,
 				p.refundedAmount()
 			);
+		}
 
 		return transition(
 			p,
@@ -491,33 +514,38 @@ public final class PaymentService {
 		String session,
 		String url
 	) {
-		if (!p.status().awaitingSettlement())
+		if (!p.status().awaitingSettlement()) {
 			return Mono.just(p);
+		}
 
 		if (target == p.status() && Objects.equals(intent, p.intentId()) && Objects.equals(session, p.sessionId())
-			&& Objects.equals(url, p.actionUrl()))
+			&& Objects.equals(url, p.actionUrl())) {
 			return Mono.just(p);
+		}
 
-		if (p.status() == Status.PROCESSING && target == Status.REQUIRES_ACTION)
+		if (p.status() == Status.PROCESSING && target == Status.REQUIRES_ACTION) {
 			return Mono.just(p);
+		}
 
 		Mono<Void> accounting = Mono.empty();
 
-		if (target == Status.SUCCEEDED)
+		if (target == Status.SUCCEEDED) {
 			accounting = ledger.apply(
 				p.userId(),
 				p.id(),
 				p.direction() == Direction.DEPOSIT ? Operation.DEPOSIT : Operation.CAPTURE,
 				Money.brl(p.amount())
 			);
+		}
 
-		if (p.direction() == Direction.PURCHASE && (target == Status.FAILED || target == Status.CANCELED))
+		if (p.direction() == Direction.PURCHASE && (target == Status.FAILED || target == Status.CANCELED)) {
 			accounting = ledger.apply(
 				p.userId(),
 				p.id(),
 				Operation.RELEASE,
 				Money.brl(p.amount())
 			);
+		}
 
 		return accounting.then(
 			change(
@@ -533,13 +561,15 @@ public final class PaymentService {
 	}
 
 	private Mono<Payment> settleRefund(Payment p, long totalRefunded) {
-		if (totalRefunded <= p.refundedAmount())
+		if (totalRefunded <= p.refundedAmount()) {
 			return Mono.just(p);
+		}
 
 		long delta = totalRefunded - p.refundedAmount();
 
-		if (totalRefunded > p.amount())
+		if (totalRefunded > p.amount()) {
 			return Mono.error(new IllegalArgumentException("STRIPE_REFUND_AMOUNT_MISMATCH"));
+		}
 
 		Status target = totalRefunded == p.amount() ? Status.REFUNDED : Status.PARTIALLY_REFUNDED;
 		UUID reference = UUID.nameUUIDFromBytes(
@@ -547,21 +577,21 @@ public final class PaymentService {
 		);
 		Mono<Void> accounting;
 
-		if (p.direction() == Direction.PURCHASE)
+		if (p.direction() == Direction.PURCHASE) {
 			accounting = ledger.apply(
 				p.userId(),
 				reference,
 				Operation.REFUND,
 				Money.brl(delta)
 			);
-		else if (p.status() == Status.REFUND_PENDING && totalRefunded == p.amount())
+		} else if (p.status() == Status.REFUND_PENDING && totalRefunded == p.amount()) {
 			accounting = ledger.apply(
 				p.userId(),
 				refundReference(p.id()),
 				Operation.CAPTURE,
 				Money.brl(p.amount())
 			);
-		else
+		} else
 			accounting = ledger.apply(
 				p.userId(),
 				reference,

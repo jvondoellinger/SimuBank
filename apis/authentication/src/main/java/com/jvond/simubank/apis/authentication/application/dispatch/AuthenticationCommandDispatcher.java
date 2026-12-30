@@ -35,8 +35,9 @@ public final class AuthenticationCommandDispatcher {
 	@SuppressWarnings("unchecked")
 	public <T> Mono<T> handle(Command<T> operation) {
 		return Mono.defer(() -> {
-			if (operation == null || !handlers.containsKey(operation.getClass()))
+			if (operation == null || !handlers.containsKey(operation.getClass())) {
 				return Mono.error(new CommandExecutionException("No registered authentication handler."));
+			}
 
 			return OperationTelemetry.measure(
 				"authentication",

@@ -42,8 +42,9 @@ public final class StatementService {
 	}
 
 	public Mono<Page> list(UUID userId, int page, int size) {
-		if (page < 0 || size < 1 || size > maxPage)
+		if (page < 0 || size < 1 || size > maxPage) {
 			return Mono.error(new IllegalArgumentException("INVALID_STATEMENT_PAGE"));
+		}
 
 		return tx.transactional(
 			entries.find(userId, size, (long) page * size)

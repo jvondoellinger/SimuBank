@@ -24,8 +24,9 @@ public final class ClientFeatureErrors {
 
 	@ExceptionHandler(IllegalStateException.class)
 	ResponseEntity<ErrorResponse> unavailable(IllegalStateException error) {
-		if ("CLIENT_ALREADY_EXISTS".equals(error.getMessage()))
+		if ("CLIENT_ALREADY_EXISTS".equals(error.getMessage())) {
 			return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse("CLIENT_ALREADY_EXISTS"));
+		}
 
 		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
 			.body(new ErrorResponse("CLIENT_SERVICE_UNAVAILABLE"));

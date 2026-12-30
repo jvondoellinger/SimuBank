@@ -135,15 +135,17 @@ final class SendPulseRestEmailSender implements EmailSender {
 			.header("Content-Type", "application/json")
 			.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)));
 
-		if (bearer != null)
+		if (bearer != null) {
 			request.header("Authorization", "Bearer " + bearer);
+		}
 
 		return Mono.fromFuture(() -> http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString()));
 	}
 
 	private JsonNode body(HttpResponse<String> response) {
-		if (response.statusCode() < 200 || response.statusCode() >= 300)
+		if (response.statusCode() < 200 || response.statusCode() >= 300) {
 			throw new EmailDeliveryException(null);
+		}
 
 		return json.readTree(response.body());
 	}
@@ -153,8 +155,9 @@ final class SendPulseRestEmailSender implements EmailSender {
 		String value = body.path("access_token").asText("");
 		long seconds = body.path("expires_in").asLong(0);
 
-		if (value.isBlank() || seconds <= 0)
+		if (value.isBlank() || seconds <= 0) {
 			throw new EmailDeliveryException(null);
+		}
 
 		return new Token(value, Instant.now().plusSeconds(Math.max(1, Math.min(3600, seconds) - 15)));
 	}

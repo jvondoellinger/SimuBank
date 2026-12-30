@@ -29,8 +29,9 @@ final class StripeWebhookVerifier {
 		this.tolerance = tolerance;
 
 		if (keys.stream().anyMatch(key -> !key.startsWith("whsec_") || key.length() < 16) || tolerance.isNegative()
-			|| tolerance.isZero())
+			|| tolerance.isZero()) {
 			throw new IllegalArgumentException("INVALID_STRIPE_WEBHOOK_CONFIGURATION");
+		}
 	}
 
 	boolean allows(String ip) {
@@ -38,8 +39,9 @@ final class StripeWebhookVerifier {
 	}
 
 	boolean verify(String header, byte[] body, Instant now) {
-		if (header == null || header.length() > 4096)
+		if (header == null || header.length() > 4096) {
 			return false;
+		}
 
 		try {
 			var timestamps = new ArrayList<Long>();
@@ -48,23 +50,28 @@ final class StripeWebhookVerifier {
 			for (String part : header.split(",")) {
 				String[] pair = part.strip().split("=", 2);
 
-				if (pair.length != 2)
+				if (pair.length != 2) {
 					continue;
+				}
 
-				if (pair[0].equals("t"))
+				if (pair[0].equals("t")) {
 					timestamps.add(Long.parseLong(pair[1]));
+				}
 
-				if (pair[0].equals("v1") && pair[1].matches("[0-9a-fA-F]{64}"))
+				if (pair[0].equals("v1") && pair[1].matches("[0-9a-fA-F]{64}")) {
 					signatures.add(HexFormat.of().parseHex(pair[1]));
+				}
 			}
 
-			if (timestamps.size() != 1 || signatures.isEmpty())
+			if (timestamps.size() != 1 || signatures.isEmpty()) {
 				return false;
+			}
 
 			long timestamp = timestamps.getFirst();
 
-			if (Duration.between(Instant.ofEpochSecond(timestamp), now).abs().compareTo(tolerance) > 0)
+			if (Duration.between(Instant.ofEpochSecond(timestamp), now).abs().compareTo(tolerance) > 0) {
 				return false;
+			}
 
 			byte[] prefix = (timestamp + ".").getBytes(StandardCharsets.UTF_8);
 
@@ -75,8 +82,9 @@ final class StripeWebhookVerifier {
 				byte[] expected = mac.doFinal(body);
 
 				for (byte[] signature : signatures)
-					if (MessageDigest.isEqual(expected, signature))
+					if (MessageDigest.isEqual(expected, signature)) {
 						return true;
+					}
 			}
 
 			return false;

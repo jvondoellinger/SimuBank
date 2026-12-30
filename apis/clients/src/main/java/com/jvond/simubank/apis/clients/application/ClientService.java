@@ -62,12 +62,14 @@ public final class ClientService {
 			Instant now = Instant.now();
 
 			return clients.findByUser(userId).hasElement().flatMap(exists -> {
-				if (exists)
+				if (exists) {
 					return Mono.error(new IllegalStateException("CLIENT_ALREADY_EXISTS"));
+				}
 
 				return clients.hasValidatedAddress(address, now.minus(validationLifetime)).flatMap(cached -> {
-					if (cached)
+					if (cached) {
 						return Mono.just(now.minus(validationLifetime));
+					}
 
 					return validator.validate(address).thenReturn(Instant.now());
 				})

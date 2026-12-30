@@ -54,14 +54,16 @@ final class DomainEventDispatcher {
 	}
 
 	private void deliverBatch() {
-		if (!properties.enabled())
+		if (!properties.enabled()) {
 			return;
+		}
 
 		for (int index = 0; index < properties.batchSize(); index++) {
 			var event = outbox.claim().block(properties.operationTimeout());
 
-			if (event == null)
+			if (event == null) {
 				return;
+			}
 
 			long started = System.nanoTime();
 
@@ -74,8 +76,9 @@ final class DomainEventDispatcher {
 				);
 				DomainEvent payload = json.readValue(event.payload(), registry.type(event.type()));
 
-				if (!event.id().equals(payload.eventId()))
+				if (!event.id().equals(payload.eventId())) {
 					throw new IllegalStateException("Event identifier mismatch.");
+				}
 
 				publisher.publishEvent(payload);
 				outbox.delivered(event).block(properties.operationTimeout());
