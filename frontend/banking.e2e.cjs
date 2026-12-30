@@ -19,6 +19,8 @@ const own = "00000000-1111-4222-8333-000000000000",
           payment,
           enabled = true,
           expired = false;
+        let resume;
+        const firstSession = new Promise((resolve) => { resume = resolve; });
         page.on("pageerror", (e) => {
           errors.push(e.message);
           console.log(e.message);
@@ -44,6 +46,9 @@ const own = "00000000-1111-4222-8333-000000000000",
             return route.fulfill({
               path: path.join(__dirname, "public", p === "/" ? "index.html" : p),
             });
+          }
+          if (p.endsWith("/sessions")) {
+            await firstSession;
           }
           let body = r.postDataJSON();
           if (r.method() !== "GET") {
@@ -113,6 +118,17 @@ const own = "00000000-1111-4222-8333-000000000000",
         const btn = (name) => page.getByRole("button", { name, exact: true }).first().click();
         try {
           await go("inicio");
+          const center = async (selector) => {
+            const element = page.locator(selector);
+            await element.waitFor();
+            const rect = await element.boundingBox();
+            assert.ok(Math.abs(rect.x + rect.width / 2 - width / 2) < 2);
+            assert.ok(Math.abs(rect.y + rect.height / 2 - 425) < 30);
+          };
+          await center(".loading-brand");
+          resume();
+          await page.locator("#route-loading").waitFor({ state: "hidden" });
+          assert.equal(await page.getByText("Estilo Jorge", { exact: false }).count(), 0);
           await click("[data-copy]");
           assert.equal(await page.evaluate(() => window.copied), "00900000001");
 
@@ -132,10 +148,14 @@ const own = "00000000-1111-4222-8333-000000000000",
           await submit();
           await btn("Atualizar situação");
           await page.waitForSelector(".pix-qr");
+          await center("dialog");
           await click("dialog [data-copy]");
           assert.equal(await page.evaluate(() => window.copied), "ABC123");
           assert.equal(ops.at(-1)[2].recipient, undefined);
           await btn("Cancelar Pix");
+          await btn("Manter Pix");
+          await btn("Cancelar Pix");
+          await btn("Confirmar cancelamento");
           await page.getByText("Pix • Cancelado").waitFor();
           await btn("Fechar");
           await click("[data-mode=send]");
@@ -157,6 +177,7 @@ const own = "00000000-1111-4222-8333-000000000000",
           await submit();
           await click("dialog button[type=submit]");
           await page.waitForSelector("dialog", { state: "detached" });
+          await page.locator("[data-operation] [data-feedback]").getByText("Transferência concluída.").waitFor();
           assert.equal(ops.at(-1)[1], "/api/accounts/me/transfers");
           assert.ok(ops.at(-1)[2].reference);
           assert.deepEqual(ops.at(-1)[2].recipient, { type: "PHONE", value: "00900000002" });

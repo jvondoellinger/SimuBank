@@ -1,7 +1,7 @@
-import { api, ApiError, currentSessions, errorMessage, logout, paths } from "./api.js?v=4";
-import { wirePublicScreen } from "./public-auth.js?v=4";
-import { wireScreen } from "./screens-live.js?v=4";
-import { confirm, esc, noticeMessage, query, secondaryStyle } from "./ui.js?v=4";
+import { api, ApiError, currentSessions, errorMessage, logout, paths } from "./api.js?v=5";
+import { wirePublicScreen } from "./public-auth.js?v=5";
+import { wireScreen } from "./screens-live.js?v=5";
+import { confirm, esc, noticeMessage, query, secondaryStyle } from "./ui.js?v=5";
 
 const viewport = document.querySelector("#stitch-screen");
 const loading = document.querySelector("#route-loading");
@@ -107,14 +107,21 @@ async function display() {
   const raw = location.hash.slice(1);
   const authenticated = session;
   const wanted = aliases[raw] ?? (views.has(raw) ? raw : "inicio");
+  const initial = !viewport.firstElementChild;
+  loading.toggleAttribute("data-initial", initial);
+  loading.removeAttribute("data-slow");
+  loading.hidden = !initial;
+  viewport.setAttribute("aria-busy", "true");
+  const label = query(loading, "[data-loading-label]");
+  label.textContent = "Carregando…";
   const delayed = setTimeout(() => {
-    loading.hidden = false;
-    viewport.setAttribute("aria-busy", "true");
-  }, 140);
+    if (!signal.aborted) loading.hidden = false;
+  }, 200);
   const slow = setTimeout(() => {
-    query(loading, "[data-loading-label]").textContent = "A tela ainda está carregando…";
-  }, 1800);
-  query(loading, "[data-loading-label]").textContent = "Carregando tela…";
+    if (signal.aborted) return;
+    loading.setAttribute("data-slow", "");
+    label.textContent = "A conexão está demorando um pouco mais.";
+  }, 4000);
 
   try {
     let page;
@@ -220,6 +227,7 @@ window.addEventListener("pageshow", (event) => {
 
 applyTheme();
 loading.hidden = false;
+viewport.setAttribute("aria-busy", "true");
 query(loading, "[data-loading-label]").textContent = "Verificando sessão…";
 void (async () => {
   try {

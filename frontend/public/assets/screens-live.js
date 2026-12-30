@@ -1,12 +1,12 @@
-import { amountInCents, api, recipientKey, idempotencyKey, errorMessage, paths, post } from "./api.js?v=4";
+import { amountInCents, api, recipientKey, idempotencyKey, errorMessage, paths, post } from "./api.js?v=5";
 import {
   all, amount, bindCopy, bindRecipientFields, recipientFields, fieldStyle, muted, primaryStyle, bindBalance, bindForm, brl, buttonNamed, confirm, dateTime, dialog, esc, feedback,
   field, noticeMessage, query, secondaryStyle, setText, submitButton, unavailable,
-} from "./ui.js?v=4";
+} from "./ui.js?v=5";
 import {
   drawEntries, drawSchedules, fillSection, hasMethods, inspectEntry, rowNotice,
   paymentStatus, startOperation, wireStatements,
-} from "./transactions.js?v=4";
+} from "./transactions.js?v=5";
 
 const inputForm = "flex flex-col gap-gutter-md";
 
@@ -31,7 +31,6 @@ function cleanSamples(root, context) {
   const shortName = name.split(/\s+/)[0];
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   leafText(root, "span", /^Jorge$/, shortName);
-  leafText(root, "span", /^Estilo Jorge$/, "Banco simulado");
   leafText(root, "span,p,h1", /^Jorge Oliveira$/, name);
   leafText(root, "span,p,h1", /^Olá, Jorge!?$/, "Olá, " + shortName);
   leafText(root, "span", /^JO$/, initials);
@@ -180,9 +179,9 @@ function wirePix(root, context) {
         "Transferir " + brl(result.amount) + " do seu saldo para " + result.recipient.value + "?",
         "Transferir", () => post(paths.transfers, { ...result, reference: keyFor(result) }),
         () => {
-          noticeMessage("Transferência concluída.");
           keyFor = idempotencyKey();
           form.reset();
+          queueMicrotask(() => setText(query(form, "[data-feedback]"), "Transferência concluída."));
           void refreshBalance();
         });
     });

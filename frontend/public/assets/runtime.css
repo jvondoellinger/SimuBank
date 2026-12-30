@@ -51,33 +51,83 @@
 #stitch-screen {
   display: contents;
 }
-#route-loading,
+#route-loading {
+  position: fixed;
+  inset: 0 0 auto;
+  pointer-events: none;
+  z-index: 100;
+}
+#route-loading[data-initial] {
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 20px;
+  background: #faf8ff;
+}
+.dark #route-loading[data-initial] { background: #10131b; }
+.loading-brand {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.loading-brand img { border-radius: 14px; }
+.loading-track {
+  height: 3px;
+  width: 100%;
+  overflow: hidden;
+  background: #ed772630;
+}
+[data-initial] .loading-track {
+  width: 184px;
+  border-radius: 4px;
+}
+.loading-track::before {
+  content: "";
+  display: block;
+  width: 45%;
+  height: 100%;
+  border-radius: inherit;
+  background: #f47824;
+  animation: route-progress 1.25s ease-in-out infinite;
+}
+@keyframes route-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(225%); }
+}
+#route-loading:not([data-initial]) .loading-brand { display: none; }
+[data-loading-label] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#route-loading[data-initial][data-slow] [data-loading-label] {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+  font-size: 14px;
+}
 #operation-status {
   position: fixed;
   z-index: 100;
-  padding: 16px;
-  border: 1px solid #e2bfb0;
-  border-radius: 12px;
-  background: #faf8ff;
-  color: #191b22;
-  box-shadow: 0 8px 24px #12131a22;
-}
-.dark #route-loading,
-.dark #operation-status {
-  border-color: #45464d;
-  background: #1d1f26;
-  color: #e2e2ea;
-}
-#route-loading {
-  top: 16px;
-  right: 16px;
-  width: min(290px, calc(100% - 32px));
-}
-#operation-status {
-  right: 16px;
-  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(24px + env(safe-area-inset-bottom));
   width: max-content;
   max-width: min(424px, calc(100% - 32px));
+  padding: 10px 18px;
+  border-radius: 20px;
+  text-align: center;
+  background: #232530;
+  color: #faf8ff;
+  pointer-events: none;
+}
+.dark #operation-status {
+  background: #f3f2fb;
+  color: #191b22;
 }
 .stitch-skeleton {
   height: 12px;
@@ -106,12 +156,18 @@
   to { transform: rotate(360deg); }
 }
 @media (max-width: 767px) {
-  #operation-status { bottom: 84px; }
+  #operation-status { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .stitch-skeleton, .stitch-spinner { animation: none; }
+  .stitch-skeleton, .stitch-spinner, .loading-track::before { animation: none; }
+  .loading-track::before { width: 100%; }
 }
 .simubank-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  overscroll-behavior: contain;
   color: inherit;
   width: min(calc(100% - 32px), 480px);
   max-height: calc(100svh - 32px);

@@ -1,8 +1,8 @@
-import { amountInCents, api, recipientKey, errorMessage, idempotencyKey, paths, post } from "./api.js?v=4";
+import { amountInCents, api, recipientKey, errorMessage, idempotencyKey, paths, post } from "./api.js?v=5";
 import {
   all, amount, bindCopy, bindForm, bindRecipientFields, recipientFields, brl, confirm, dateTime, dialog, esc, feedback, field, fieldStyle,
   icon, muted, noticeMessage, primaryStyle, query, secondaryStyle, setText, submitButton,
-} from "./ui.js?v=4";
+} from "./ui.js?v=5";
 
 const methods = {
   PIX: "Pix", BOLETO: "Boleto", CREDIT_CARD: "Cartão de crédito", DEBIT_CARD: "Cartão de débito",
@@ -188,23 +188,46 @@ export function paymentStatus(payment, refreshView, peer = false) {
       ${expired ? "<p>Código expirado. Aguarde a atualização do pagamento.</p>" : ""}
       ${pix ? pixMarkup(current) : ""}
       ${waiting && !expired ? checkoutMarkup(current) : ""}
-      ${cancelable ? `<button type="button" class="${secondaryStyle}" data-cancel-pix>Cancelar Pix</button>` : ""}
+      ${cancelable ? `<button type="button" class="${secondaryStyle}" data-cancel-pix>Cancelar Pix</button>
+        <div hidden data-cancel-review>
+          <p>Cancelar esta cobrança Pix?</p>
+          <div class="bank-actions">
+            <button type="button" class="${secondaryStyle}" data-keep-pix>Manter Pix</button>
+            <button type="button" class="${primaryStyle}" data-confirm-cancel>Confirmar cancelamento</button>
+          </div>
+        </div>` : ""}
     </div>`;
     if (markup !== previous) {
       body.innerHTML = markup;
       previous = markup;
       if (pix) bindCopy(body, current.copyPaste);
-      const cancel = query(body, "[data-cancel-pix]");
+      const request = query(body, "[data-cancel-pix]");
+      const review = query(body, "[data-cancel-review]");
+      const keep = query(body, "[data-keep-pix]");
+      const cancel = query(body, "[data-confirm-cancel]");
+      if (request) {
+        request.onclick = () => {
+          request.hidden = true;
+          review.hidden = false;
+          keep.focus();
+        };
+        keep.onclick = () => {
+          review.hidden = true;
+          request.hidden = false;
+          request.focus();
+        };
+      }
       if (cancel) cancel.onclick = async () => {
-        if (!window.confirm("Cancelar esta cobrança Pix?")) return;
         stop();
         generation++;
+        keep.disabled = true;
         cancel.disabled = true;
         const update = query(form, "button");
         update.disabled = true;
         try {
           draw(await api(paths.pix + "/" + id, { method: "DELETE" }));
         } catch (error) {
+          keep.disabled = false;
           cancel.disabled = false;
           setText(query(form, "[data-feedback]"), errorMessage(error));
           draw(current);

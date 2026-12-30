@@ -1,4 +1,4 @@
-import { errorMessage } from "./api.js?v=4";
+import { errorMessage } from "./api.js?v=5";
 
 const replacements = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
