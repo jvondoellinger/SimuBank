@@ -14,6 +14,7 @@ final class CreateScheduleMapper {
 			request.idempotencyKey(),
 			request.method(),
 			request.destinationAccount(),
+			request.recipient(),
 			request.amount(),
 			request.description(),
 			request.dueAt()

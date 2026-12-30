@@ -389,6 +389,68 @@ class UsersFeaturesIT {
 		assertEquals(status == 202 ? 1000L : 2000L, balance(receiver));
 	}
 
+	@Test
+	void pixByPhoneResolvesOnlyAnotherActiveAccount() throws Exception {
+		UUID sender = UUID.randomUUID(), receiver = UUID.randomUUID();
+		pixAccount(sender, "phone-sender@example.com");
+		pixAccount(receiver, "phone-receiver@example.com");
+		stubPix();
+		String cookie = loginCookies("phone-sender@example.com").getFirst();
+		String receiverCookie = loginCookies("phone-receiver@example.com").getFirst();
+		String phone = simulatedPhone(receiverCookie);
+		assertTrue(phone.matches("009[0-9]{8}"));
+		for (String invalid : List.of(simulatedPhone(cookie), "11912345678", "invalid")) {
+			pixToPhone(cookie, UUID.randomUUID(), invalid).expectStatus().isBadRequest();
+		}
+
+		UUID id = UUID.randomUUID();
+		pixToPhone(cookie, id, phone).expectStatus().isAccepted();
+		awaitPix(id, cookie);
+		pixSuccess(id, 1000, "evt_" + id).expectStatus().isNoContent();
+		assertEquals(1000L, balance(receiver));
+		assertEquals(0L, balance(sender));
+	}
+
+	private String simulatedPhone(String cookie) {
+		var response = http.get()
+			.uri("/api/accounts/me")
+			.cookie("__Host-simubank-access", cookie)
+			.exchange()
+			.expectStatus()
+			.isOk()
+			.expectBody()
+			.returnResult();
+
+		return tools.jackson.databind.json.JsonMapper.builder()
+			.build()
+			.readTree(response.getResponseBody())
+			.path("simulatedPhone")
+			.asText();
+	}
+
+	private WebTestClient.ResponseSpec pixToPhone(String cookie, UUID id, String phone) {
+		return http.post()
+			.uri("/api/payments/pix")
+			.cookie("__Host-simubank-access", cookie)
+			.header("Origin", "https://test.example")
+			.bodyValue(
+				Map.of(
+					"idempotencyKey",
+					id,
+					"amount",
+					1000,
+					"recipient",
+					Map.of(
+						"type",
+						"PHONE",
+						"value",
+						phone
+					)
+				)
+			)
+			.exchange();
+	}
+
 	private UUID pixAccount(UUID user, String email) throws Exception {
 		createActiveUser(user, email);
 		UUID account = UUID.randomUUID();
@@ -1098,8 +1160,13 @@ class UsersFeaturesIT {
 			id,
 			"method",
 			"INTERNAL_TRANSFER",
-			"destinationAccount",
-			destination,
+			"recipient",
+			Map.of(
+				"type",
+				"CPF",
+				"value",
+				"935.411.347-80"
+			),
 			"amount",
 			700,
 			"description",
@@ -1203,6 +1270,32 @@ class UsersFeaturesIT {
 			.expectBody()
 			.jsonPath("$.items[0].direction")
 			.isEqualTo("IN");
+		Map<String, String> emailKey = Map.of(
+			"type",
+			"EMAIL",
+			"value",
+			receiverEmail.toUpperCase(java.util.Locale.ROOT)
+		);
+		http.post()
+			.uri("/api/accounts/me/transfers")
+			.cookie("__Host-simubank-access", senderCookie)
+			.header("Origin", "https://test.example")
+			.bodyValue(
+				Map.of(
+					"recipient",
+					emailKey,
+					"reference",
+					UUID.randomUUID(),
+					"amount",
+					50
+				)
+			)
+			.exchange()
+			.expectStatus()
+			.isOk();
+		assertEquals(750L, balance(receiver));
+		assertEquals(1250L, balance(sender));
+
 		UUID canceled = UUID.randomUUID();
 		http.post()
 			.uri(route)

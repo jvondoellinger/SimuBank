@@ -1,4 +1,4 @@
-import { errorMessage } from "./api.js?v=3";
+import { errorMessage } from "./api.js?v=4";
 
 const replacements = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -166,4 +166,38 @@ export function bindCopy(root, value) {
       setText(message, "Selecione e copie o texto acima.");
     }
   };
+}
+
+export function recipientFields() {
+  return `<div class="flex flex-col gap-gutter-sm">
+    <label class="flex flex-col gap-gutter-xs font-label text-label-md">Identificar destinatário por
+      <select name="recipientType" class="${fieldStyle}">
+        <option value="CPF">CPF</option>
+        <option value="EMAIL">E-mail</option>
+        <option value="PHONE">Telefone simulado</option>
+      </select>
+    </label>
+    ${field("Destinatário", "destination", "text", 'autocomplete="off" autocapitalize="none" spellcheck="false"')}
+  </div>`;
+}
+
+export function bindRecipientFields(form) {
+  const { recipientType, destination } = form.elements;
+  const formats = {
+    CPF: ["000.000.000-00", "numeric", 14],
+    EMAIL: ["nome@exemplo.com", "email", 254],
+    PHONE: ["(00) 90000-0000", "tel", 15],
+  };
+  function configure() {
+    const [example, mode, length] = formats[recipientType.value];
+    destination.value = "";
+    destination.type = mode === "numeric" ? "text" : mode;
+    destination.inputMode = mode;
+    destination.placeholder = example;
+    destination.maxLength = length;
+    setText(query(form, "[data-feedback]"), "");
+  }
+  recipientType.onchange = configure;
+  form.onreset = () => queueMicrotask(configure);
+  configure();
 }

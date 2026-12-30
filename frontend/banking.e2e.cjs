@@ -55,7 +55,7 @@ const own = "00000000-1111-4222-8333-000000000000",
           const fixtures = {
             "/api/authentication/sessions": [{ current: true }],
             "/api/clients/me": { fullName: "Pessoa Teste" },
-            "/api/accounts/me": { id: own, available: 5000, balance: 5000, reserved: 0 },
+            "/api/accounts/me": { id: own, simulatedPhone: "00900000001", available: 5000, balance: 5000, reserved: 0 },
             "/api/payments/methods": { PIX: enabled, CARD: true, BOLETO: true },
             "/api/accounts/me/scheduled-payments": [
               {
@@ -114,17 +114,17 @@ const own = "00000000-1111-4222-8333-000000000000",
         try {
           await go("inicio");
           await click("[data-copy]");
-          assert.equal(await page.evaluate(() => window.copied), own);
+          assert.equal(await page.evaluate(() => window.copied), "00900000001");
 
           await btn("Agendar");
           await page.selectOption("dialog select", "INTERNAL_TRANSFER");
-          await fill("destination", dest);
+          await fill("destination", "935.411.347-80");
           await fill("amount", "12,30");
           await fill("description", "teste");
           await fill("dueAt", new Date(Date.now() + 172800000).toISOString().slice(0, 16));
           await btn("Confirmar agendamento");
           await page.waitForSelector("dialog", { state: "detached" });
-          assert.equal(ops.at(-1)[2].destinationAccount, dest);
+          assert.deepEqual(ops.at(-1)[2].recipient, { type: "CPF", value: "93541134780" });
           await btn("Continuar pagamento");
           await btn("Fechar");
           await click('a[href="#pix-qr"]');
@@ -134,29 +134,32 @@ const own = "00000000-1111-4222-8333-000000000000",
           await page.waitForSelector(".pix-qr");
           await click("dialog [data-copy]");
           assert.equal(await page.evaluate(() => window.copied), "ABC123");
-          assert.equal(ops.at(-1)[2].destinationAccount, undefined);
+          assert.equal(ops.at(-1)[2].recipient, undefined);
           await btn("Cancelar Pix");
           await page.getByText("Pix • Cancelado").waitFor();
           await btn("Fechar");
           await click("[data-mode=send]");
-          await fill("destination", dest);
+          await page.selectOption("[name=recipientType]", "EMAIL");
+          await fill("destination", "recipient@example.com");
           await fill("amount", "20,30");
           await submit();
           await page.waitForSelector("dialog");
-          assert.equal(ops.at(-1)[2].destinationAccount, dest);
+          assert.deepEqual(ops.at(-1)[2].recipient, { type: "EMAIL", value: "recipient@example.com" });
           assert.equal(ops.at(-1)[2].amount, 2030);
           await btn("Fechar");
           await click("[data-mode=transfer]");
-          await fill("destination", own);
+          await page.selectOption("[name=recipientType]", "PHONE");
+          await fill("destination", "(00) 90000-0001");
           await fill("amount", "5");
           await submit();
           await page.getByText(/outro titular/).waitFor();
-          await fill("destination", dest);
+          await fill("destination", "(00) 90000-0002");
           await submit();
           await click("dialog button[type=submit]");
           await page.waitForSelector("dialog", { state: "detached" });
           assert.equal(ops.at(-1)[1], "/api/accounts/me/transfers");
           assert.ok(ops.at(-1)[2].reference);
+          assert.deepEqual(ops.at(-1)[2].recipient, { type: "PHONE", value: "00900000002" });
           await go("extrato");
           await page
             .getByText(/Pix externo/)

@@ -4,6 +4,7 @@ import com.jvond.simubank.apis.accounts.domain.aggregates.BankAccount;
 import com.jvond.simubank.apis.accounts.domain.ports.AccountRepository;
 import com.jvond.simubank.shared.accounts.AccountLedger.Operation;
 import java.util.List;
+import com.jvond.simubank.apis.accounts.domain.valueobjects.SimulatedPhone;
 import java.util.UUID;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,11 @@ final class R2dbcAccountAdapter implements AccountRepository {
 		this.template = template;
 		this.data = data;
 		this.transfers = transfers;
+	}
+
+	@Override
+	public Mono<UUID> ownerOfPhone(SimulatedPhone phone) {
+		return data.findBySimulatedPhone(phone.value()).map(AccountRow::userId);
 	}
 
 	@Override

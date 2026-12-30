@@ -1,5 +1,5 @@
-import { login, publicPost } from "./api.js?v=3";
-import { all, bindForm, dialog, esc, feedback, field, query, setText, submitButton } from "./ui.js?v=3";
+import { login, publicPost } from "./api.js?v=4";
+import { all, bindForm, dialog, esc, feedback, field, query, setText, submitButton } from "./ui.js?v=4";
 
 const policies = {
   privacidade: ["Política de Privacidade (LGPD — Lei nº 13.709/2018)",

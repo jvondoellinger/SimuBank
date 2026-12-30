@@ -10,6 +10,8 @@ import reactor.core.publisher.Mono;
 
 interface R2dbcClientRepository extends R2dbcRepository<ClientRow, UUID> {
 
+	Mono<ClientRow> findByCpf(String cpf);
+
 	@Query("""
 		SELECT c.id, c.user_id, c.cpf, c.full_name, c.birth_date, a.postal_code, a.street,
 		    a.house_number, a.complement, a.neighborhood, a.city, a.state

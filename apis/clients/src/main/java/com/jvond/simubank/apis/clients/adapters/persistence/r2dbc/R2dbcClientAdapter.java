@@ -4,19 +4,29 @@ import com.jvond.simubank.apis.clients.domain.aggregates.Client;
 import com.jvond.simubank.apis.clients.domain.ports.ClientRepository;
 import com.jvond.simubank.apis.clients.domain.valueobjects.Address;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
+import com.jvond.simubank.shared.identity.CpfOwnerLookup;
+import com.jvond.simubank.apis.clients.domain.valueobjects.Cpf;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 @Component
-final class R2dbcClientAdapter implements ClientRepository {
+final class R2dbcClientAdapter implements ClientRepository, CpfOwnerLookup {
 	private final R2dbcClientRepository data;
 	private final R2dbcEntityTemplate template;
 
 	R2dbcClientAdapter(R2dbcClientRepository data, R2dbcEntityTemplate template) {
 		this.data = data;
 		this.template = template;
+	}
+
+	@Override
+	public Mono<UUID> ownerOfCpf(String cpf) {
+		return Mono.fromCallable(() -> new Cpf(cpf))
+			.onErrorResume(IllegalArgumentException.class, error -> Mono.empty())
+			.flatMap(value -> data.findByCpf(value.value()))
+			.map(ClientRow::userId);
 	}
 
 	@Override

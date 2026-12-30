@@ -140,8 +140,9 @@ export function amountInCents(value) {
 
 const messages = {
   INVALID_SCHEDULE_DATE: "Escolha uma data futura dentro do prazo permitido.",
-  BANK_ACCOUNT_NOT_FOUND: "Conta não encontrada. Confira o ID informado.",
-  INVALID_PIX_DESTINATION: "Confira o ID da conta de destino.",
+  BANK_ACCOUNT_NOT_FOUND: "Conta não encontrada. Confira os dados do destinatário.",
+  INVALID_PIX_DESTINATION: "Confira os dados do destinatário.",
+  INVALID_RECIPIENT: "Confira os dados e escolha uma conta ativa de outro titular.",
   PIX_NOT_CANCELABLE: "O Pix mudou de estado. Atualize a situação.",
   PIX_NOT_FOUND: "Cobrança Pix não encontrada.",
   INVALID_CREDENTIALS: "E-mail ou senha inválidos.",
@@ -182,13 +183,28 @@ export function publicPost(path, body) {
   return request(path, { method: "POST", body });
 }
 
-export function destinationId(value, ownId) {
-  const id = value.trim().toLowerCase();
-  if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/.test(id)) {
-    throw Error("Informe o ID de conta fornecido pelo SimuBank.");
+export function recipientKey(values, account) {
+  const type = values.recipientType;
+  let value = values.destination.trim();
+  if (type === "EMAIL") {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      throw Error("Informe o e-mail cadastrado no SimuBank.");
+    }
+  } else if (type === "CPF") {
+    if (!/^(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/.test(value)) {
+      throw Error("Informe o CPF com 11 dígitos.");
+    }
+    value = value.replace(/[.-]/g, "");
+  } else if (type === "PHONE") {
+    value = value.replace(/[() -]/g, "");
+    if (!/^009\d{8}$/.test(value)) {
+      throw Error("Use o telefone simulado com DDD 00 exibido no painel do destinatário.");
+    }
+    if (value === account.simulatedPhone) {
+      throw Error("Escolha uma conta de outro titular.");
+    }
+  } else {
+    throw Error("Escolha o tipo de identificação.");
   }
-  if (id === ownId.toLowerCase()) {
-    throw Error("Escolha uma conta de outro titular.");
-  }
-  return id;
+  return { type, value };
 }

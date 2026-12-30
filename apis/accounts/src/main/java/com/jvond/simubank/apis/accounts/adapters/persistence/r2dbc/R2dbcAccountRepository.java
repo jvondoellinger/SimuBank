@@ -11,6 +11,8 @@ interface R2dbcAccountRepository extends R2dbcRepository<AccountRow, UUID> {
 
 	Mono<AccountRow> findByUserId(UUID userId);
 
+	Mono<AccountRow> findBySimulatedPhone(String simulatedPhone);
+
 	Mono<Void> deleteByUserId(UUID userId);
 
 	@Modifying

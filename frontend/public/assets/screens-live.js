@@ -1,12 +1,12 @@
-import { amountInCents, api, destinationId, idempotencyKey, errorMessage, paths, post } from "./api.js?v=3";
+import { amountInCents, api, recipientKey, idempotencyKey, errorMessage, paths, post } from "./api.js?v=4";
 import {
-  all, amount, bindCopy, fieldStyle, muted, primaryStyle, bindBalance, bindForm, brl, buttonNamed, confirm, dateTime, dialog, esc, feedback,
+  all, amount, bindCopy, bindRecipientFields, recipientFields, fieldStyle, muted, primaryStyle, bindBalance, bindForm, brl, buttonNamed, confirm, dateTime, dialog, esc, feedback,
   field, noticeMessage, query, secondaryStyle, setText, submitButton, unavailable,
-} from "./ui.js?v=3";
+} from "./ui.js?v=4";
 import {
   drawEntries, drawSchedules, fillSection, hasMethods, inspectEntry, rowNotice,
   paymentStatus, startOperation, wireStatements,
-} from "./transactions.js?v=3";
+} from "./transactions.js?v=4";
 
 const inputForm = "flex flex-col gap-gutter-md";
 
@@ -71,19 +71,19 @@ function showAmounts(root, account, page) {
 }
 
 function accountPanel(panel, account) {
-  if (!account?.id) {
+  if (!account?.simulatedPhone) {
     rowNotice(panel, "A conta ainda não está disponível.");
     return;
   }
   panel.innerHTML = `<h2 class="font-headline text-title-lg">Minha conta</h2>
-    <label class="flex flex-col gap-gutter-xs font-label text-label-md">ID para receber transferências
-      <input readonly data-copy-value class="${fieldStyle} font-mono" value="${esc(account.id)}">
+    <label class="flex flex-col gap-gutter-xs font-label text-label-md">Telefone simulado para receber transferências
+      <input readonly data-copy-value class="${fieldStyle} font-mono" value="${esc(account.simulatedPhone?.replace(/^(..)(.....)(....)$/, "($1) $2-$3"))}">
     </label>
     <div class="flex items-center gap-gutter-sm">
-      <button type="button" class="${secondaryStyle}" data-copy>Copiar ID</button>
+      <button type="button" class="${secondaryStyle}" data-copy>Copiar telefone</button>
       <span data-copy-status role="status"></span>
     </div>`;
-  bindCopy(panel, account.id);
+  bindCopy(panel, account.simulatedPhone);
 }
 
 const modes = {
@@ -145,7 +145,7 @@ function wirePix(root, context) {
     const [, hint, label] = modes[mode];
     content.innerHTML = `<form class="${inputForm}">
       <p class="${muted}">${hint}</p>
-      ${mode === "receive" ? "" : field("ID da conta de destino", "destination", "text", 'autocomplete="off" placeholder="Cole o ID da conta SimuBank"')}
+      ${mode === "receive" ? "" : recipientFields()}
       ${field("Valor (BRL)", "amount", "text", 'inputmode="decimal" placeholder="0,00"')}
       ${internal ? "" : `<label class="flex flex-col gap-gutter-xs">Descrição (opcional)
         <input class="${fieldStyle}" name="description" maxlength="140"></label>`}
@@ -153,11 +153,15 @@ function wirePix(root, context) {
         <button type="reset" class="${secondaryStyle}">Limpar</button></div>${feedback}
     </form>`;
     const form = query(content, "form");
-    form.onreset = () => setText(query(form, "[data-feedback]"), "");
+    if (mode !== "receive") {
+      bindRecipientFields(form);
+    } else {
+      form.onreset = () => setText(query(form, "[data-feedback]"), "");
+    }
     bindForm(form, (values) => {
       const data = { amount: amountInCents(values.amount) };
       if (mode !== "receive") {
-        data.destinationAccount = destinationId(values.destination, context.account.id);
+        data.recipient = recipientKey(values, context.account);
       }
       if (internal) {
         if (data.amount > context.account.available) throw Error("Saldo disponível insuficiente.");
@@ -173,7 +177,7 @@ function wirePix(root, context) {
         return;
       }
       confirm("Confirmar transferência",
-        "Transferir " + brl(result.amount) + " do seu saldo para " + result.destinationAccount + "?",
+        "Transferir " + brl(result.amount) + " do seu saldo para " + result.recipient.value + "?",
         "Transferir", () => post(paths.transfers, { ...result, reference: keyFor(result) }),
         () => {
           noticeMessage("Transferência concluída.");
@@ -288,13 +292,13 @@ function wireDashboard(root, context) {
   };
   for (const button of scheduledLinks) {
     button.disabled = !context.account;
-    button.onclick = () => startOperation({}, true, afterSchedule, context.account.id);
+    button.onclick = () => startOperation({}, true, afterSchedule, context.account);
   }
   for (const button of operationButtons) button.disabled = true;
   void api(paths.methods, { signal: context.signal }).then((available) => {
     if (context.signal.aborted) return;
     for (const button of scheduledLinks) {
-      button.onclick = () => startOperation(available, true, afterSchedule, context.account.id);
+      button.onclick = () => startOperation(available, true, afterSchedule, context.account);
     }
     for (const button of operationButtons) {
       if (!context.account || !hasMethods(available)) {

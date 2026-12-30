@@ -3,11 +3,14 @@ package com.jvond.simubank.apis.accounts.domain.ports;
 import com.jvond.simubank.apis.accounts.domain.aggregates.BankAccount;
 import com.jvond.simubank.shared.accounts.AccountLedger.Operation;
 import reactor.core.publisher.Mono;
+import com.jvond.simubank.apis.accounts.domain.valueobjects.SimulatedPhone;
 import java.util.UUID;
 import java.util.List;
 
 public interface AccountRepository {
 	Mono<UUID> ownerOf(UUID accountId);
+
+	Mono<UUID> ownerOfPhone(SimulatedPhone phone);
 
 	Mono<Void> create(UUID userId, UUID clientId);
 

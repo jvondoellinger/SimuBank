@@ -15,6 +15,7 @@ final class GetAccountMapper {
 	static GetAccountResponse toResponse(BankAccount result) {
 		return new GetAccountResponse(
 			result.id(),
+			result.simulatedPhone().value(),
 			result.balance(),
 			result.reserved(),
 			result.available(),

@@ -1,7 +1,7 @@
-import { api, ApiError, currentSessions, errorMessage, logout, paths } from "./api.js?v=3";
-import { wirePublicScreen } from "./public-auth.js?v=3";
-import { wireScreen } from "./screens-live.js?v=3";
-import { confirm, esc, noticeMessage, query, secondaryStyle } from "./ui.js?v=3";
+import { api, ApiError, currentSessions, errorMessage, logout, paths } from "./api.js?v=4";
+import { wirePublicScreen } from "./public-auth.js?v=4";
+import { wireScreen } from "./screens-live.js?v=4";
+import { confirm, esc, noticeMessage, query, secondaryStyle } from "./ui.js?v=4";
 
 const viewport = document.querySelector("#stitch-screen");
 const loading = document.querySelector("#route-loading");

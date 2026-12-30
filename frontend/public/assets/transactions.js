@@ -1,8 +1,8 @@
-import { amountInCents, api, destinationId, errorMessage, idempotencyKey, paths, post } from "./api.js?v=3";
+import { amountInCents, api, recipientKey, errorMessage, idempotencyKey, paths, post } from "./api.js?v=4";
 import {
-  all, amount, bindCopy, bindForm, brl, confirm, dateTime, dialog, esc, feedback, field, fieldStyle,
+  all, amount, bindCopy, bindForm, bindRecipientFields, recipientFields, brl, confirm, dateTime, dialog, esc, feedback, field, fieldStyle,
   icon, muted, noticeMessage, primaryStyle, query, secondaryStyle, setText, submitButton,
-} from "./ui.js?v=3";
+} from "./ui.js?v=4";
 
 const methods = {
   PIX: "Pix", BOLETO: "Boleto", CREDIT_CARD: "Cartão de crédito", DEBIT_CARD: "Cartão de débito",
@@ -409,7 +409,7 @@ function operationForm(available, scheduled, purchase) {
     ${submitButton(scheduled ? "Confirmar agendamento" : purchase ? "Confirmar compra" : "Confirmar depósito")}${feedback}</form>`;
 }
 
-export function startOperation(available, scheduled, refreshView, accountId, purchase = false) {
+export function startOperation(available, scheduled, refreshView, account, purchase = false) {
   const title = scheduled ? "Agendar operação" : purchase ? "Simular compra" : "Depositar";
   const panel = dialog(title, operationForm(available, scheduled, purchase));
   const form = query(panel, "form");
@@ -419,7 +419,10 @@ export function startOperation(available, scheduled, refreshView, accountId, pur
     const destination = query(form, "[data-destination]");
     method.onchange = () => {
       destination.hidden = method.value !== "INTERNAL_TRANSFER";
-      destination.innerHTML = destination.hidden ? "" : field("ID da conta de destino", "destination");
+      destination.innerHTML = destination.hidden ? "" : recipientFields();
+      if (!destination.hidden) {
+        bindRecipientFields(form);
+      }
     };
     method.onchange();
   }
@@ -435,7 +438,7 @@ export function startOperation(available, scheduled, refreshView, accountId, pur
       if (!(due > new Date())) throw new Error("Escolha uma data e hora futuras.");
       data.dueAt = due.toISOString();
       if (data.method === "INTERNAL_TRANSFER") {
-        data.destinationAccount = destinationId(values.destination, accountId);
+        data.recipient = recipientKey(values, account);
       }
     } else {
       data.direction = purchase ? "PURCHASE" : "DEPOSIT";

@@ -52,6 +52,14 @@ public final class UserIdentityLookup implements AccountIdentityLookup, Verified
 			.map(user -> new Contact(user.getEmail().value(), user.snapshot().version()));
 	}
 
+	@Override
+	public Mono<UUID> ownerOfVerifiedEmail(String email) {
+		return queries.handle(new FindUserByEmailQuery(email))
+			.onErrorResume(InvalidUserDataException.class, error -> Mono.empty())
+			.filter(User::canAccess)
+			.map(User::getId);
+	}
+
 	private Account account(User user) {
 		return new Account(
 			user.getId(),

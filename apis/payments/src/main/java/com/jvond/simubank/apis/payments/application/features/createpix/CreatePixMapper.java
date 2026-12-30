@@ -14,6 +14,7 @@ final class CreatePixMapper {
 			userId,
 			request.idempotencyKey(),
 			request.destinationAccount(),
+			request.recipient(),
 			request.amount(),
 			request.description()
 		);
