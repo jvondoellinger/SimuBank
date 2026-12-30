@@ -112,6 +112,27 @@ class SpringSecurityRoutesTest {
 	}
 
 	@Test
+	void rejectsUntrustedAndAmbiguousOriginsWithAValidCookie() {
+		for (String origin : List.of("null", "https://untrusted.example", ORIGIN + ".untrusted.example")) {
+			http.put()
+				.uri("/api/users/password")
+				.cookie(ACCESS, "valid")
+				.header("Origin", origin)
+				.exchange()
+				.expectStatus()
+				.isForbidden();
+		}
+		http.put()
+			.uri("/api/users/password")
+			.cookie(ACCESS, "valid")
+			.header("Origin", ORIGIN, "https://untrusted.example")
+			.exchange()
+			.expectStatus()
+			.isForbidden();
+		verifyNoInteractions(authentication);
+	}
+
+	@Test
 	void refreshIsAuthenticatedByItsOwnCookie() {
 		http.post()
 			.uri("/api/authentication/refresh")

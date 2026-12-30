@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
+import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
+import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -69,7 +71,10 @@ class UsersFeaturesIT {
 				new org.springframework.security.web.server.util.matcher.AndServerWebExchangeMatcher(users, featureTest)
 			)
 				.authorizeExchange(spec -> spec.anyExchange().permitAll())
-				.csrf(org.springframework.security.config.web.server.ServerHttpSecurity.CsrfSpec::disable)
+				.csrf(
+					spec -> spec.csrfTokenRepository(new CookieServerCsrfTokenRepository())
+						.csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler())
+				)
 				.httpBasic(org.springframework.security.config.web.server.ServerHttpSecurity.HttpBasicSpec::disable)
 				.formLogin(org.springframework.security.config.web.server.ServerHttpSecurity.FormLoginSpec::disable)
 				.build();
@@ -158,9 +163,12 @@ class UsersFeaturesIT {
 		database.sql("DELETE FROM simubank.users").fetch().rowsUpdated().block();
 		MAIL.purgeEmailFromAllMailboxes();
 		nextMessage = 0;
+		String csrf = UUID.randomUUID().toString();
 		http = WebTestClient.bindToServer()
 			.baseUrl("http://localhost:" + port)
 			.defaultHeader("X-Users-Feature-Test", "true")
+			.defaultCookie("XSRF-TOKEN", csrf)
+			.defaultHeader("X-XSRF-TOKEN", csrf)
 			.responseTimeout(Duration.ofSeconds(20))
 			.build();
 	}
@@ -1933,14 +1941,46 @@ class UsersFeaturesIT {
 			.isAccepted();
 		String code = readCode();
 		var browser = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
-		expectVerificationHtml(browser.get().uri("/users/verify?id={id}&code={code}", id, code).exchange())
+		var form = expectVerificationHtml(browser.get().uri("/users/verify?id={id}&code={code}", id, code).exchange())
 			.expectBody(String.class)
-			.value(body -> assertTrue(body.contains("value=\"" + code + "\"")));
+			.value(body -> assertTrue(body.contains("value=\"" + code + "\"")))
+			.returnResult();
+		String cookieName = "__Host-simubank-csrf";
+		var cookie = form.getResponseCookies().getFirst(cookieName);
+		assertNotNull(cookie);
+		assertTrue(cookie.isHttpOnly());
+		assertTrue(cookie.isSecure());
+		var token = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(form.getResponseBody());
+		assertTrue(token.find());
+		String fields = "userId=" + id + "&code=" + code;
+		String submission = fields + "&_csrf=" + java.net.URLEncoder.encode(token.group(1), StandardCharsets.UTF_8);
+
+		browser.post()
+			.uri("/users/verify")
+			.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+			.bodyValue(submission)
+			.exchange()
+			.expectStatus()
+			.isForbidden();
+
+		for (String suffix : List.of("", "&_csrf=invalid")) {
+			browser.post()
+				.uri("/users/verify")
+				.cookie(cookieName, cookie.getValue())
+				.header("Origin", TEST_ORIGIN)
+				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
+				.bodyValue(fields + suffix)
+				.exchange()
+				.expectStatus()
+				.isForbidden();
+		}
+		assertEquals(UserStatus.PENDING, user(id).getStatus());
 		expectVerificationHtml(
 			browser.post()
 				.uri("/users/verify")
+				.cookie(cookieName, cookie.getValue())
 				.contentType(MediaType.APPLICATION_FORM_URLENCODED)
-				.bodyValue("userId=" + id + "&code=" + code)
+				.bodyValue(submission)
 				.exchange()
 		);
 		assertEquals(UserStatus.ACTIVE, user(id).getStatus());

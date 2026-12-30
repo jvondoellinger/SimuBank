@@ -4,7 +4,9 @@ import com.jvond.simubank.apis.users.application.dispatch.UserCommandDispatcher;
 import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
 import jakarta.validation.Valid;
 import org.springframework.http.*;
+import org.springframework.security.web.server.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.util.HtmlUtils;
 import reactor.core.publisher.Mono;
 import java.util.UUID;
@@ -43,13 +45,25 @@ public final class VerifyEmailEndpoint {
 	}
 
 	@GetMapping(value = "/users/verify", produces = MediaType.TEXT_HTML_VALUE)
-	public ResponseEntity<String> form(@RequestParam(name = "id") UUID userId, @RequestParam String code) {
+	public Mono<ResponseEntity<String>> form(
+		@RequestParam(name = "id") UUID userId,
+		@RequestParam String code,
+		ServerWebExchange exchange
+	) {
 		if (!code.matches("[0-9]{8}")) {
 			throw new InvalidUserDataException("Verification code must contain exactly 8 digits.");
 		}
+
+		Mono<CsrfToken> csrf = exchange.getRequiredAttribute(CsrfToken.class.getName());
+		return csrf.map(token -> verificationForm(userId, code, token));
+	}
+
+	private ResponseEntity<String> verificationForm(UUID userId, String code, CsrfToken token) {
 		String html = "<!doctype html><html lang=\"en-US\"><head><meta charset=\"UTF-8\"><meta name=\"referrer\" content=\"no-referrer\"><title>Verify your email</title></head>"
 			+ "<body><h1>Verify your SimuBank email</h1><form method=\"post\" action=\"/users/verify\">"
 			+ "<input type=\"hidden\" name=\"userId\" value=\"" + HtmlUtils.htmlEscape(userId.toString()) + "\">"
+			+ "<input type=\"hidden\" name=\"" + HtmlUtils.htmlEscape(token.getParameterName())
+			+ "\" value=\"" + HtmlUtils.htmlEscape(token.getToken()) + "\">"
 			+ "<label>Verification code <input name=\"code\" value=\"" + HtmlUtils.htmlEscape(code)
 			+ "\" pattern=\"[0-9]{8}\" maxlength=\"8\" required></label>"
 			+ "<button type=\"submit\">Verify email</button></form></body></html>";
