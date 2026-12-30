@@ -1,5 +1,6 @@
 package com.jvond.simubank.apis.accounts.application;
 
+import com.jvond.simubank.shared.payments.PaymentMethod;
 import com.jvond.simubank.apis.accounts.domain.aggregates.ScheduledPayment;
 import com.jvond.simubank.apis.accounts.domain.aggregates.ScheduledPayment.*;
 import com.jvond.simubank.apis.accounts.domain.ports.ScheduledPaymentRepository;
@@ -38,7 +39,7 @@ public final class ScheduledPaymentService {
         this.horizon=horizon;this.timeout=timeout;this.batch=batch;this.jobs=jobs;
         if(horizon.isNegative()||horizon.isZero()||timeout.isNegative()||timeout.isZero()||batch<1||batch>500)throw new IllegalArgumentException("INVALID_SCHEDULE_CONFIGURATION");
     }
-    public Mono<ScheduledPayment> create(UUID user,UUID id,Method method,UUID destination,long amount,String description,Instant due){
+    public Mono<ScheduledPayment> create(UUID user,UUID id,PaymentMethod method,UUID destination,long amount,String description,Instant due){
         return Mono.defer(()->{
             if(due==null)return Mono.error(new IllegalArgumentException("INVALID_SCHEDULE_DATE"));
             ScheduledPayment candidate=new ScheduledPayment(id,user,method,destination,amount,description,due.truncatedTo(ChronoUnit.MICROS),Status.SCHEDULED,null,-1);
@@ -59,23 +60,26 @@ public final class ScheduledPaymentService {
 
     public Mono<JobQueue.DrainResult> dispatch(){
         return jobs.drain(JobQueue.Kind.SCHEDULED_PAYMENT,batch,schedules::findDue,id ->
-                tx.transactional(schedules.claimDue(id).flatMap(p->events.publish(new ScheduledPaymentDue(UUID.randomUUID(),Instant.now(),p.id(),p.userId(),p.method().name(),p.destinationAccount(),p.amount(),p.description()))
+                tx.transactional(schedules.claimDue(id).flatMap(p->events.publish(new ScheduledPaymentDue(UUID.randomUUID(),Instant.now(),p.id(),p.userId(),p.method(),p.destinationAccount(),p.amount(),p.description()))
                         .thenReturn(true)).defaultIfEmpty(false)));
     }
     @EventListener public void internalTransfer(ScheduledPaymentDue event){
-        if(!Method.INTERNAL_TRANSFER.name().equals(event.method()))return;
+        if (event.method() != PaymentMethod.INTERNAL_TRANSFER) return;
         identities.find(event.userId()).filter(owner->owner.active())
                 .flatMap(owner->accounts.transfer(event.userId(),event.destinationAccount(),event.scheduleId(),event.amount()).thenReturn(true)).defaultIfEmpty(false)
                 .flatMap(success->schedules.complete(event.userId(),event.scheduleId(),success?Status.COMPLETED:Status.FAILED,success?null:"ACCOUNT_INACTIVE",0))
                 .onErrorResume(IllegalArgumentException.class,error->schedules.complete(event.userId(),event.scheduleId(),Status.FAILED,safeCode(error),0)).block(timeout);
     }
     @EventListener public void paymentChanged(PaymentStatusChanged event){
-        Status status=switch(event.status()){
-            case "PENDING"->Status.DISPATCHED;case "REQUIRES_ACTION"->Status.WAITING_ACTION;case "PROCESSING"->Status.PROCESSING;
-            case "SUCCEEDED","REFUNDED","PARTIALLY_REFUNDED","REFUND_PENDING"->Status.COMPLETED;case "FAILED","CANCELED"->Status.FAILED;
-            case "DISPUTED","REVIEW_REQUIRED"->Status.REVIEW_REQUIRED;default->null;
+        Status status = switch (event.status()) {
+            case PENDING -> Status.DISPATCHED;
+            case REQUIRES_ACTION -> Status.WAITING_ACTION;
+            case PROCESSING -> Status.PROCESSING;
+            case SUCCEEDED, REFUNDED, PARTIALLY_REFUNDED, REFUND_PENDING -> Status.COMPLETED;
+            case FAILED, CANCELED -> Status.FAILED;
+            case DISPUTED, REVIEW_REQUIRED -> Status.REVIEW_REQUIRED;
         };
-        if(status!=null)schedules.complete(event.userId(),event.paymentId(),status,null,event.version()).block(timeout);
+        schedules.complete(event.userId(), event.paymentId(), status, null, event.version()).block(timeout);
     }
     @EventListener public void rejected(ScheduledPaymentRejected event){schedules.complete(event.userId(),event.scheduleId(),Status.FAILED,event.reason(),0).block(timeout);}
     @EventListener public void deleted(UserDeleted event){schedules.deleteByUser(event.userId()).block(timeout);}

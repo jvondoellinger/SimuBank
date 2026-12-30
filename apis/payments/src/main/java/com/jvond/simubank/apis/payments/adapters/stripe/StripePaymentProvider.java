@@ -1,5 +1,8 @@
 package com.jvond.simubank.apis.payments.adapters.stripe;
 
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
+import com.jvond.simubank.shared.payments.PaymentMethod;
+
 import static com.jvond.simubank.apis.payments.adapters.stripe.StripeSandboxGateway.requireSandbox;
 import static com.jvond.simubank.apis.payments.adapters.stripe.StripeSandboxGateway.text;
 
@@ -23,7 +26,7 @@ public final class StripePaymentProvider implements PaymentProvider {
     }
 
     @Override
-    public Mono<String> resolveActualMethod(String intentId) {
+    public Mono<ActualPaymentMethod> resolveActualMethod(String intentId) {
         if (!gateway.configured() || intentId == null || !intentId.startsWith("pi_")) {
             return Mono.error(new IllegalStateException("STRIPE_INTENT_REQUIRED"));
         }
@@ -33,23 +36,23 @@ public final class StripePaymentProvider implements PaymentProvider {
                 .map(json -> actualMethod(json.path("latest_charge").path("payment_method_details")));
     }
 
-    private String actualMethod(JsonNode details) {
+    private ActualPaymentMethod actualMethod(JsonNode details) {
         String type = text(details, "type");
         if (type == null) {
             throw new IllegalStateException("STRIPE_PAYMENT_METHOD_UNAVAILABLE");
         }
         String wallet = text(details.path("card").path("wallet"), "type");
         if (wallet != null) {
-            return wallet.toUpperCase(Locale.ROOT);
+            return new ActualPaymentMethod(wallet.toUpperCase(Locale.ROOT));
         }
         String funding = text(details.path("card"), "funding");
         if ("card".equals(type) && "debit".equals(funding)) {
-            return Payment.Method.DEBIT_CARD.name();
+            return ActualPaymentMethod.of(PaymentMethod.DEBIT_CARD);
         }
         if ("card".equals(type) && "credit".equals(funding)) {
-            return Payment.Method.CREDIT_CARD.name();
+            return ActualPaymentMethod.of(PaymentMethod.CREDIT_CARD);
         }
-        return type.toUpperCase(Locale.ROOT);
+        return new ActualPaymentMethod(type.toUpperCase(Locale.ROOT));
     }
 
     @Override

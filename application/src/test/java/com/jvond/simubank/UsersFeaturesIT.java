@@ -313,7 +313,7 @@ class UsersFeaturesIT {
             if(Boolean.TRUE.equals(ledger.hasAccount(sender).block())&&Boolean.TRUE.equals(ledger.hasAccount(receiver).block()))break;
             Thread.sleep(200);
         }
-        ledger.apply(sender,UUID.randomUUID(),com.jvond.simubank.shared.accounts.AccountLedger.Operation.DEPOSIT,new com.jvond.simubank.shared.money.Money(2000,"BRL")).block();
+        ledger.apply(sender,UUID.randomUUID(),com.jvond.simubank.shared.accounts.AccountLedger.Operation.DEPOSIT,com.jvond.simubank.shared.money.Money.brl(2000)).block();
         UUID destination=database.sql("SELECT id FROM simubank.bank_accounts WHERE user_id=:user").bind("user",receiver).map((r,m)->r.get("id",UUID.class)).one().block();
         UUID id=UUID.randomUUID();String route="/api/accounts/me/scheduled-payments";
         Map<String,Object> body=Map.of("idempotencyKey",id,"method","INTERNAL_TRANSFER","destinationAccount",destination,"amount",700,"description","Scheduled transfer","dueAt",Instant.now().plusSeconds(3).toString());
@@ -377,7 +377,7 @@ class UsersFeaturesIT {
         http.post().uri("/api/clients").cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
                 .bodyValue(Map.of("cpf","39053344705","fullName","Scheduled Pix Client","birthDate","1990-01-01","address",address)).exchange().expectStatus().isCreated();
         for(int i=0;i<35;i++){if(Boolean.TRUE.equals(ledger.hasAccount(owner).block()))break;Thread.sleep(200);}
-        ledger.apply(owner,UUID.randomUUID(),com.jvond.simubank.shared.accounts.AccountLedger.Operation.DEPOSIT,new com.jvond.simubank.shared.money.Money(2000,"BRL")).block();
+        ledger.apply(owner,UUID.randomUUID(),com.jvond.simubank.shared.accounts.AccountLedger.Operation.DEPOSIT,com.jvond.simubank.shared.money.Money.brl(2000)).block();
         UUID id=UUID.randomUUID();String route="/api/accounts/me/scheduled-payments";
         http.post().uri(route).cookie("__Host-simubank-access",cookie).header("Origin","https://test.example")
                 .bodyValue(Map.of("idempotencyKey",id,"method","PIX","amount",1000,"description","Scheduled Pix sandbox","dueAt",Instant.now().plusSeconds(2).toString())).exchange().expectStatus().isCreated();

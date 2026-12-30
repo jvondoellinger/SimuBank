@@ -45,7 +45,7 @@ class PaymentStrategiesTest {
             new PixStrategy(checkout, true));
     private final PaymentStrategies strategies = new PaymentStrategies(implementations);
     private final UUID id = UUID.randomUUID();
-    private final Money amount = new Money(456, "BRL");
+    private final Money amount = Money.brl(456);
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @Captor

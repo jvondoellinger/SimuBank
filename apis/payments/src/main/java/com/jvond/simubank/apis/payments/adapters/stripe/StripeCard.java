@@ -39,7 +39,7 @@ final class StripeCard {
     Mono<ProviderResult> start(PaymentIntent intent, String approvedCard) {
         var form = new LinkedMultiValueMap<String, String>();
         form.add("amount", Long.toString(intent.amount().minorUnits()));
-        form.add("currency", intent.amount().currency().toLowerCase(Locale.ROOT));
+        form.add("currency", intent.amount().currency().getCurrencyCode().toLowerCase(Locale.ROOT));
         form.add("allowed_payment_method_types[]", "card");
         form.add("confirm", "true");
         form.add("payment_method", intent.expectedSuccess() ? approvedCard : declinedCard);

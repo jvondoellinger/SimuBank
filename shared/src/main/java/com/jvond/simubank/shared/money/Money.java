@@ -5,19 +5,27 @@ import java.math.RoundingMode;
 import java.util.Currency;
 import java.util.Objects;
 
-/** Exact monetary value expressed in the currency's minor units. */
-public record Money(long minorUnits, String currency) {
+/**
+ * <p><strong>en-US:</strong> Exact amount in the currency's minor units.</p>
+ * <p><strong>pt-BR:</strong> Valor exato em unidades menores da moeda.</p>
+ */
+public record Money(long minorUnits, Currency currency) {
+    public static final Currency BRL = Currency.getInstance("BRL");
+
+    public static Money brl(long cents) {
+        return new Money(cents, BRL);
+    }
+
     public Money {
         Objects.requireNonNull(currency, "Currency is required.");
-        Currency unit = Currency.getInstance(currency);
-        if (unit.getDefaultFractionDigits() < 0) {
+        if (currency.getDefaultFractionDigits() < 0) {
             throw new IllegalArgumentException("Currency requires a defined minor unit.");
         }
     }
 
-    public static Money fromMajorUnits(BigDecimal amount, String currency) {
+    public static Money fromMajorUnits(BigDecimal amount, Currency currency) {
         Objects.requireNonNull(amount, "Amount is required.");
-        int fractionDigits = Currency.getInstance(currency).getDefaultFractionDigits();
+        int fractionDigits = currency.getDefaultFractionDigits();
         if (fractionDigits < 0) {
             throw new IllegalArgumentException("Currency requires a defined minor unit.");
         }
@@ -26,7 +34,7 @@ public record Money(long minorUnits, String currency) {
     }
 
     public BigDecimal majorUnits() {
-        return BigDecimal.valueOf(minorUnits, Currency.getInstance(currency).getDefaultFractionDigits());
+        return BigDecimal.valueOf(minorUnits, currency.getDefaultFractionDigits());
     }
 
     public Money plus(Money other) {

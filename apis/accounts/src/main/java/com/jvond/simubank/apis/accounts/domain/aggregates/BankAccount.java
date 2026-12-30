@@ -10,7 +10,7 @@ public record BankAccount(UUID id, UUID userId, long balance, long reserved) {
     }
     public long available() {return balance-reserved;}
     public BankAccount apply(Operation operation,Money amount) {
-        if (!"BRL".equals(amount.currency())) throw new IllegalArgumentException("INVALID_ACCOUNT_CURRENCY");
+        if (!Money.BRL.equals(amount.currency())) throw new IllegalArgumentException("INVALID_ACCOUNT_CURRENCY");
         long value=amount.requirePositive().minorUnits();
         return switch(operation) {
             case RESERVE -> {requireAvailable(value);yield new BankAccount(id,userId,balance,Math.addExact(reserved,value));}

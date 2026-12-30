@@ -48,7 +48,7 @@ final class StripeCheckout {
         form.add("integration_identifier", "simubank-checkout-vznqkhxu");
         form.add("metadata[simubank_payment_id]", id);
         form.add("payment_intent_data[metadata][simubank_payment_id]", id);
-        form.add("line_items[0][price_data][currency]", intent.amount().currency().toLowerCase(Locale.ROOT));
+        form.add("line_items[0][price_data][currency]", intent.amount().currency().getCurrencyCode().toLowerCase(Locale.ROOT));
         form.add("line_items[0][price_data][unit_amount]", Long.toString(intent.amount().minorUnits()));
         form.add("line_items[0][price_data][product_data][name]", "SimuBank sandbox transaction");
         form.add("line_items[0][quantity]", "1");

@@ -108,6 +108,14 @@ See [SendPulse configuration and behavior](sendpulse.md) for required environmen
 
 `shared.passwords.PasswordHasher` provides reactive hashing and verification through the `Argon2idPasswordHasher` adapter, a per-hash salt, and an environment-only pepper. `PasswordHashingProperties` centralizes costs and execution limits. See [Argon2id password hashing](password-hashing.md) for configuration, format, and secret lifecycle.
 
+## Currency and payment types
+
+`Money` stores minor units and a `java.util.Currency`. For SimuBank amounts in cents, use `Money.brl(1250)`. Pass `Money.BRL` to HTTP responses. JSON still exposes `"currency":"BRL"`. The Stripe adapter sends the lowercase currency code, and inbound events convert their code to a `Currency` before comparison.
+
+`shared.payments` defines the value contracts used by schedules, payments, and statements. `PaymentMethod` includes `INTERNAL_TRANSFER`. `PaymentDirection` represents the direction of the entry. `PaymentStatus` identifies the state reported in events and history. Text columns and v1 events retain enum names. When adding a method or status to the payment domain, also update the shared contract and schedule mapping. `PaymentContractMappingTest` checks coverage.
+
+`ActualPaymentMethod` holds the method code confirmed by the provider. Dynamic Checkout may return a code outside the set of requestable methods. Adapters convert this value to text when persisting, publishing an event, or generating an HTTP response, preserving `null` until confirmation.
+
 ## Build
 
 From the root, `./mvnw clean verify`, or `.\mvnw.cmd clean verify` on Windows, compiles and verifies modules in dependency order. The project requires Java 21.

@@ -1,5 +1,7 @@
 package com.jvond.simubank.apis.statements.domain.ports;
 
+import com.jvond.simubank.apis.statements.domain.StatementEntry.Category;
+import com.jvond.simubank.shared.payments.PaymentStatus;
 import com.jvond.simubank.apis.statements.domain.StatementEntry;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -11,5 +13,5 @@ public interface StatementRepository {
     Mono<Long> count(UUID userId);
     Mono<Void> remove(UUID userId);
     Flux<Transition> history(UUID userId,UUID reference);
-    record Transition(String category,long version,String status,long refundedAmount,java.time.Instant occurredAt){}
+    record Transition(Category category,long version,PaymentStatus status,long refundedAmount,java.time.Instant occurredAt){}
 }

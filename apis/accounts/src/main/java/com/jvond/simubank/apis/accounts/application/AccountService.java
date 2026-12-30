@@ -61,7 +61,7 @@ public final class AccountService implements AccountLedger {
 
     public Mono<UUID> transfer(UUID userId,UUID destination,UUID reference,long minorUnits){
         if(reference==null||destination==null)return Mono.error(new IllegalArgumentException("INVALID_TRANSFER"));
-        Money amount=new Money(minorUnits,"BRL").requirePositive();
+        Money amount=Money.brl(minorUnits).requirePositive();
         return tx.transactional(accounts.lockTransfer(userId,destination).flatMap(locked->{
             var source=locked.stream().filter(a->a.userId().equals(userId)).findFirst().orElseThrow(()->new IllegalArgumentException("BANK_ACCOUNT_NOT_FOUND"));
             var receiver=locked.stream().filter(a->a.id().equals(destination)).findFirst().orElseThrow(()->new IllegalArgumentException("DESTINATION_NOT_FOUND"));
