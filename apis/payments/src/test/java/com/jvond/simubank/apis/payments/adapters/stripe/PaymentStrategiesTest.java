@@ -1,8 +1,5 @@
 package com.jvond.simubank.apis.payments.adapters.stripe;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment.Method;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment.Status;
 import com.jvond.simubank.apis.payments.domain.ports.PaymentStrategy;
@@ -14,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -21,12 +19,13 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.test.context.support.TestPropertySourceUtils;
 import org.springframework.util.MultiValueMap;
 import reactor.core.publisher.Mono;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import tools.jackson.databind.json.JsonMapper;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,7 +45,7 @@ class PaymentStrategiesTest {
 		new GooglePayStrategy(checkout, true),
 		new DynamicCheckoutStrategy(checkout, true),
 		new BoletoStrategy(checkout, true),
-		new PixStrategy(checkout, true)
+		new PixStrategy(checkout, new StripePix(gateway), true)
 	);
 	private final PaymentStrategies strategies = new PaymentStrategies(implementations);
 	private final UUID id = UUID.randomUUID();
@@ -85,7 +84,7 @@ class PaymentStrategiesTest {
 	void availabilityRequiresBothProviderAndMethodConfiguration() {
 		when(gateway.configured()).thenReturn(true);
 		assertTrue(strategies.enabled(Method.PIX));
-		assertFalse(new PixStrategy(checkout, false).enabled());
+		assertFalse(new PixStrategy(checkout, new StripePix(gateway), false).enabled());
 		assertFalse(new DebitCardStrategy(card, false, "pm_card_debit").enabled());
 	}
 
@@ -124,6 +123,38 @@ class PaymentStrategiesTest {
 		assertEquals(id.toString(), fields.getFirst("payment_intent_data[metadata][simubank_payment_id]"));
 		assertEquals("brl", fields.getFirst("line_items[0][price_data][currency]"));
 		assertEquals("456", fields.getFirst("line_items[0][price_data][unit_amount]"));
+	}
+
+	@Test
+	void peerPixRequestsShareableInstructionsWithoutCreatingACheckoutSession() {
+		var response = mapper.readTree("""
+			{"livemode":false,"id":"pi_peer","amount":456,"currency":"brl","status":"requires_action",
+			 "metadata":{"simubank_payment_id":"%s"},"next_action":{"pix_display_qr_code":{
+			 "data":"pix-payload","image_url_png":"https://example.com/pix.png","expires_at":2000000000}}}
+			""".formatted(id));
+		when(gateway.post(eq("/payment_intents"), eq(id.toString()), any())).thenReturn(Mono.just(response));
+		var result = strategies.start(
+			new PaymentIntent(
+				id,
+				Method.PIX,
+				amount,
+				null,
+				true
+			)
+		).block();
+
+		assertEquals(Status.REQUIRES_ACTION, result.status());
+		assertNull(result.sessionId());
+		assertEquals("pix-payload", result.pix().copyPaste());
+		assertEquals("https://example.com/pix.png", result.pix().qrCodeUrl());
+		verify(gateway).post(eq("/payment_intents"), eq(id.toString()), form.capture());
+		var fields = form.getValue();
+		assertEquals("456", fields.getFirst("amount"));
+		assertEquals("brl", fields.getFirst("currency"));
+		assertEquals("true", fields.getFirst("confirm"));
+		assertEquals(List.of("pix"), fields.get("allowed_payment_method_types[]"));
+		assertEquals("pix", fields.getFirst("payment_method_data[type]"));
+		assertEquals(id.toString(), fields.getFirst("metadata[simubank_payment_id]"));
 	}
 
 	static Stream<Arguments> cardCases() {

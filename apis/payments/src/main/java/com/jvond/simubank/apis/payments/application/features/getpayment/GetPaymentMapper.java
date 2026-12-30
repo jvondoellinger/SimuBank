@@ -14,6 +14,8 @@ final class GetPaymentMapper {
 	}
 
 	static GetPaymentResponse toResponse(Payment result) {
+		boolean show = result.hasInstructions();
+
 		return new GetPaymentResponse(
 			result.id(),
 			result.method(),
@@ -22,11 +24,14 @@ final class GetPaymentMapper {
 			result.amount(),
 			result.description(),
 			result.status(),
-			result.actionUrl(),
+			result.pix() == null || show ? result.actionUrl() : null,
 			result.refundedAmount(),
 			result.createdAt(),
 			result.updatedAt(),
-			Money.BRL
+			Money.BRL,
+			show ? result.pix().copyPaste() : null,
+			show ? result.pix().qrCodeUrl() : null,
+			result.pix() == null ? null : result.pix().expiresAt()
 		);
 	}
 }

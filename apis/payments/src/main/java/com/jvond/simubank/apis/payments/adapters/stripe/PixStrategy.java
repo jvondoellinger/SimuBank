@@ -10,10 +10,16 @@ import reactor.core.publisher.Mono;
 @Component
 final class PixStrategy implements PaymentStrategy {
 	private final StripeCheckout checkout;
+	private final StripePix peer;
 	private final boolean allowed;
 
-	PixStrategy(StripeCheckout checkout, @Value("${banking.payments.methods.pix:true}") boolean allowed) {
+	PixStrategy(
+		StripeCheckout checkout,
+		StripePix peer,
+		@Value("${banking.payments.methods.pix:true}") boolean allowed
+	) {
 		this.checkout = checkout;
+		this.peer = peer;
 		this.allowed = allowed;
 	}
 
@@ -29,6 +35,10 @@ final class PixStrategy implements PaymentStrategy {
 
 	@Override
 	public Mono<ProviderResult> start(PaymentIntent intent) {
+		if (intent.peerPix()) {
+			return peer.start(intent);
+		}
+
 		return checkout.start(intent, StripeCheckout.Method.CARD, StripeCheckout.Method.BOLETO);
 	}
 }

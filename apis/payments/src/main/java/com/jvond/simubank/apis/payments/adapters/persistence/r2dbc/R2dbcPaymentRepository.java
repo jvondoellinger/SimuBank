@@ -10,13 +10,50 @@ import reactor.core.publisher.Mono;
 
 interface R2dbcPaymentRepository extends R2dbcRepository<PaymentRow, UUID> {
 
+	@Modifying
+	@Query("""
+		UPDATE simubank.payments
+		SET sender_id = NULL
+		WHERE sender_id = :user
+		""")
+	Mono<Void> forgetSender(UUID user);
+
+	@Modifying
+	@Query("""
+		UPDATE simubank.payments
+		SET pix_code = :code,
+		    pix_image = :image,
+		    pix_expires_at = :expiry
+		WHERE id = :id
+		    AND peer_pix
+		    AND status = 'PENDING'
+		""")
+	Mono<Void> storeInstructions(
+		UUID id,
+		String code,
+		String image,
+		Instant expiry
+	);
+
+	@Query("""
+		SELECT id
+		FROM simubank.payments
+		WHERE peer_pix
+		    AND status IN ('REQUIRES_ACTION', 'PROCESSING')
+		    AND pix_expires_at <= now()
+		ORDER BY pix_expires_at
+		LIMIT :size
+		""")
+	Flux<UUID> expiredPix(int size);
+
 	Mono<Void> deleteByUserId(UUID userId);
 
 	@Modifying
 	@Query("""
 		INSERT INTO simubank.payments (id, user_id, method, direction, amount, description,
-		    status, created_at, updated_at)
-		VALUES (:id, :user, :method, :direction, :amount, :description, :status, :now, :now)
+		    status, created_at, updated_at, peer_pix, sender_id)
+		VALUES (:id, :user, :method, :direction, :amount, :description, :status, :now, :now,
+		    :peer, :sender)
 		ON CONFLICT (id)
 		    DO NOTHING
 		""")
@@ -28,7 +65,9 @@ interface R2dbcPaymentRepository extends R2dbcRepository<PaymentRow, UUID> {
 		long amount,
 		String description,
 		String status,
-		Instant now
+		Instant now,
+		boolean peer,
+		UUID sender
 	);
 
 	@Query("""
@@ -80,6 +119,8 @@ interface R2dbcPaymentRepository extends R2dbcRepository<PaymentRow, UUID> {
 	@Query("""
 		UPDATE simubank.payments
 		SET status = :status,
+		    pix_code = CASE WHEN :status = 'REQUIRES_ACTION' THEN pix_code END,
+		    pix_image = CASE WHEN :status = 'REQUIRES_ACTION' THEN pix_image END,
 		    actual_method = :actual,
 		    intent_id = :intent,
 		    session_id = :session,

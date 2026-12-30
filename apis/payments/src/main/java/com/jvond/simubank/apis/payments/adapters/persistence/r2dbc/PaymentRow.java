@@ -1,8 +1,8 @@
 package com.jvond.simubank.apis.payments.adapters.persistence.r2dbc;
 
-import com.jvond.simubank.shared.payments.ActualPaymentMethod;
-
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
+import com.jvond.simubank.apis.payments.domain.valueobjects.PixCharge;
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.data.annotation.Id;
@@ -26,7 +26,12 @@ record PaymentRow(
 	long version,
 	Instant createdAt,
 	Instant updatedAt,
-	int attempts
+	int attempts,
+	boolean peerPix,
+	UUID senderId,
+	String pixCode,
+	String pixImage,
+	Instant pixExpiresAt
 ) {
 	Payment toDomain() {
 		return new Payment(
@@ -45,7 +50,15 @@ record PaymentRow(
 			refundedAmount,
 			version,
 			createdAt,
-			updatedAt
+			updatedAt,
+			peerPix
+				? new PixCharge(
+					senderId,
+					pixCode,
+					pixImage,
+					pixExpiresAt
+				)
+				: null
 		);
 	}
 

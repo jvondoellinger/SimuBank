@@ -227,7 +227,7 @@ public final class ScheduledPaymentService {
 			case REQUIRES_ACTION -> Status.WAITING_ACTION;
 			case PROCESSING -> Status.PROCESSING;
 			case SUCCEEDED, REFUNDED, PARTIALLY_REFUNDED, REFUND_PENDING -> Status.COMPLETED;
-			case FAILED, CANCELED -> Status.FAILED;
+			case FAILED, CANCELED, EXPIRED -> Status.FAILED;
 			case DISPUTED, REVIEW_REQUIRED -> Status.REVIEW_REQUIRED;
 		};
 		schedules.complete(

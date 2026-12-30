@@ -9,10 +9,31 @@ public record PaymentIntent(
 	UUID id,
 	Method method,
 	Money amount,
-	Boolean expectedSuccess
+	Boolean expectedSuccess,
+	boolean peerPix
 ) {
+	public PaymentIntent(
+		UUID id,
+		Method method,
+		Money amount,
+		Boolean expectedSuccess
+	) {
+		this(
+			id,
+			method,
+			amount,
+			expectedSuccess,
+			false
+		);
+	}
+
 	public PaymentIntent {
 		Objects.requireNonNull(id);
+
+		if (peerPix && method != Method.PIX) {
+			throw new IllegalArgumentException("INVALID_PIX_INTENT");
+		}
+
 		Objects.requireNonNull(method);
 		Objects.requireNonNull(amount).requirePositive();
 

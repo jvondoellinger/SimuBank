@@ -27,6 +27,11 @@ final class R2dbcAccountAdapter implements AccountRepository {
 	}
 
 	@Override
+	public Mono<UUID> ownerOf(UUID accountId) {
+		return data.findById(accountId).map(AccountRow::userId);
+	}
+
+	@Override
 	public Mono<BankAccount> findByUser(UUID userId) {
 		return data.findByUserId(userId).map(AccountRow::toDomain);
 	}

@@ -91,6 +91,15 @@ Principal settings in `application.properties` include `banking.clients.*`, `ban
 
 The default provider retry window is 20 hours, within [Stripe API v1 idempotency key retention](https://docs.stripe.com/api/idempotent_requests). Operations outside the window enter `REVIEW_REQUIRED` for reconciliation. `spring.task.scheduling.pool.size` controls the independent worker threads.
 
+## Peer Pix in the sandbox
+
+Peer Pix uses a [Stripe PaymentIntent](https://docs.stripe.com/payments/pix/accept-a-payment?payment-ui=direct-api) in BRL with synthetic billing details. It requires a test key, enabled Pix payments, and the signed webhook described below. Internal transfers still use the sender's balance via `POST /api/accounts/me/transfers`.
+
+1. Send `POST /api/payments/pix` with `idempotencyKey` (UUID), `amount` (cents), optional `description`, and `destinationAccount` (another owner's account UUID). Omit `destinationAccount` to generate your own shareable collection request. Reuse a key only to retry the same operation.
+2. The `202` response identifies the payment. Poll `GET /api/payments/{id}` until `REQUIRES_ACTION`. Share `qrCodeUrl` (PNG) or `copyPaste` until `expiresAt`. Use `actionUrl` to simulate payment with Stripe. Only authenticated participants can view the payment or cancel it via `DELETE /api/payments/pix/{id}` while it is `PENDING` or `REQUIRES_ACTION`.
+3. A verified `payment_intent.succeeded` credits the beneficiary even when offline. See `GET /api/statements` and `GET /api/statements/{reference}/history`. The `PaymentStatusChanged` event reports the deposit and, for identified sends, records `EXTERNAL_OUT` for the initiator without debiting their balance. A person paying a shared code outside the application is not identified as a user.
+4. The backend checks expiration at settlement and periodically closes expired charges (`banking.payments.pix.expiry-interval`, default 30 s). Cancellation and confirmation contend for the same lock. Late confirmations after failure, cancellation, or expiration never credit the account. Check sandbox discrepancies before any manual reconciliation.
+
 ## Stripe webhook setup
 
 Once the public HTTPS API is available, create a sandbox endpoint in Stripe Workbench at `/internal/payments/stripe/webhook`. Subscribe to `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.processing`, `payment_intent.requires_action`, `payment_intent.canceled`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` and `refund.failed`. Store the signing secret as `STRIPE_WEBHOOK_CURRENT_KEY` in the runtime secret storage, and use `STRIPE_WEBHOOK_NEXT_KEY` during rotation. Configure trusted proxies and client IP headers for the deployed Render topology, and validate the [official IP list](https://stripe.com/files/ips/ips_webhooks.json). Test signatures, replay idempotency and a complete asynchronous transaction after deployment.

@@ -1,9 +1,9 @@
 package com.jvond.simubank.apis.payments.adapters.persistence.r2dbc;
 
-import com.jvond.simubank.shared.payments.ActualPaymentMethod;
-
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import com.jvond.simubank.apis.payments.domain.ports.PaymentRepository;
+import com.jvond.simubank.apis.payments.domain.valueobjects.PixCharge;
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -31,7 +31,9 @@ final class R2dbcPaymentAdapter implements PaymentRepository {
 			payment.amount(),
 			payment.description(),
 			payment.status().name(),
-			payment.createdAt()
+			payment.createdAt(),
+			payment.pix() != null,
+			payment.pix() == null ? null : payment.pix().senderId()
 		).map(count -> count == 1);
 	}
 
@@ -63,6 +65,21 @@ final class R2dbcPaymentAdapter implements PaymentRepository {
 	@Override
 	public Mono<Payment> storeCardOutcome(UUID id, boolean expected) {
 		return data.storeCardOutcome(id, expected).map(PaymentRow::toDomain);
+	}
+
+	@Override
+	public Mono<Void> storeInstructions(UUID id, PixCharge pix) {
+		return data.storeInstructions(
+			id,
+			pix.copyPaste(),
+			pix.qrCodeUrl(),
+			pix.expiresAt()
+		);
+	}
+
+	@Override
+	public Flux<UUID> expiredPix(int limit) {
+		return data.expiredPix(limit);
 	}
 
 	@Override
@@ -112,6 +129,6 @@ final class R2dbcPaymentAdapter implements PaymentRepository {
 
 	@Override
 	public Mono<Void> deleteByUser(UUID userId) {
-		return data.deleteByUserId(userId).then(cards.deleteById(userId));
+		return data.forgetSender(userId).then(data.deleteByUserId(userId)).then(cards.deleteById(userId));
 	}
 }
