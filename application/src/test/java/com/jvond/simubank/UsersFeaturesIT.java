@@ -7,6 +7,7 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -203,6 +204,57 @@ class UsersFeaturesIT {
                 .expectBody().jsonPath("$.total").isEqualTo(2);
         http.get().uri("/api/statements/"+approved+"/history").cookie("__Host-simubank-access",freshCookie).exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$[0].status").isEqualTo("PENDING").jsonPath("$[3].status").isEqualTo("REFUNDED");
+    }
+
+    private static final String SCHEDULES = "/api/accounts/me/scheduled-payments";
+    private static final String TEST_ORIGIN = "https://test.example";
+    private static final String SCHEDULE_DESCRIPTION = "Plano <mensal> & 'anual' \"2027\"";
+
+    private record ScheduleOwner(WebTestClient client, UUID scheduleId) {}
+
+    private ScheduleOwner newScheduleOwner(String email) {
+        UUID owner = UUID.randomUUID();
+        createActiveUser(owner, email);
+        database.sql("INSERT INTO simubank.bank_accounts(id,user_id,client_id) VALUES(:id,:owner,:client)")
+                .bind("id", UUID.randomUUID()).bind("owner", owner).bind("client", UUID.randomUUID())
+                .fetch().rowsUpdated().block();
+        var client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port)
+                .defaultCookie("__Host-simubank-access", loginCookies(email).getFirst())
+                .defaultHeader("Origin", TEST_ORIGIN).build();
+        UUID id = UUID.randomUUID();
+        client.post().uri(SCHEDULES).bodyValue(Map.of(
+                "idempotencyKey", id, "method", "PIX", "amount", 1000,
+                "description", SCHEDULE_DESCRIPTION, "dueAt", Instant.now().plusSeconds(3600).toString()))
+                .exchange().expectStatus().isCreated();
+        return new ScheduleOwner(client, id);
+    }
+
+    @Test
+    void schedulesAreIsolatedBetweenAuthenticatedOwners() {
+        var actor = new com.jvond.simubank.apis.authentication.adapters.security.SecurityContextActor();
+        org.mockito.Mockito.when(currentActor.current()).thenAnswer(invocation -> actor.current());
+        var first = newScheduleOwner("first-owner@example.com");
+        var second = newScheduleOwner("second-owner@example.com");
+        String otherSchedule = SCHEDULES + "/" + second.scheduleId();
+
+        first.client().get().uri(SCHEDULES).exchange().expectStatus().isOk()
+                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_JSON)
+                .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
+                .expectBody().jsonPath("$.length()").isEqualTo(1)
+                .jsonPath("$[0].id").isEqualTo(first.scheduleId().toString())
+                .jsonPath("$[0].description").isEqualTo(SCHEDULE_DESCRIPTION);
+
+        first.client().get().uri(otherSchedule).exchange().expectStatus().isNotFound().expectBody().isEmpty();
+        first.client().get().uri(SCHEDULES + "/" + UUID.randomUUID()).exchange()
+                .expectStatus().isNotFound().expectBody().isEmpty();
+        first.client().delete().uri(otherSchedule).exchange().expectStatus().isBadRequest()
+                .expectBody().jsonPath("$.code").isEqualTo("SCHEDULE_NOT_CANCELABLE");
+
+        second.client().get().uri(otherSchedule).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.status").isEqualTo("SCHEDULED");
+        second.client().delete().uri(otherSchedule).exchange().expectStatus().isNoContent();
+        second.client().get().uri(otherSchedule).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$.status").isEqualTo("CANCELED");
     }
 
     @Test void scheduledInternalTransferRunsOnceAndProjectsBothStatements() throws Exception {
@@ -520,12 +572,36 @@ class UsersFeaturesIT {
                 .expectStatus().isAccepted().expectBody().isEmpty();
     }
 
+    private WebTestClient.ResponseSpec expectVerificationHtml(WebTestClient.ResponseSpec response) {
+        return response.expectStatus().isOk()
+                .expectHeader().contentTypeCompatibleWith(MediaType.TEXT_HTML)
+                .expectHeader().valueEquals("Content-Security-Policy",
+                        "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+                .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
+                .expectHeader().valueEquals("Referrer-Policy", "no-referrer")
+                .expectHeader().valueEquals("Cache-Control", "no-store");
+    }
+
+    @Test
+    void rejectedVerificationCodeIsNotReflectedInResponse() {
+        String marker = "<b>verification-marker</b>";
+        WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build()
+                .get().uri("/users/verify?id={id}&code={code}", UUID.randomUUID(), marker)
+                .exchange().expectStatus().isBadRequest()
+                .expectHeader().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
+                .expectBody(String.class).value(body -> assertFalse(body.contains("verification-marker")));
+    }
+
     @Test void emailFormConfirmsAndChangingActiveEmailRemovesAccess() throws Exception {
         String id=create("form@example.com");
         http.post().uri("/api/users/email-verifications").bodyValue(Map.of("userId",id)).exchange().expectStatus().isAccepted();
         String code=readCode();
-        http.post().uri("/users/verify").contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
-                .bodyValue("userId="+id+"&code="+code).exchange().expectStatus().isOk();
+        var browser = WebTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+        expectVerificationHtml(browser.get().uri("/users/verify?id={id}&code={code}", id, code).exchange())
+                .expectBody(String.class).value(body -> assertTrue(body.contains("value=\"" + code + "\"")));
+        expectVerificationHtml(browser.post().uri("/users/verify").contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .bodyValue("userId=" + id + "&code=" + code).exchange());
         assertEquals(UserStatus.ACTIVE,user(id).getStatus());
         http.put().uri("/api/users/email").bodyValue(Map.of("userId",id,"email","changed@example.com")).exchange()
                 .expectStatus().isOk().expectBody().jsonPath("$.user.status").isEqualTo("PENDING");
