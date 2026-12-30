@@ -1,14 +1,14 @@
-package com.jvond.simubank.infrastructure.identity;
+package com.jvond.simubank.infrastructure.identity.r2dbc;
 
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 @Component
-final class LifecycleDataRepository {
+final class R2dbcUserLifecycleRepository {
     private final DatabaseClient database;
 
-    LifecycleDataRepository(DatabaseClient database) {
+    R2dbcUserLifecycleRepository(DatabaseClient database) {
         this.database = database;
     }
 
