@@ -148,3 +148,11 @@ Features coordenam os casos de uso. O domínio define as regras e os contratos d
 - Contratos públicos e eventos entre módulos.
 - Convenção definitiva para `background/`.
 - Transações reativas, persistência, eventos, falhas e observabilidade.
+
+## Repositórios reativos
+
+Em `accounts`, `clients`, `payments` e `statements`, o adaptador implementa a porta de domínio e converte os registros de persistência. As interfaces `*DataRepository` concentram as consultas. Prefira os métodos herdados ou derivados do Spring Data R2DBC para buscar, contar, verificar existência e remover. Para inserir um cliente com UUID atribuído pela aplicação, `R2dbcEntityTemplate.insert` gera o INSERT sem interpretar a chave como entidade existente.
+
+Use `@Query` para joins, operações condicionais, JSONB, paginação com ordenação explícita e bloqueios. Use `@Modifying` quando a escrita só precisar da contagem ou conclusão. Com `RETURNING`, mapeie as linhas retornadas. A outbox segue a mesma separação. O bloqueio consultivo de ciclo de vida usa `DatabaseClient` em um repositório específico porque não representa uma entidade.
+
+Os repositórios participam da transação reativa do caso de uso. As regras de negócio não dependem do Spring Data. JPA e JDBC bloqueiam a thread de chamada e não participam automaticamente da transação R2DBC. O Flyway continua usando JDBC na inicialização.
