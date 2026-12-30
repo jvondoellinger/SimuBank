@@ -1,5 +1,7 @@
 # Domínio bancário simulado
 
+**Português (Brasil)** | [English (US)](en-us/banking.md)
+
 ## Identidade e privacidade
 
 A conta de acesso pertence a Users. Clients representa uma pessoa física maior de idade, com CPF único e imutável, nome completo, data de nascimento e endereço brasileiro. Há um cliente por usuário. ViaCEP valida CEP e componentes postais disponibilizados pelo serviço. Número e complemento são declarados pelo cliente. CPF, nome, e-mail e endereço devem permanecer fora dos logs, eventos de integração e metadados Stripe. Eventos usam identificadores mínimos vinculados ao titular e, quando necessário para o extrato, a descrição fornecida pelo usuário. O payload fica temporariamente na outbox e é eliminado após a entrega ou na limpeza definitiva.
@@ -33,6 +35,15 @@ As regras são requisitos técnicos de privacidade. A avaliação jurídica e op
 - Statements projeta eventos de pagamentos e lançamentos, incluindo situação, horário, modalidade, valor e estornos. Eventos devem ser idempotentes e versionados.
 - Webhooks Stripe exigem assinatura do corpo original, janela temporal, rotação de chaves e validação de origem na camada de Authentication. Logs estruturados registram identificadores e transições sem dados sensíveis.
 - A colaboração real com o desenvolvedor é uma rota independente, inicialmente desabilitada, que retorna um Stripe Payment Link configurado.
+
+## Como adicionar uma modalidade de pagamento
+
+O worker cria uma intenção imutável (`PaymentIntent`) com o UUID do pagamento, a modalidade, o valor monetário e, somente para cartões simulados, o resultado esperado já persistido. O cadastro do cliente e o estado de liquidação ficam fora da intenção. A roleta é decidida antes do envio. Uma nova tentativa reutiliza o resultado e a chave de idempotência.
+
+1. Declare a modalidade em `Payment.Method` e crie uma classe própria que implemente `PaymentStrategy` em `adapters.stripe`. Registre-a como componente Spring. `PaymentStrategies` exige exatamente uma implementação por modalidade na inicialização.
+2. Implemente `method()`, `enabled()` e `start(PaymentIntent)`. A disponibilidade combina a configuração do método com a presença da chave de teste. O worker encaminha cada intenção pela modalidade. Desabilitar um método impede novas solicitações e preserva as retentativas das já aceitas.
+3. Defina na estratégia os parâmetros exclusivos da modalidade. `StripeCheckout` monta sessões com as exclusões selecionadas pela estratégia. `StripeCard` confirma o cartão de teste selecionado. Para outro protocolo, crie um colaborador específico. `StripeSandboxGateway` cuida do transporte, da autenticação, do timeout e da idempotência. `StripePaymentProvider` consulta a modalidade efetiva, estorna e fecha operações inacabadas.
+4. Cubra a disponibilidade, o formulário enviado e o resultado em `PaymentStrategiesTest` usando transporte simulado. Mantenha o registro no extrato, as reservas e a liquidação no fluxo de pagamentos existente.
 
 ## Integração entre módulos
 

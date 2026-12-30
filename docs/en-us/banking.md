@@ -1,5 +1,7 @@
 # Simulated banking domain
 
+[Português (Brasil)](../banking.md) | **English (US)**
+
 ## Identity and privacy
 
 Users owns access identity. Clients represents an adult individual, with one client per user, a unique immutable CPF, full name, birth date and Brazilian address. ViaCEP validates postal codes and available postal fields. Building number and complement are self-declared. CPF, name, email and address must stay out of logs, integration events and Stripe metadata. Events use minimal owner references and the supplied transaction description when needed by statements. The outbox payload is temporary and is erased on delivery or permanent deletion.
@@ -34,6 +36,15 @@ Card roulette assigns one expected success and one expected decline to every pai
 Statements projects payment and ledger events, with status, time, method, amount and refunds. Events must be idempotent and versioned. Stripe webhook authentication uses raw-body signature verification, timestamp validation, rotating signing secrets and origin verification. Structured logs record identifiers and transitions without sensitive data.
 
 Real developer support is a separate, initially disabled endpoint returning a configured Stripe Payment Link.
+
+## Adding a payment method
+
+The worker creates an immutable `PaymentIntent` with the payment UUID, method, monetary amount and, only for simulated cards, the persisted expected outcome. Customer details and settlement state stay outside the intent. The roulette outcome is decided before dispatch. Retries reuse that outcome and the idempotency key.
+
+1. Declare the method in `Payment.Method` and create a dedicated class implementing `PaymentStrategy` in `adapters.stripe`. Register it as a Spring component. `PaymentStrategies` requires exactly one implementation per method at startup.
+2. Implement `method()`, `enabled()` and `start(PaymentIntent)`. Availability combines the method setting with the presence of a test key. The worker routes each intent by method. Disabling a method prevents new requests and preserves retries for accepted payments.
+3. Define method-specific parameters in the strategy. `StripeCheckout` builds sessions with exclusions selected by the strategy. `StripeCard` confirms the selected test card. For a different protocol, create a dedicated collaborator. `StripeSandboxGateway` handles transport, authentication, timeouts and idempotency. `StripePaymentProvider` resolves the actual method, issues refunds and closes unfinished operations.
+4. Cover availability, outgoing form fields and results in `PaymentStrategiesTest` using a simulated transport. Keep statement projections, reservations and settlement in the existing payment flow.
 
 ## Module integration
 

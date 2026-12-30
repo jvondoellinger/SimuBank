@@ -4,6 +4,8 @@ import com.jvond.simubank.shared.observability.OperationTelemetry;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment.*;
 import com.jvond.simubank.apis.payments.domain.ports.*;
+import com.jvond.simubank.apis.payments.domain.services.PaymentStrategies;
+import com.jvond.simubank.apis.payments.domain.valueobjects.PaymentIntent;
 import com.jvond.simubank.apis.payments.domain.valueobjects.ProviderRetryPolicy;
 import com.jvond.simubank.shared.accounts.AccountLedger;
 import com.jvond.simubank.shared.accounts.AccountLedger.Operation;
@@ -23,8 +25,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.*;
 import java.util.*;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 public final class PaymentService {
@@ -36,7 +36,7 @@ public final class PaymentService {
     private final TransactionalOperator tx;
     private final UserLifecycleLock lifecycle;
     private final AccountIdentityLookup identities;
-    private final Map<Method,PaymentStrategy> strategies;
+    private final PaymentStrategies strategies;
     private final SecureRandom random=new SecureRandom();
     private final long minimum,maximum;
     private final Duration lease,retry,timeout;
@@ -54,13 +54,15 @@ public final class PaymentService {
                    @Value("${banking.payments.worker.max-retry-age:20h}") Duration maxRetryAge,
                    @Value("${banking.payments.worker.batch-size:10}") int batchSize){
         this.payments=payments;this.ledger=ledger;this.events=events;this.stripe=stripe;this.tx=TransactionalOperator.create(manager);this.lifecycle=lifecycle;this.identities=identities;
-        this.strategies=strategies.stream().collect(Collectors.toUnmodifiableMap(PaymentStrategy::method,Function.identity()));
+        this.strategies = new PaymentStrategies(strategies);
         this.minimum=minimum;this.maximum=maximum;this.lease=lease;this.retry=retry;this.timeout=timeout;this.retryPolicy=new ProviderRetryPolicy(maxAttempts,maxRetryAge);this.batchSize=batchSize;
         if(minimum<1||maximum<minimum||lease.compareTo(timeout)<=0||maxAttempts<1||batchSize<1||retry.isNegative()||retry.isZero())
             throw new IllegalArgumentException("INVALID_PAYMENT_CONFIGURATION");
     }
 
-    public Map<Method,Boolean> methods(){return strategies.values().stream().collect(Collectors.toMap(PaymentStrategy::method,PaymentStrategy::enabled));}
+    public Map<Method, Boolean> methods() {
+        return strategies.availability();
+    }
     public Mono<Payment> get(UUID user,UUID id){return payments.get(id).filter(p->p.userId().equals(user));}
 
     public Mono<Payment> create(UUID user,UUID id,Method method,Direction direction,long amount,String description){
@@ -71,7 +73,9 @@ public final class PaymentService {
             return tx.transactional(lifecycle.acquire(user).then(identities.find(user).filter(owner->owner.active()).switchIfEmpty(Mono.error(new IllegalArgumentException("ACCOUNT_INACTIVE")))).then(payments.insert(candidate)).flatMap(inserted->{
                 if(!inserted)return payments.lock(id).filter(p->p.matches(user,method,direction,amount,description))
                         .switchIfEmpty(Mono.error(new IllegalArgumentException("PAYMENT_IDEMPOTENCY_CONFLICT")));
-                if(!strategies.get(method).enabled())return Mono.error(new IllegalArgumentException("PAYMENT_METHOD_UNAVAILABLE"));
+                if (!strategies.enabled(method)) {
+                    return Mono.error(new IllegalArgumentException("PAYMENT_METHOD_UNAVAILABLE"));
+                }
                 return ledger.hasAccount(user).flatMap(hasAccount->{
                     if(!hasAccount)return Mono.error(new IllegalArgumentException("BANK_ACCOUNT_NOT_FOUND"));
                     Mono<Void> reservation=direction==Direction.PURCHASE?ledger.apply(user,id,Operation.RESERVE,money(amount)):Mono.empty();
@@ -105,7 +109,9 @@ public final class PaymentService {
         LOG.info("Payment worker started id={} status={} attempt={}",p.id(),p.status(),claim.attempts());
         return Mono.defer(()->{
             if(!retryPolicy.allows(p,claim.attempts(),Instant.now()))return markReview(claim).thenReturn(true);
-            Mono<PaymentStrategy.ProviderResult> provider=p.status()==Status.REFUND_PENDING?stripe.refund(p):strategies.get(p.method()).start(p);
+            Mono<PaymentStrategy.ProviderResult> provider = p.status() == Status.REFUND_PENDING
+                    ? stripe.refund(p)
+                    : strategies.start(new PaymentIntent(p.id(), p.method(), money(p.amount()), p.expectedSuccess()));
             return OperationTelemetry.measure("stripe",
                     p.status()==Status.REFUND_PENDING ? "refund" : "start", () -> provider).switchIfEmpty(Mono.error(new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE")))
                     .flatMap(result->{
