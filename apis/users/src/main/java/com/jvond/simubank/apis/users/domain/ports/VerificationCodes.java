@@ -8,8 +8,11 @@ import java.util.UUID;
  * <p><strong>pt-BR:</strong> Gera códigos de oito dígitos e calcula resumos vinculados ao usuário e e-mail sem persistir códigos em texto puro.</p>
  */
 public interface VerificationCodes {
-    String generate();
-    String digest(UUID userId, Email email, String code);
-    String deletionCancellationDigest(UUID userId, Email email, String code);
-    String passwordRecoveryDigest(UUID userId, Email email, String code);
+	String generate();
+
+	String digest(UUID userId, Email email, String code);
+
+	String deletionCancellationDigest(UUID userId, Email email, String code);
+
+	String passwordRecoveryDigest(UUID userId, Email email, String code);
 }

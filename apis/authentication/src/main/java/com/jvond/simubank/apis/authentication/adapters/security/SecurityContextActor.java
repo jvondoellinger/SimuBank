@@ -9,12 +9,19 @@ import reactor.core.publisher.Mono;
 
 @Component
 public final class SecurityContextActor implements CurrentActor {
-    @Override public Mono<Actor> current() {
-        return ReactiveSecurityContextHolder.getContext()
-                .flatMap(context -> Mono.justOrEmpty(context.getAuthentication()))
-                .filter(Authentication::isAuthenticated)
-                .filter(authentication -> authentication.getPrincipal() instanceof AuthenticationToken)
-                .map(authentication -> new Actor(((AuthenticationToken) authentication.getPrincipal()).userId(),
-                        authentication.getAuthorities().stream().anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()))));
-    }
+	@Override
+	public Mono<Actor> current() {
+		return ReactiveSecurityContextHolder.getContext()
+			.flatMap(context -> Mono.justOrEmpty(context.getAuthentication()))
+			.filter(Authentication::isAuthenticated)
+			.filter(authentication -> authentication.getPrincipal() instanceof AuthenticationToken)
+			.map(
+				authentication -> new Actor(
+					((AuthenticationToken) authentication.getPrincipal()).userId(),
+					authentication.getAuthorities()
+						.stream()
+						.anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()))
+				)
+			);
+	}
 }

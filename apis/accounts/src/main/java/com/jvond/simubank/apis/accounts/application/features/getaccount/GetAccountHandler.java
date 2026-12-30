@@ -9,10 +9,16 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class GetAccountHandler implements QueryHandler<BankAccount> {
-    private final AccountService service;
-    public GetAccountHandler(AccountService service) { this.service = service; }
-    @Override public Mono<BankAccount> handle(Query<BankAccount> input) {
-        GetAccountQuery operation = (GetAccountQuery) input;
-        return service.get(operation.userId());
-    }
+	private final AccountService service;
+
+	public GetAccountHandler(AccountService service) {
+		this.service = service;
+	}
+
+	@Override
+	public Mono<BankAccount> handle(Query<BankAccount> input) {
+		GetAccountQuery operation = (GetAccountQuery) input;
+
+		return service.get(operation.userId());
+	}
 }

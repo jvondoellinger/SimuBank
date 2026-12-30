@@ -9,27 +9,68 @@ import java.time.*;
 
 @Component
 public final class AuthenticationHttp {
-    private final AuthenticationCookieProperties settings;
-    public AuthenticationHttp(AuthenticationCookieProperties settings) {
-        this.settings = settings;
-    }
-    public ResponseEntity<TokenTiming> response(ServerWebExchange exchange, IssuedTokens tokens) {
-        set(exchange, settings.accessCookie(), tokens.access(), Duration.between(Instant.now(), tokens.accessExpiresAt()));
-        set(exchange, settings.refreshCookie(), tokens.refresh(), Duration.between(Instant.now(), tokens.refreshExpiresAt()));
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new TokenTiming(tokens.accessExpiresAt(), tokens.refreshExpiresAt(), tokens.renewAt()));
-    }
+	private final AuthenticationCookieProperties settings;
 
-    public void clear(ServerWebExchange exchange) {
-        set(exchange, settings.accessCookie(), "", Duration.ZERO);
-        set(exchange, settings.refreshCookie(), "", Duration.ZERO);
-    }
+	public AuthenticationHttp(AuthenticationCookieProperties settings) {
+		this.settings = settings;
+	}
 
-    private void set(ServerWebExchange exchange, String name, String value, Duration expiry) {
-        exchange.getResponse().addCookie(ResponseCookie.from(name, value).httpOnly(true).secure(settings.secure())
-                .sameSite(settings.sameSite()).path("/").maxAge(expiry.isNegative() ? Duration.ZERO : expiry).build());
-    }
+	public ResponseEntity<TokenTiming> response(ServerWebExchange exchange, IssuedTokens tokens) {
+		set(
+			exchange,
+			settings.accessCookie(),
+			tokens.access(),
+			Duration.between(Instant.now(), tokens.accessExpiresAt())
+		);
+		set(
+			exchange,
+			settings.refreshCookie(),
+			tokens.refresh(),
+			Duration.between(Instant.now(), tokens.refreshExpiresAt())
+		);
 
+		return ResponseEntity.ok()
+			.cacheControl(CacheControl.noStore())
+			.body(new TokenTiming(tokens.accessExpiresAt(), tokens.refreshExpiresAt(), tokens.renewAt()));
+	}
 
-    public record TokenTiming(Instant accessExpiresAt, Instant refreshExpiresAt, Instant renewAt) {}
+	public void clear(ServerWebExchange exchange) {
+		set(
+			exchange,
+			settings.accessCookie(),
+			"",
+			Duration.ZERO
+		);
+		set(
+			exchange,
+			settings.refreshCookie(),
+			"",
+			Duration.ZERO
+		);
+	}
+
+	private void set(
+		ServerWebExchange exchange,
+		String name,
+		String value,
+		Duration expiry
+	) {
+		exchange.getResponse()
+			.addCookie(
+				ResponseCookie.from(name, value)
+					.httpOnly(true)
+					.secure(settings.secure())
+					.sameSite(settings.sameSite())
+					.path("/")
+					.maxAge(expiry.isNegative() ? Duration.ZERO : expiry)
+					.build()
+			);
+	}
+
+	public record TokenTiming(
+		Instant accessExpiresAt,
+		Instant refreshExpiresAt,
+		Instant renewAt
+	) {
+	}
 }

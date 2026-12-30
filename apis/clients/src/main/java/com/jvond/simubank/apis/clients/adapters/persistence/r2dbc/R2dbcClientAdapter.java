@@ -11,48 +11,79 @@ import reactor.core.publisher.Mono;
 
 @Component
 final class R2dbcClientAdapter implements ClientRepository {
-    private final R2dbcClientRepository data;
-    private final R2dbcEntityTemplate template;
+	private final R2dbcClientRepository data;
+	private final R2dbcEntityTemplate template;
 
-    R2dbcClientAdapter(R2dbcClientRepository data, R2dbcEntityTemplate template) {
-        this.data = data;
-        this.template = template;
-    }
+	R2dbcClientAdapter(R2dbcClientRepository data, R2dbcEntityTemplate template) {
+		this.data = data;
+		this.template = template;
+	}
 
-    @Override
-    public Mono<Client> findByUser(UUID userId) {
-        return data.details(userId).map(ClientDetails::toDomain);
-    }
+	@Override
+	public Mono<Client> findByUser(UUID userId) {
+		return data.details(userId).map(ClientDetails::toDomain);
+	}
 
-    @Override
-    public Mono<Boolean> hasValidatedAddress(Address address, Instant cutoff) {
-        return data.validatedAddress(address.postalCode(), address.street(), address.number(), address.complement(),
-                address.neighborhood(), address.city(), address.state(), cutoff).hasElement();
-    }
+	@Override
+	public Mono<Boolean> hasValidatedAddress(Address address, Instant cutoff) {
+		return data.validatedAddress(
+			address.postalCode(),
+			address.street(),
+			address.number(),
+			address.complement(),
+			address.neighborhood(),
+			address.city(),
+			address.state(),
+			cutoff
+		).hasElement();
+	}
 
-    @Override
-    public Mono<UUID> saveValidatedAddress(Address address, Instant verifiedAt) {
-        return data.saveAddress(UUID.randomUUID(), address.postalCode(), address.street(), address.number(),
-                address.complement(), address.neighborhood(), address.city(), address.state(), verifiedAt);
-    }
+	@Override
+	public Mono<UUID> saveValidatedAddress(Address address, Instant verifiedAt) {
+		return data.saveAddress(
+			UUID.randomUUID(),
+			address.postalCode(),
+			address.street(),
+			address.number(),
+			address.complement(),
+			address.neighborhood(),
+			address.city(),
+			address.state(),
+			verifiedAt
+		);
+	}
 
-    @Override
-    public Mono<Void> insert(Client client, UUID addressId) {
-        return template.insert(new ClientRow(client.id(), client.userId(), client.cpf().value(), client.fullName(),
-                client.birthDate(), addressId)).then();
-    }
+	@Override
+	public Mono<Void> insert(Client client, UUID addressId) {
+		return template.insert(
+			new ClientRow(
+				client.id(),
+				client.userId(),
+				client.cpf().value(),
+				client.fullName(),
+				client.birthDate(),
+				addressId
+			)
+		).then();
+	}
 
-    @Override
-    public Mono<Void> update(Client client, UUID addressId) {
-        return data.lockAddress(client.id())
-                .switchIfEmpty(Mono.error(new IllegalStateException("CLIENT_NOT_FOUND")))
-                .flatMap(previous -> data.updateProfile(client.id(), client.userId(), client.fullName(),
-                                client.birthDate(), addressId)
-                        .then(previous.equals(addressId) ? Mono.empty() : data.deleteUnusedAddress(previous)));
-    }
+	@Override
+	public Mono<Void> update(Client client, UUID addressId) {
+		return data.lockAddress(client.id())
+			.switchIfEmpty(Mono.error(new IllegalStateException("CLIENT_NOT_FOUND")))
+			.flatMap(
+				previous -> data.updateProfile(
+					client.id(),
+					client.userId(),
+					client.fullName(),
+					client.birthDate(),
+					addressId
+				).then(previous.equals(addressId) ? Mono.empty() : data.deleteUnusedAddress(previous))
+			);
+	}
 
-    @Override
-    public Mono<Void> deleteByUser(UUID userId) {
-        return data.remove(userId).flatMap(data::deleteUnusedAddress);
-    }
+	@Override
+	public Mono<Void> deleteByUser(UUID userId) {
+		return data.remove(userId).flatMap(data::deleteUnusedAddress);
+	}
 }

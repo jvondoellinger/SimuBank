@@ -9,10 +9,16 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class RequestClientChangeHandler implements CommandHandler<UUID> {
-    private final ClientChangeService service;
-    public RequestClientChangeHandler(ClientChangeService service) { this.service = service; }
-    @Override public Mono<UUID> handle(Command<UUID> input) {
-        RequestClientChangeCommand operation = (RequestClientChangeCommand) input;
-        return service.request(operation.userId(), operation.proposed());
-    }
+	private final ClientChangeService service;
+
+	public RequestClientChangeHandler(ClientChangeService service) {
+		this.service = service;
+	}
+
+	@Override
+	public Mono<UUID> handle(Command<UUID> input) {
+		RequestClientChangeCommand operation = (RequestClientChangeCommand) input;
+
+		return service.request(operation.userId(), operation.proposed());
+	}
 }

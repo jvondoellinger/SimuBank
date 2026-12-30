@@ -9,13 +9,13 @@ package com.jvond.simubank.shared.exceptions;
  */
 public class CommandExecutionException extends RuntimeException {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    public CommandExecutionException(String message) {
-        super(message);
-    }
+	public CommandExecutionException(String message) {
+		super(message);
+	}
 
-    public CommandExecutionException(String message, Throwable cause) {
-        super(message, cause);
-    }
+	public CommandExecutionException(String message, Throwable cause) {
+		super(message, cause);
+	}
 }

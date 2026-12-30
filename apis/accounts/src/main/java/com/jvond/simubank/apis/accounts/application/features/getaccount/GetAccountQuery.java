@@ -4,5 +4,7 @@ import java.util.UUID;
 import com.jvond.simubank.apis.accounts.domain.aggregates.BankAccount;
 import com.jvond.simubank.shared.queries.Query;
 
-public record GetAccountQuery(UUID userId) implements Query<BankAccount> {
+public record GetAccountQuery(
+	UUID userId
+) implements Query<BankAccount> {
 }

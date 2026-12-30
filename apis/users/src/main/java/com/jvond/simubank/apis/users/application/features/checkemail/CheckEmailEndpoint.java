@@ -8,12 +8,16 @@ import reactor.core.publisher.Mono;
 
 @RestController
 public final class CheckEmailEndpoint {
-    private final UserQueryDispatcher queries;
-    public CheckEmailEndpoint(UserQueryDispatcher queries) { this.queries = queries; }
-    @GetMapping("/api/users/email-availability")
-    public Mono<ResponseEntity<CheckEmailResponse>> execute(@RequestParam String email) {
-        return queries.handle(CheckEmailMapper.toQuery(new CheckEmailRequest(email)))
-                .map(value -> ResponseEntity.ok(CheckEmailMapper.toResponse(value)))
-                .defaultIfEmpty(ResponseEntity.notFound().build());
-    }
+	private final UserQueryDispatcher queries;
+
+	public CheckEmailEndpoint(UserQueryDispatcher queries) {
+		this.queries = queries;
+	}
+
+	@GetMapping("/api/users/email-availability")
+	public Mono<ResponseEntity<CheckEmailResponse>> execute(@RequestParam String email) {
+		return queries.handle(CheckEmailMapper.toQuery(new CheckEmailRequest(email)))
+			.map(value -> ResponseEntity.ok(CheckEmailMapper.toResponse(value)))
+			.defaultIfEmpty(ResponseEntity.notFound().build());
+	}
 }

@@ -4,6 +4,7 @@ import com.jvond.simubank.apis.authentication.domain.valueobjects.Authentication
 import com.jvond.simubank.apis.authentication.domain.valueobjects.TokenKind;
 
 public interface AuthenticationTokenCodec {
-    String encode(AuthenticationToken token);
-    AuthenticationToken decode(String encoded, TokenKind expectedKind);
+	String encode(AuthenticationToken token);
+
+	AuthenticationToken decode(String encoded, TokenKind expectedKind);
 }

@@ -30,6 +30,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Check backend formatting
+        run: |
+          java scripts/BackendStyle.java --check
+          mvn --batch-mode --no-transfer-progress formatter:validate -Dformatter.cache.skip=true
       - run: mvn --batch-mode --no-transfer-progress -Pnewrelic verify
       - name: Confirm security regression coverage
         shell: python

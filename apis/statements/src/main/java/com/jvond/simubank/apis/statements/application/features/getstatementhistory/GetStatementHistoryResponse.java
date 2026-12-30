@@ -5,9 +5,10 @@ import com.jvond.simubank.shared.payments.PaymentStatus;
 import java.time.Instant;
 
 public record GetStatementHistoryResponse(
-        Category category,
-        long version,
-        PaymentStatus status,
-        long refundedAmount,
-        Instant occurredAt) {
+	Category category,
+	long version,
+	PaymentStatus status,
+	long refundedAmount,
+	Instant occurredAt
+) {
 }

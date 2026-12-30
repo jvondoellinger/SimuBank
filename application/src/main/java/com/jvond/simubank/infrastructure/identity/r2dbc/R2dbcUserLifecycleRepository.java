@@ -6,17 +6,17 @@ import reactor.core.publisher.Mono;
 
 @Component
 final class R2dbcUserLifecycleRepository {
-    private final DatabaseClient database;
+	private final DatabaseClient database;
 
-    R2dbcUserLifecycleRepository(DatabaseClient database) {
-        this.database = database;
-    }
+	R2dbcUserLifecycleRepository(DatabaseClient database) {
+		this.database = database;
+	}
 
-    Mono<Void> lock(long key) {
-        return database.sql("SELECT pg_advisory_xact_lock(:key)")
-                .bind("key", key)
-                .map((row, metadata) -> true)
-                .one()
-                .then();
-    }
+	Mono<Void> lock(long key) {
+		return database.sql("SELECT pg_advisory_xact_lock(:key)")
+			.bind("key", key)
+			.map((row, metadata) -> true)
+			.one()
+			.then();
+	}
 }

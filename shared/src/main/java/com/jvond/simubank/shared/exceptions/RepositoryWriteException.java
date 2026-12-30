@@ -10,13 +10,13 @@ package com.jvond.simubank.shared.exceptions;
  */
 public class RepositoryWriteException extends RuntimeException {
 
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    public RepositoryWriteException(String message) {
-        super(message);
-    }
+	public RepositoryWriteException(String message) {
+		super(message);
+	}
 
-    public RepositoryWriteException(String message, Throwable cause) {
-        super(message, cause);
-    }
+	public RepositoryWriteException(String message, Throwable cause) {
+		super(message, cause);
+	}
 }

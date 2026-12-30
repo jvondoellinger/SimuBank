@@ -4,7 +4,11 @@ import reactor.core.publisher.Mono;
 import java.util.UUID;
 
 public interface CurrentActor {
-    Mono<Actor> current();
+	Mono<Actor> current();
 
-    record Actor(UUID userId, boolean administrator) {}
+	record Actor(
+		UUID userId,
+		boolean administrator
+	) {
+	}
 }

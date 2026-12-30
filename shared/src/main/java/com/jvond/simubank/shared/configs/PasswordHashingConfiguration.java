@@ -13,8 +13,12 @@ import reactor.core.scheduler.Schedulers;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(PasswordHashingProperties.class)
 public class PasswordHashingConfiguration {
-    @Bean(name = "passwordHashingScheduler", destroyMethod = "dispose")
-    Scheduler passwordHashingScheduler(PasswordHashingProperties properties) {
-        return Schedulers.newBoundedElastic(properties.maxConcurrency(), properties.queueCapacity(), "password-hashing");
-    }
+	@Bean(name = "passwordHashingScheduler", destroyMethod = "dispose")
+	Scheduler passwordHashingScheduler(PasswordHashingProperties properties) {
+		return Schedulers.newBoundedElastic(
+			properties.maxConcurrency(),
+			properties.queueCapacity(),
+			"password-hashing"
+		);
+	}
 }

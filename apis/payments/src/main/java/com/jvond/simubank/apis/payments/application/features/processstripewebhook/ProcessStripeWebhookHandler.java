@@ -8,10 +8,16 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class ProcessStripeWebhookHandler implements CommandHandler<Void> {
-    private final PaymentService service;
-    public ProcessStripeWebhookHandler(PaymentService service) { this.service = service; }
-    @Override public Mono<Void> handle(Command<Void> input) {
-        ProcessStripeWebhookCommand operation = (ProcessStripeWebhookCommand) input;
-        return service.webhook(operation.event());
-    }
+	private final PaymentService service;
+
+	public ProcessStripeWebhookHandler(PaymentService service) {
+		this.service = service;
+	}
+
+	@Override
+	public Mono<Void> handle(Command<Void> input) {
+		ProcessStripeWebhookCommand operation = (ProcessStripeWebhookCommand) input;
+
+		return service.webhook(operation.event());
+	}
 }

@@ -19,6 +19,51 @@ This architecture evolves in stages. The users module uses PostgreSQL with Sprin
 
 Commands represent changes; queries represent reads without changing business state. Both have their own contracts and handlers. This separation does not require separate read and write databases at this stage.
 
+## Java formatting
+
+Use tabs with a display width of four columns. Separate validation, data preparation, and return statements with blank lines when they represent distinct steps. Align operators vertically in long reactive chains.
+
+With **four or more arguments**, start a new line after `(`, put each argument on its own line, and align the closing parenthesis with the start of the call. Apply the same rule to method and constructor parameters. Up to three items may stay on one line. List `record` components vertically.
+
+```java
+return new PaymentIntent(
+    id,
+    method,
+    amount,
+    expectedSuccess
+);
+```
+
+Use braces for every `if`. Open the block on the condition line and place the body and closing brace on separate lines. In Java SQL strings and `.sql` files, start each clause on a new line and uppercase its keywords.
+
+```java
+if (active) {
+    refresh();
+}
+```
+
+```sql
+SELECT *
+FROM simubank.clients
+WHERE id = :id
+```
+
+The `verify` job checks formatting on each PR before tests. The script adds braces and splits long lists. Correct SQL manually. The check covers queries and data manipulation statements. Preserve the checksums of previously applied Flyway migrations.
+
+From the project root with JDK 21, run the script before the formatter. It uses the Java parser to count arguments per invocation, including nested calls. The [Eclipse JDT profile](../../.mvn/java-formatter.xml) applies indentation and preserves breaks with a target width of 120 columns.
+
+```powershell
+java scripts/BackendStyle.java
+.\mvnw.cmd formatter:format
+```
+
+To check without rewriting files, run the following commands. On Linux or macOS, replace `.\mvnw.cmd` with `./mvnw`.
+
+```powershell
+java scripts/BackendStyle.java --check
+.\mvnw.cmd formatter:validate "-Dformatter.cache.skip=true"
+```
+
 ## Proposed organization
 
 The build consists of a root aggregator POM, the Maven `shared` module for common contracts, the `apis/users` and `apis/authentication` business modules, and the Spring Boot application in `application`. The application depends on all three modules. Each business module depends only on shared among SimuBank modules, and shared has no internal dependencies.

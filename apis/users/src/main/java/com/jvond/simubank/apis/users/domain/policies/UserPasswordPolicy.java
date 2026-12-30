@@ -9,22 +9,30 @@ import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
  * sem regras de composição ou normalização. Não retém o valor fornecido.</p>
  */
 public final class UserPasswordPolicy {
-    public static final int MIN_LENGTH = 15;
-    public static final int MAX_LENGTH = 128;
-    private UserPasswordPolicy() { }
-    public static void validate(String password) {
-        if (password == null || password.isBlank() || password.length() < MIN_LENGTH || password.length() > MAX_LENGTH) {
-            throw new InvalidUserDataException("Password must contain between 15 and 128 characters and must not be blank.");
-        }
-        for (int i = 0; i < password.length(); i++) {
-            char current = password.charAt(i);
-            if (Character.isHighSurrogate(current)) {
-                if (i + 1 >= password.length() || !Character.isLowSurrogate(password.charAt(++i))) {
-                    throw new InvalidUserDataException("Password must contain valid Unicode.");
-                }
-            } else if (Character.isLowSurrogate(current)) {
-                throw new InvalidUserDataException("Password must contain valid Unicode.");
-            }
-        }
-    }
+	public static final int MIN_LENGTH = 15;
+	public static final int MAX_LENGTH = 128;
+
+	private UserPasswordPolicy() {
+	}
+
+	public static void validate(String password) {
+		if (password == null || password.isBlank() || password.length() < MIN_LENGTH || password
+			.length() > MAX_LENGTH) {
+			throw new InvalidUserDataException(
+				"Password must contain between 15 and 128 characters and must not be blank."
+			);
+		}
+
+		for (int i = 0; i < password.length(); i++) {
+			char current = password.charAt(i);
+
+			if (Character.isHighSurrogate(current)) {
+				if (i + 1 >= password.length() || !Character.isLowSurrogate(password.charAt(++i))) {
+					throw new InvalidUserDataException("Password must contain valid Unicode.");
+				}
+			} else if (Character.isLowSurrogate(current)) {
+				throw new InvalidUserDataException("Password must contain valid Unicode.");
+			}
+		}
+	}
 }

@@ -9,17 +9,25 @@ import java.util.List;
 
 @Configuration(proxyBeanMethods = false)
 public class AuthenticationCorsConfiguration {
-    @Bean
-    CorsConfigurationSource authenticationCorsSource(AuthenticationCookieProperties properties) {
-        CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOrigins(properties.allowedOrigins());
-        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        cors.setAllowedHeaders(List.of("Content-Type"));
-        cors.setAllowCredentials(true);
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/api/authentication/**", cors);
-        source.registerCorsConfiguration("/api/users/**", cors);
-        source.registerCorsConfiguration("/api/users", cors);
-        return source;
-    }
+	@Bean
+	CorsConfigurationSource authenticationCorsSource(AuthenticationCookieProperties properties) {
+		CorsConfiguration cors = new CorsConfiguration();
+		cors.setAllowedOrigins(properties.allowedOrigins());
+		cors.setAllowedMethods(
+			List.of(
+				"GET",
+				"POST",
+				"PUT",
+				"DELETE",
+				"OPTIONS"
+			)
+		);
+		cors.setAllowedHeaders(List.of("Content-Type"));
+		cors.setAllowCredentials(true);
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/api/authentication/**", cors);
+		source.registerCorsConfiguration("/api/users/**", cors);
+		source.registerCorsConfiguration("/api/users", cors);
+		return source;
+	}
 }

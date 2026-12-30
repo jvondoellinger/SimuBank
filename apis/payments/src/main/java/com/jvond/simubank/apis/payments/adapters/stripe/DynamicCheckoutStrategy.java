@@ -9,28 +9,29 @@ import reactor.core.publisher.Mono;
 
 @Component
 final class DynamicCheckoutStrategy implements PaymentStrategy {
-    private final StripeCheckout checkout;
-    private final boolean allowed;
+	private final StripeCheckout checkout;
+	private final boolean allowed;
 
-    DynamicCheckoutStrategy(
-            StripeCheckout checkout,
-            @Value("${banking.payments.methods.dynamic-checkout:true}") boolean allowed) {
-        this.checkout = checkout;
-        this.allowed = allowed;
-    }
+	DynamicCheckoutStrategy(
+		StripeCheckout checkout,
+		@Value("${banking.payments.methods.dynamic-checkout:true}") boolean allowed
+	) {
+		this.checkout = checkout;
+		this.allowed = allowed;
+	}
 
-    @Override
-    public Method method() {
-        return Method.DYNAMIC_CHECKOUT;
-    }
+	@Override
+	public Method method() {
+		return Method.DYNAMIC_CHECKOUT;
+	}
 
-    @Override
-    public boolean enabled() {
-        return allowed && checkout.configured();
-    }
+	@Override
+	public boolean enabled() {
+		return allowed && checkout.configured();
+	}
 
-    @Override
-    public Mono<ProviderResult> start(PaymentIntent intent) {
-        return checkout.start(intent, StripeCheckout.Method.CARD);
-    }
+	@Override
+	public Mono<ProviderResult> start(PaymentIntent intent) {
+		return checkout.start(intent, StripeCheckout.Method.CARD);
+	}
 }

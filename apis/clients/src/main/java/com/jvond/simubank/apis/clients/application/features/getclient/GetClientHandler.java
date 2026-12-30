@@ -9,10 +9,16 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class GetClientHandler implements QueryHandler<Client> {
-    private final ClientService service;
-    public GetClientHandler(ClientService service) { this.service = service; }
-    @Override public Mono<Client> handle(Query<Client> input) {
-        GetClientQuery operation = (GetClientQuery) input;
-        return service.get(operation.userId());
-    }
+	private final ClientService service;
+
+	public GetClientHandler(ClientService service) {
+		this.service = service;
+	}
+
+	@Override
+	public Mono<Client> handle(Query<Client> input) {
+		GetClientQuery operation = (GetClientQuery) input;
+
+		return service.get(operation.userId());
+	}
 }

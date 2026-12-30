@@ -9,18 +9,21 @@ import reactor.core.publisher.Mono;
 
 @Component
 public final class ScheduleDeletionHandler implements CommandHandler<User> {
-    private final UserRepository users;
-    public ScheduleDeletionHandler(UserRepository users) { this.users = users; }
+	private final UserRepository users;
 
-    @Override
-    public Mono<User> handle(Command<User> input) {
-        return Mono.defer(() -> {
-            ScheduleDeletionCommand command = (ScheduleDeletionCommand) input;
-            return users.findById(command.userId())
-                    .flatMap(user -> {
-                        user.scheduleDeletion();
-                        return users.save(user);
-                    });
-        });
-    }
+	public ScheduleDeletionHandler(UserRepository users) {
+		this.users = users;
+	}
+
+	@Override
+	public Mono<User> handle(Command<User> input) {
+		return Mono.defer(() -> {
+			ScheduleDeletionCommand command = (ScheduleDeletionCommand) input;
+
+			return users.findById(command.userId()).flatMap(user -> {
+				user.scheduleDeletion();
+				return users.save(user);
+			});
+		});
+	}
 }

@@ -19,6 +19,51 @@ Esta arquitetura evolui em etapas. O módulo de usuários utiliza PostgreSQL com
 
 Comandos representam intenções de alteração; queries representam consultas sem alteração do estado de negócio. Ambos têm contratos e handlers próprios. Essa separação não exige, nesta etapa, bancos diferentes para leitura e escrita.
 
+## Formatação Java
+
+Use tabulações com largura visual de quatro colunas. Separe validações, preparação dos dados e retorno com linhas em branco quando forem etapas distintas. Em cadeias reativas longas, alinhe os operadores verticalmente.
+
+Com **quatro ou mais argumentos**, quebre a linha depois de `(`, escreva um argumento por linha e alinhe o fechamento com o início da chamada. A mesma regra vale para parâmetros de métodos e construtores. Até três itens podem ficar na mesma linha. Declare os componentes de um `record` verticalmente.
+
+```java
+return new PaymentIntent(
+    id,
+    method,
+    amount,
+    expectedSuccess
+);
+```
+
+Todo `if` usa chaves. Abra o bloco na linha da condição e deixe o corpo e o fechamento em linhas separadas. Nas consultas SQL em Java e nos arquivos `.sql`, inicie cada cláusula em uma nova linha e use palavras-chave em maiúsculas.
+
+```java
+if (active) {
+    refresh();
+}
+```
+
+```sql
+SELECT *
+FROM simubank.clients
+WHERE id = :id
+```
+
+O job `verify` verifica a formatação em cada PR antes dos testes. O script adiciona chaves e quebra listas longas. Corrija o SQL manualmente. A verificação cobre consultas e comandos de manipulação de dados. Preserve os checksums das migrações Flyway já aplicadas.
+
+Na raiz do projeto, com JDK 21, execute o script antes do formatador. Ele usa o parser Java para contar argumentos por chamada, inclusive nas chamadas aninhadas. O [perfil Eclipse JDT](../.mvn/java-formatter.xml) aplica a indentação e preserva as quebras, com largura de referência de 120 colunas.
+
+```powershell
+java scripts/BackendStyle.java
+.\mvnw.cmd formatter:format
+```
+
+Para verificar sem alterar arquivos, execute os comandos abaixo. No Linux e no macOS, substitua `.\mvnw.cmd` por `./mvnw`.
+
+```powershell
+java scripts/BackendStyle.java --check
+.\mvnw.cmd formatter:validate "-Dformatter.cache.skip=true"
+```
+
 ## Organização proposta
 
 O build é organizado em um POM agregador na raiz, um módulo Maven `shared` para contratos comuns, os módulos de negócio `apis/users` e `apis/authentication`, e a aplicação Spring Boot em `application`. A aplicação depende dos três módulos. Cada módulo de negócio depende apenas de shared entre os módulos do SimuBank, e shared não possui dependências internas.

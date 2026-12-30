@@ -9,31 +9,32 @@ import reactor.core.publisher.Mono;
 
 @Component
 final class DebitCardStrategy implements PaymentStrategy {
-    private final StripeCard card;
-    private final boolean allowed;
-    private final String approvedCard;
+	private final StripeCard card;
+	private final boolean allowed;
+	private final String approvedCard;
 
-    DebitCardStrategy(
-            StripeCard card,
-            @Value("${banking.payments.methods.debit-card:true}") boolean allowed,
-            @Value("${banking.payments.roulette.approved-debit-test-method:pm_card_visa_debit}") String approvedCard) {
-        this.card = card;
-        this.allowed = allowed;
-        this.approvedCard = StripeCard.testMethod(approvedCard);
-    }
+	DebitCardStrategy(
+		StripeCard card,
+		@Value("${banking.payments.methods.debit-card:true}") boolean allowed,
+		@Value("${banking.payments.roulette.approved-debit-test-method:pm_card_visa_debit}") String approvedCard
+	) {
+		this.card = card;
+		this.allowed = allowed;
+		this.approvedCard = StripeCard.testMethod(approvedCard);
+	}
 
-    @Override
-    public Method method() {
-        return Method.DEBIT_CARD;
-    }
+	@Override
+	public Method method() {
+		return Method.DEBIT_CARD;
+	}
 
-    @Override
-    public boolean enabled() {
-        return allowed && card.configured();
-    }
+	@Override
+	public boolean enabled() {
+		return allowed && card.configured();
+	}
 
-    @Override
-    public Mono<ProviderResult> start(PaymentIntent intent) {
-        return card.start(intent, approvedCard);
-    }
+	@Override
+	public Mono<ProviderResult> start(PaymentIntent intent) {
+		return card.start(intent, approvedCard);
+	}
 }

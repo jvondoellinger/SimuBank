@@ -9,8 +9,11 @@ import java.util.UUID;
  * <p><strong>pt-BR:</strong> Entrega e-mails de verificação sem expor códigos nos logs. Falhas de entrega emitem EmailDeliveryException.</p>
  */
 public interface UserEmailSender {
-    Mono<Void> sendVerification(UUID userId, Email email, String code);
-    Mono<Void> sendDeletionCancellation(Email email, String code);
-    Mono<Void> sendPasswordRecovery(Email email, String code);
-    Mono<Void> sendPasswordRecovered(Email email);
+	Mono<Void> sendVerification(UUID userId, Email email, String code);
+
+	Mono<Void> sendDeletionCancellation(Email email, String code);
+
+	Mono<Void> sendPasswordRecovery(Email email, String code);
+
+	Mono<Void> sendPasswordRecovered(Email email);
 }

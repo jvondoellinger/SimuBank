@@ -9,10 +9,23 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class CreatePaymentHandler implements CommandHandler<Payment> {
-    private final PaymentService service;
-    public CreatePaymentHandler(PaymentService service) { this.service = service; }
-    @Override public Mono<Payment> handle(Command<Payment> input) {
-        CreatePaymentCommand operation = (CreatePaymentCommand) input;
-        return service.create(operation.userId(), operation.idempotencyKey(), operation.method(), operation.direction(), operation.amount(), operation.description());
-    }
+	private final PaymentService service;
+
+	public CreatePaymentHandler(PaymentService service) {
+		this.service = service;
+	}
+
+	@Override
+	public Mono<Payment> handle(Command<Payment> input) {
+		CreatePaymentCommand operation = (CreatePaymentCommand) input;
+
+		return service.create(
+			operation.userId(),
+			operation.idempotencyKey(),
+			operation.method(),
+			operation.direction(),
+			operation.amount(),
+			operation.description()
+		);
+	}
 }

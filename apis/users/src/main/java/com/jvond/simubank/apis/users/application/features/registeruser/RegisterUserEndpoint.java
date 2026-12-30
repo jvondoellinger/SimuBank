@@ -9,11 +9,15 @@ import reactor.core.publisher.Mono;
 
 @RestController
 public final class RegisterUserEndpoint {
-    private final UserCommandDispatcher commands;
-    public RegisterUserEndpoint(UserCommandDispatcher commands) { this.commands = commands; }
-    @PostMapping("/api/users/register")
-    public Mono<ResponseEntity<RegisterUserResponse>> execute(@Valid @RequestBody CreateUserRequest request) {
-        return commands.handle(new RegisterUserCommand(request.email(), request.displayName(), request.password()))
-                .map(result -> ResponseEntity.status(201).body(result));
-    }
+	private final UserCommandDispatcher commands;
+
+	public RegisterUserEndpoint(UserCommandDispatcher commands) {
+		this.commands = commands;
+	}
+
+	@PostMapping("/api/users/register")
+	public Mono<ResponseEntity<RegisterUserResponse>> execute(@Valid @RequestBody CreateUserRequest request) {
+		return commands.handle(new RegisterUserCommand(request.email(), request.displayName(), request.password()))
+			.map(result -> ResponseEntity.status(201).body(result));
+	}
 }

@@ -11,14 +11,23 @@ import java.util.UUID;
 
 @RestController
 public final class UpdateUserEmailEndpoint {
-    private final UserCommandDispatcher commands;
-    private final UserAuthorization authorization;
-    public UpdateUserEmailEndpoint(UserCommandDispatcher commands, UserAuthorization authorization) { this.commands = commands; this.authorization = authorization; }
-    @PutMapping("/api/users/email")
-    public Mono<ResponseEntity<UpdateUserEmailResponse>> execute(@Valid @RequestBody Mono<UpdateUserEmailRequest> request) {
-        return request.flatMap(value -> authorization.requireOwner(value.userId())
-                .then(commands.handle(UpdateUserEmailMapper.toCommand(value))))
-                .map(user -> ResponseEntity.ok(UpdateUserEmailMapper.toResponse(user)))
-                .defaultIfEmpty(ResponseEntity.notFound().build());
-    }
+	private final UserCommandDispatcher commands;
+	private final UserAuthorization authorization;
+
+	public UpdateUserEmailEndpoint(UserCommandDispatcher commands, UserAuthorization authorization) {
+		this.commands = commands;
+		this.authorization = authorization;
+	}
+
+	@PutMapping("/api/users/email")
+	public Mono<ResponseEntity<UpdateUserEmailResponse>> execute(
+		@Valid @RequestBody Mono<UpdateUserEmailRequest> request
+	) {
+		return request.flatMap(
+			value -> authorization.requireOwner(value.userId())
+				.then(commands.handle(UpdateUserEmailMapper.toCommand(value)))
+		)
+			.map(user -> ResponseEntity.ok(UpdateUserEmailMapper.toResponse(user)))
+			.defaultIfEmpty(ResponseEntity.notFound().build());
+	}
 }

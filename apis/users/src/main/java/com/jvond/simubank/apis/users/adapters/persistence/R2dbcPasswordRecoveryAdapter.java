@@ -15,41 +15,61 @@ import java.util.function.BiFunction;
 
 @Repository
 public class R2dbcPasswordRecoveryAdapter implements PasswordRecoveryRepository {
-    private static final Logger LOG = LoggerFactory.getLogger(R2dbcPasswordRecoveryAdapter.class);
-    private final R2dbcUserRepository users;
-    private final R2dbcPasswordRecoveryRepository recoveries;
-    private final TransactionalOperator transactions;
+	private static final Logger LOG = LoggerFactory.getLogger(R2dbcPasswordRecoveryAdapter.class);
+	private final R2dbcUserRepository users;
+	private final R2dbcPasswordRecoveryRepository recoveries;
+	private final TransactionalOperator transactions;
 
-    public R2dbcPasswordRecoveryAdapter(R2dbcUserRepository users, R2dbcPasswordRecoveryRepository recoveries,
-                                        TransactionalOperator transactions) {
-        this.users = users;
-        this.recoveries = recoveries;
-        this.transactions = transactions;
-    }
+	public R2dbcPasswordRecoveryAdapter(
+		R2dbcUserRepository users,
+		R2dbcPasswordRecoveryRepository recoveries,
+		TransactionalOperator transactions
+	) {
+		this.users = users;
+		this.recoveries = recoveries;
+		this.transactions = transactions;
+	}
 
-    @Override
-    public <T> Mono<T> withLockedAccount(Email email, BiFunction<User, Optional<PasswordRecovery>, Mono<T>> operation) {
-        return PersistenceOperations.mono(LOG, PersistenceOperation.RECOVERY_ACCOUNT_LOCK,
-                        () -> users.lockByEmail(email.value()).map(UserR2dbcMapper::toDomain))
-                .flatMap(user -> PersistenceOperations.mono(LOG, PersistenceOperation.RECOVERY_READ,
-                                () -> recoveries.findById(user.getId()).map(PasswordRecoveryR2dbcMapper::toDomain))
-                        .map(Optional::of).defaultIfEmpty(Optional.empty())
-                        .flatMap(recovery -> operation.apply(user, recovery)))
-                .as(transactions::transactional);
-    }
+	@Override
+	public <T> Mono<T> withLockedAccount(Email email, BiFunction<User, Optional<PasswordRecovery>, Mono<T>> operation) {
+		return PersistenceOperations.mono(
+			LOG,
+			PersistenceOperation.RECOVERY_ACCOUNT_LOCK,
+			() -> users.lockByEmail(email.value()).map(UserR2dbcMapper::toDomain)
+		)
+			.flatMap(
+				user -> PersistenceOperations.mono(
+					LOG,
+					PersistenceOperation.RECOVERY_READ,
+					() -> recoveries.findById(user.getId()).map(PasswordRecoveryR2dbcMapper::toDomain)
+				)
+					.map(Optional::of)
+					.defaultIfEmpty(Optional.empty())
+					.flatMap(recovery -> operation.apply(user, recovery))
+			)
+			.as(transactions::transactional);
+	}
 
-    @Override
-    public Mono<PasswordRecovery> save(PasswordRecovery recovery) {
-        return PersistenceOperations.mono(LOG, PersistenceOperation.RECOVERY_SAVE,
-                () -> recoveries.save(PasswordRecoveryR2dbcMapper.toEntity(recovery))
-                        .map(PasswordRecoveryR2dbcMapper::toDomain));
-    }
+	@Override
+	public Mono<PasswordRecovery> save(PasswordRecovery recovery) {
+		return PersistenceOperations.mono(
+			LOG,
+			PersistenceOperation.RECOVERY_SAVE,
+			() -> recoveries.save(PasswordRecoveryR2dbcMapper.toEntity(recovery))
+				.map(PasswordRecoveryR2dbcMapper::toDomain)
+		);
+	}
 
-    @Override
-    public Mono<User> complete(User user, PasswordRecovery recovery) {
-        return PersistenceOperations.mono(LOG, PersistenceOperation.RECOVERY_COMPLETE,
-                () -> users.save(UserR2dbcMapper.toEntity(user))
-                        .flatMap(saved -> recoveries.save(PasswordRecoveryR2dbcMapper.toEntity(recovery))
-                                .thenReturn(UserR2dbcMapper.toDomain(saved))));
-    }
+	@Override
+	public Mono<User> complete(User user, PasswordRecovery recovery) {
+		return PersistenceOperations.mono(
+			LOG,
+			PersistenceOperation.RECOVERY_COMPLETE,
+			() -> users.save(UserR2dbcMapper.toEntity(user))
+				.flatMap(
+					saved -> recoveries.save(PasswordRecoveryR2dbcMapper.toEntity(recovery))
+						.thenReturn(UserR2dbcMapper.toDomain(saved))
+				)
+		);
+	}
 }

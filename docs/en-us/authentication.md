@@ -25,6 +25,10 @@ DELETION_SCHEDULED accounts cannot start a normal session. Cancellation codes ha
 
 Spring Security WebFlux authenticates JWE cookies through `SecurityWebFilterChain` and propagates the verified session as the reactive security principal. Login uses `ReactiveAuthenticationManager`. Users obtains identity through the shared `CurrentActor` contract and enforces resource ownership. User listing, administrative creation, blocking and unblocking require an administrator. Public registration, login, email verification, password recovery, and cancellation by code are explicit exceptions to session authentication. Refresh uses the refresh cookie and logout accepts an access or refresh session. All other routes require authentication. Cookie CSRF protection requires an exact allowed Origin on authenticated mutations, login, and registration. Public challenges authenticate their purpose by code and are IP-rate-limited. IP limits use the connection address and disregard arbitrary headers. For Render, configure AUTH_TRUSTED_PROXY_CIDRS with verified ingress networks. Only peers in those networks may supply the authorized header (CF-Connecting-IP by default). Render documents Cloudflare protection of this header for public services. The QStash webhook retains signature authentication.
 
+The HTML email confirmation form uses the Spring Security CSRF filter. On `GET /users/verify`, the browser receives an HttpOnly cookie and the form includes a masked token in the hidden `_csrf` field. The POST requires both in addition to the email code. A failed CSRF check returns 403 before the account is confirmed. On HTTPS the `__Host-simubank-csrf` cookie uses Secure, Path=/ and SameSite=Lax.
+
+Cookie-authenticated API writes still require exactly one allowed Origin header, even when the client sends a CSRF token. Public API challenges and webhooks use their own checks and do not require the form token.
+
 ## Configuration
 
 | Environment variable | Default |

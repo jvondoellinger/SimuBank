@@ -25,6 +25,10 @@ Conta DELETION_SCHEDULED não inicia sessão normal. O código de cancelamento p
 
 Spring Security WebFlux autentica os cookies JWE por meio de `SecurityWebFilterChain` e propaga a sessão verificada como principal no contexto reativo. Login usa `ReactiveAuthenticationManager`. Users recebe a identidade pelo contrato `CurrentActor` e aplica a propriedade do recurso. Listagem de usuários, criação administrativa, bloqueio e desbloqueio exigem administrador. O cadastro público, login, confirmação de e-mail, recuperação de senha e cancelamento por código são as exceções explícitas à autenticação de sessão. Renovação usa o cookie refresh e logout aceita a sessão de acesso ou refresh. As demais rotas exigem autenticação. A proteção CSRF de cookies exige Origin exata nas operações autenticadas que alteram estado, no login e no cadastro. Desafios públicos autenticam a finalidade pelo código e têm limite por IP. O limite IP usa endereço da conexão, sem confiar em cabeçalhos arbitrários. Para Render, configure AUTH_TRUSTED_PROXY_CIDRS com as redes de ingresso verificadas. Somente conexões dessas redes podem fornecer o cabeçalho autorizado (CF-Connecting-IP por padrão). O Render documenta a proteção desse cabeçalho pela Cloudflare em serviços públicos. O webhook QStash mantém autenticação por assinatura.
 
+O formulário HTML de confirmação de e-mail usa o filtro CSRF do Spring Security. Ao abrir `GET /users/verify`, o navegador recebe um cookie HttpOnly e o formulário recebe um token mascarado no campo oculto `_csrf`. O POST exige os dois, além do código de e-mail. Se a validação CSRF falhar, o servidor responde com 403 antes de confirmar a conta. Em HTTPS, o cookie `__Host-simubank-csrf` usa Secure, Path=/ e SameSite=Lax.
+
+As operações de escrita da API autenticadas por cookie continuam exigindo um único cabeçalho Origin com valor permitido, mesmo se o cliente enviar um token CSRF. Os desafios públicos da API e os webhooks usam validações próprias e dispensam o token do formulário.
+
 ## Configuração
 
 | Variável de ambiente | Padrão |
