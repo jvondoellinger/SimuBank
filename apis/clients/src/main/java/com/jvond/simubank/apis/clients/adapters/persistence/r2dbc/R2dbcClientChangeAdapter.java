@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.clients.adapters;
+package com.jvond.simubank.apis.clients.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.clients.domain.ports.ClientChangeRepository;
 import com.jvond.simubank.apis.clients.domain.valueobjects.ClientChange;
@@ -10,11 +10,11 @@ import reactor.core.publisher.Mono;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
-final class R2dbcClientChangeRepository implements ClientChangeRepository {
-    private final ChangeDataRepository data;
+final class R2dbcClientChangeAdapter implements ClientChangeRepository {
+    private final R2dbcClientChangeRepository data;
     private final ObjectMapper json;
 
-    R2dbcClientChangeRepository(ChangeDataRepository data, ObjectMapper json) {
+    R2dbcClientChangeAdapter(R2dbcClientChangeRepository data, ObjectMapper json) {
         this.data = data;
         this.json = json;
     }

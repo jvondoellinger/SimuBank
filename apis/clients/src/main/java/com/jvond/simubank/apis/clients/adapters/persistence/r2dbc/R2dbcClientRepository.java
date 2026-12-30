@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.clients.adapters;
+package com.jvond.simubank.apis.clients.adapters.persistence.r2dbc;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -8,7 +8,7 @@ import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import reactor.core.publisher.Mono;
 
-interface ClientDataRepository extends R2dbcRepository<ClientRow, UUID> {
+interface R2dbcClientRepository extends R2dbcRepository<ClientRow, UUID> {
 
     @Query("""
             SELECT c.id,c.user_id,c.cpf,c.full_name,c.birth_date,a.postal_code,a.street,a.house_number,
