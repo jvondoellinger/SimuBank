@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.payments.adapters.persistence;
+package com.jvond.simubank.apis.payments.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.shared.payments.ActualPaymentMethod;
 
@@ -12,11 +12,11 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Component
-final class R2dbcPaymentRepository implements PaymentRepository {
-	private final PaymentDataRepository data;
-	private final CardOutcomeDataRepository cards;
+final class R2dbcPaymentAdapter implements PaymentRepository {
+	private final R2dbcPaymentRepository data;
+	private final R2dbcCardOutcomeRepository cards;
 
-	R2dbcPaymentRepository(PaymentDataRepository data, CardOutcomeDataRepository cards) {
+	R2dbcPaymentAdapter(R2dbcPaymentRepository data, R2dbcCardOutcomeRepository cards) {
 		this.data = data;
 		this.cards = cards;
 	}

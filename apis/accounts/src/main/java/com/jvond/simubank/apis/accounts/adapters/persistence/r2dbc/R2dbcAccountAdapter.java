@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.accounts.adapters;
+package com.jvond.simubank.apis.accounts.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.accounts.domain.aggregates.BankAccount;
 import com.jvond.simubank.apis.accounts.domain.ports.AccountRepository;
@@ -10,12 +10,12 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 @Component
-final class R2dbcAccountRepository implements AccountRepository {
-	private final AccountDataRepository data;
-	private final TransferDataRepository transfers;
+final class R2dbcAccountAdapter implements AccountRepository {
+	private final R2dbcAccountRepository data;
+	private final R2dbcTransferRepository transfers;
 	private final R2dbcEntityTemplate template;
 
-	R2dbcAccountRepository(AccountDataRepository data, TransferDataRepository transfers, R2dbcEntityTemplate template) {
+	R2dbcAccountAdapter(R2dbcAccountRepository data, R2dbcTransferRepository transfers, R2dbcEntityTemplate template) {
 		this.template = template;
 		this.data = data;
 		this.transfers = transfers;

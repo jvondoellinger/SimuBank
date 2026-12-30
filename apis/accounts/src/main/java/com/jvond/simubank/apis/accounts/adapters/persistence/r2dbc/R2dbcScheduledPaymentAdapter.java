@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.accounts.adapters;
+package com.jvond.simubank.apis.accounts.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.accounts.domain.aggregates.ScheduledPayment;
 import com.jvond.simubank.apis.accounts.domain.ports.ScheduledPaymentRepository;
@@ -8,10 +8,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Component
-final class R2dbcScheduledPaymentRepository implements ScheduledPaymentRepository {
-	private final ScheduleDataRepository data;
+final class R2dbcScheduledPaymentAdapter implements ScheduledPaymentRepository {
+	private final R2dbcScheduledPaymentRepository data;
 
-	R2dbcScheduledPaymentRepository(ScheduleDataRepository data) {
+	R2dbcScheduledPaymentAdapter(R2dbcScheduledPaymentRepository data) {
 		this.data = data;
 	}
 

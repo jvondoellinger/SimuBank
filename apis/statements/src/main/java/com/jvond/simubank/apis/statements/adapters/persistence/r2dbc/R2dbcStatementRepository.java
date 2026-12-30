@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.statements.adapters;
+package com.jvond.simubank.apis.statements.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.statements.domain.ports.StatementRepository;
 import java.time.Instant;
@@ -9,7 +9,7 @@ import org.springframework.data.repository.Repository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-interface StatementDataRepository extends Repository<StatementRow, UUID> {
+interface R2dbcStatementRepository extends Repository<StatementRow, UUID> {
 
 	Mono<Long> countByUserId(UUID userId);
 

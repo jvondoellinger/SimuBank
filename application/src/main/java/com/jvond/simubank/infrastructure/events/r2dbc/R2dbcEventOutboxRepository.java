@@ -1,4 +1,4 @@
-package com.jvond.simubank.infrastructure.events;
+package com.jvond.simubank.infrastructure.events.r2dbc;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -7,7 +7,7 @@ import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.repository.Repository;
 import reactor.core.publisher.Mono;
 
-interface OutboxDataRepository extends Repository<OutboxRow, UUID> {
+public interface R2dbcEventOutboxRepository extends Repository<OutboxRow, UUID> {
 
 	@Modifying
 	@Query("""

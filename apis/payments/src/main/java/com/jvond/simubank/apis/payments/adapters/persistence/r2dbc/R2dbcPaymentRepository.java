@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.payments.adapters.persistence;
+package com.jvond.simubank.apis.payments.adapters.persistence.r2dbc;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -8,7 +8,7 @@ import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-interface PaymentDataRepository extends R2dbcRepository<PaymentRow, UUID> {
+interface R2dbcPaymentRepository extends R2dbcRepository<PaymentRow, UUID> {
 
 	Mono<Void> deleteByUserId(UUID userId);
 

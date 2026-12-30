@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.accounts.adapters;
+package com.jvond.simubank.apis.accounts.adapters.persistence.r2dbc;
 
 import java.util.UUID;
 import org.springframework.data.r2dbc.repository.Modifying;
@@ -7,7 +7,7 @@ import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-interface AccountDataRepository extends R2dbcRepository<AccountRow, UUID> {
+interface R2dbcAccountRepository extends R2dbcRepository<AccountRow, UUID> {
 
 	Mono<AccountRow> findByUserId(UUID userId);
 

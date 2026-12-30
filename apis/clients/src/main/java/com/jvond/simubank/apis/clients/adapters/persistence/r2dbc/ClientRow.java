@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.clients.adapters;
+package com.jvond.simubank.apis.clients.adapters.persistence.r2dbc;
 
 import java.time.LocalDate;
 import java.util.UUID;

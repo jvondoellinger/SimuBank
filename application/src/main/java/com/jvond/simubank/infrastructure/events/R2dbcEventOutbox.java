@@ -1,5 +1,6 @@
 package com.jvond.simubank.infrastructure.events;
 
+import com.jvond.simubank.infrastructure.events.r2dbc.R2dbcEventOutboxRepository;
 import com.jvond.simubank.shared.events.DomainEvent;
 import com.jvond.simubank.shared.events.DomainEvents;
 import java.time.Instant;
@@ -11,13 +12,13 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 final class R2dbcEventOutbox implements DomainEvents {
-	private final OutboxDataRepository database;
+	private final R2dbcEventOutboxRepository database;
 	private final ObjectMapper json;
 	private final EventRegistry registry;
 	private final OutboxProperties properties;
 
 	R2dbcEventOutbox(
-		OutboxDataRepository database,
+		R2dbcEventOutboxRepository database,
 		ObjectMapper json,
 		EventRegistry registry,
 		OutboxProperties properties

@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.clients.adapters;
+package com.jvond.simubank.apis.clients.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.clients.domain.aggregates.Client;
 import com.jvond.simubank.apis.clients.domain.ports.ClientRepository;
@@ -10,11 +10,11 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
 @Component
-final class R2dbcClientRepository implements ClientRepository {
-	private final ClientDataRepository data;
+final class R2dbcClientAdapter implements ClientRepository {
+	private final R2dbcClientRepository data;
 	private final R2dbcEntityTemplate template;
 
-	R2dbcClientRepository(ClientDataRepository data, R2dbcEntityTemplate template) {
+	R2dbcClientAdapter(R2dbcClientRepository data, R2dbcEntityTemplate template) {
 		this.data = data;
 		this.template = template;
 	}

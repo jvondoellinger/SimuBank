@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.payments.adapters.persistence;
+package com.jvond.simubank.apis.payments.adapters.persistence.r2dbc;
 
 import java.util.UUID;
 import org.springframework.data.annotation.Id;

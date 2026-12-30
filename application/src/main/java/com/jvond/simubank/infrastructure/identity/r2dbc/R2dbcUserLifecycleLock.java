@@ -1,4 +1,4 @@
-package com.jvond.simubank.infrastructure.identity;
+package com.jvond.simubank.infrastructure.identity.r2dbc;
 
 import com.jvond.simubank.shared.identity.UserLifecycleLock;
 import java.util.UUID;
@@ -8,9 +8,9 @@ import reactor.core.publisher.Mono;
 
 @Component
 final class R2dbcUserLifecycleLock implements UserLifecycleLock {
-	private final LifecycleDataRepository data;
+	private final R2dbcUserLifecycleRepository data;
 
-	R2dbcUserLifecycleLock(LifecycleDataRepository data) {
+	R2dbcUserLifecycleLock(R2dbcUserLifecycleRepository data) {
 		this.data = data;
 	}
 

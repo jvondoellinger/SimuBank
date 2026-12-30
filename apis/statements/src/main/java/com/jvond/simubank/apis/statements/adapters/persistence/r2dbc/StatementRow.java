@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.statements.adapters;
+package com.jvond.simubank.apis.statements.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.shared.payments.ActualPaymentMethod;
 import com.jvond.simubank.shared.payments.PaymentMethod;

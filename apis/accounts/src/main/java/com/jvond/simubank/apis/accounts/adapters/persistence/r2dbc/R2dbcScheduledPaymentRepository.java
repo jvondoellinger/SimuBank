@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.accounts.adapters;
+package com.jvond.simubank.apis.accounts.adapters.persistence.r2dbc;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -8,7 +8,7 @@ import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-interface ScheduleDataRepository extends R2dbcRepository<ScheduleRow, UUID> {
+interface R2dbcScheduledPaymentRepository extends R2dbcRepository<ScheduleRow, UUID> {
 
 	Mono<ScheduleRow> findByUserIdAndId(UUID userId, UUID id);
 

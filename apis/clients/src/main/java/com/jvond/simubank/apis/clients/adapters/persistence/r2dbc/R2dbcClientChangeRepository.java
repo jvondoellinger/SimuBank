@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.clients.adapters;
+package com.jvond.simubank.apis.clients.adapters.persistence.r2dbc;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -7,7 +7,7 @@ import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import reactor.core.publisher.Mono;
 
-interface ChangeDataRepository extends R2dbcRepository<ChangeRow, UUID> {
+interface R2dbcClientChangeRepository extends R2dbcRepository<ChangeRow, UUID> {
 
 	Mono<Boolean> existsByRequestIdAndUserIdAndExpiresAtAfter(UUID requestId, UUID userId, Instant now);
 
