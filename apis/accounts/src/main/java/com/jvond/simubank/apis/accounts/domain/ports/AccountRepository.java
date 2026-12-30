@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.List;
 
 public interface AccountRepository {
+    Mono<UUID> ownerOf(UUID accountId);
     Mono<Void> create(UUID userId,UUID clientId);
     Mono<BankAccount> findByUser(UUID userId);
     Mono<BankAccount> lockByUser(UUID userId);

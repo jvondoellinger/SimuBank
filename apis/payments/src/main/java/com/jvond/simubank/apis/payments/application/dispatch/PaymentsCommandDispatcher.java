@@ -12,6 +12,8 @@ import com.jvond.simubank.shared.commands.CommandHandler;
 import com.jvond.simubank.shared.exceptions.CommandExecutionException;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
+import com.jvond.simubank.apis.payments.application.features.createpix.*;
+import com.jvond.simubank.apis.payments.application.features.cancelpix.*;
 import java.util.Map;
 
 @Component
@@ -19,8 +21,10 @@ public final class PaymentsCommandDispatcher {
     private final Map<Class<?>, CommandHandler<?>> handlers;
     public PaymentsCommandDispatcher(CreatePaymentHandler handler0,
             RefundPaymentHandler handler1,
-            ProcessStripeWebhookHandler handler2) {
-        handlers = Map.ofEntries(Map.entry(CreatePaymentCommand.class, handler0),
+            ProcessStripeWebhookHandler handler2, CreatePixHandler createPix, CancelPixHandler cancelPix) {
+        handlers = Map.ofEntries(Map.entry(CreatePixCommand.class, createPix),
+                Map.entry(CancelPixCommand.class, cancelPix),
+                Map.entry(CreatePaymentCommand.class, handler0),
                 Map.entry(RefundPaymentCommand.class, handler1),
                 Map.entry(ProcessStripeWebhookCommand.class, handler2));
     }

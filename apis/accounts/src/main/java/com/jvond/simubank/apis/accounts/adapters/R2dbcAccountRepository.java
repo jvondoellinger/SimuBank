@@ -18,6 +18,10 @@ final class R2dbcAccountRepository implements AccountRepository {
         return db.sql("INSERT INTO simubank.bank_accounts(id,user_id,client_id) VALUES(:id,:user,:client) ON CONFLICT(user_id) DO NOTHING")
                 .bind("id",UUID.randomUUID()).bind("user",userId).bind("client",clientId).fetch().rowsUpdated().then();
     }
+    @Override public Mono<UUID> ownerOf(UUID accountId) {
+        return db.sql("SELECT user_id FROM simubank.bank_accounts WHERE id=:id")
+                .bind("id", accountId).map((row, metadata) -> row.get("user_id", UUID.class)).one();
+    }
     @Override public Mono<BankAccount> findByUser(UUID userId){
         return db.sql("SELECT * FROM simubank.bank_accounts WHERE user_id=:user").bind("user",userId).map((r,m)->account(r)).one();
     }

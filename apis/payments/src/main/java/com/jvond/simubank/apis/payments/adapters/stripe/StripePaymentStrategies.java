@@ -23,6 +23,6 @@ class StripePaymentStrategies {
     }
     private record CheckoutStrategy(StripeSandboxGateway gateway,Payment.Method method,String providerType,boolean allowed) implements PaymentStrategy {
         @Override public boolean enabled(){return allowed&&gateway.configured();}
-        @Override public Mono<ProviderResult> start(Payment payment){return gateway.checkout(payment,providerType);}
+        @Override public Mono<ProviderResult> start(Payment payment){return payment.pix() == null ? gateway.checkout(payment,providerType) : gateway.pix(payment);}
     }
 }

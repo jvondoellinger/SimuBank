@@ -1,22 +1,29 @@
 package com.jvond.simubank.apis.payments.domain.aggregates;
 
+import com.jvond.simubank.apis.payments.domain.valueobjects.PixCharge;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.Objects;
 
 public record Payment(UUID id,UUID userId,Method method,Direction direction,long amount,String description,
                       Status status,Boolean expectedSuccess,String actualMethod,String intentId,String sessionId,String actionUrl,
-                      long refundedAmount,long version,Instant createdAt,Instant updatedAt) {
+                      long refundedAmount,long version,Instant createdAt,Instant updatedAt, PixCharge pix) {
     public enum Method { CARD, CREDIT_CARD, DEBIT_CARD, PIX, BOLETO, APPLE_PAY, GOOGLE_PAY, DYNAMIC_CHECKOUT;
         public boolean simulatedCard(){return this==CARD||this==CREDIT_CARD||this==DEBIT_CARD;}
     }
     public enum Direction { DEPOSIT, PURCHASE }
     public enum Status {
-        PENDING, REQUIRES_ACTION, PROCESSING, SUCCEEDED, FAILED, CANCELED, REFUND_PENDING,
+        PENDING, REQUIRES_ACTION, PROCESSING, SUCCEEDED, FAILED, CANCELED, EXPIRED, REFUND_PENDING,
         PARTIALLY_REFUNDED, REFUNDED, DISPUTED, REVIEW_REQUIRED;
         public boolean awaitingSettlement(){return this==PENDING||this==REQUIRES_ACTION||this==PROCESSING;}
     }
+    public boolean hasInstructions() {
+        return pix != null && status == Status.REQUIRES_ACTION && !pix.expired(Instant.now());
+    }
+
     public Payment {
+        if (pix != null && (method != Method.PIX || direction != Direction.DEPOSIT || userId.equals(pix.senderId())))
+            throw new IllegalArgumentException("INVALID_PIX_CHARGE");
         Objects.requireNonNull(id);Objects.requireNonNull(userId);Objects.requireNonNull(method);Objects.requireNonNull(direction);
         Objects.requireNonNull(status);Objects.requireNonNull(createdAt);Objects.requireNonNull(updatedAt);
         if(amount<=0||refundedAmount<0||refundedAmount>amount||version<0||description==null||description.isBlank()

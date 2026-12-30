@@ -56,6 +56,44 @@ public final class StripeSandboxGateway implements PaymentProvider {
         });
     }
 
+    public Mono<ProviderResult> pix(Payment payment) {
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("amount", Long.toString(payment.amount()));
+        form.add("currency", "brl");
+        form.add("confirm", "true");
+        form.add("allowed_payment_method_types[]", "pix");
+        form.add("payment_method_data[type]", "pix");
+        // The payer may be unknown when sharing a code. Only use synthetic sandbox details.
+        form.add("payment_method_data[billing_details][name]", "SimuBank Sandbox");
+        form.add("payment_method_data[billing_details][email]", "pix@example.com");
+        form.add("payment_method_data[billing_details][address][country]", "BR");
+        form.add("metadata[simubank_payment_id]", payment.id().toString());
+        return post("/payment_intents", payment.id().toString(), form)
+                .map(result -> pixResult(payment, result));
+    }
+
+    static ProviderResult pixResult(Payment payment, JsonNode result) {
+        if (result.has("error"))
+            return new ProviderResult(Payment.Status.FAILED, null, null, null, text(result.path("error"), "code"));
+        requireSandbox(result);
+        String intent = text(result, "id");
+        if (intent == null || !intent.startsWith("pi_") || result.path("amount").asLong(-1) != payment.amount()
+                || !"brl".equals(text(result, "currency"))
+                || !payment.id().toString().equals(text(result.path("metadata"), "simubank_payment_id")))
+            throw new IllegalStateException("INVALID_PIX_INTENT");
+        JsonNode qr = result.path("next_action").path("pix_display_qr_code");
+        String code = text(qr, "data");
+        String image = text(qr, "image_url_png");
+        long expiry = qr.path("expires_at").asLong(0);
+        if (!"requires_action".equals(text(result, "status")) || code == null || code.isBlank()
+                || image == null || !image.startsWith("https://") || expiry <= 0)
+            return new ProviderResult(Payment.Status.REVIEW_REQUIRED, intent, null, null, "PIX_INSTRUCTIONS_UNAVAILABLE");
+        var pix = new com.jvond.simubank.apis.payments.domain.valueobjects.PixCharge(
+                payment.pix().senderId(), code, image, java.time.Instant.ofEpochSecond(expiry));
+        return new ProviderResult(Payment.Status.REQUIRES_ACTION, intent, null,
+                text(qr, "hosted_instructions_url"), null, pix);
+    }
+
     Mono<ProviderResult> checkout(Payment payment,String type){
         var form=new LinkedMultiValueMap<String,String>();
         form.add("mode","payment");form.add("success_url",successUrl);form.add("cancel_url",cancelUrl);

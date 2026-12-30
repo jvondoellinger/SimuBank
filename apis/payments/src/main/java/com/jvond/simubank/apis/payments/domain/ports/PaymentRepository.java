@@ -12,6 +12,8 @@ public interface PaymentRepository {
     Mono<Payment> lockByIntent(String intentId);
     Mono<Boolean> selectCardOutcome(UUID userId,boolean randomized);
     Mono<Payment> storeCardOutcome(UUID paymentId,boolean expected);
+    Mono<Void> storeInstructions(UUID id, com.jvond.simubank.apis.payments.domain.valueobjects.PixCharge pix);
+    reactor.core.publisher.Flux<UUID> expiredPix(int limit);
     Mono<Claim> claim(Duration lease);
     Mono<Payment> update(Payment previous,Payment.Status status,String actualMethod,String intent,String session,String action,long refunded);
     Mono<Void> retry(Claim claim,Duration delay);

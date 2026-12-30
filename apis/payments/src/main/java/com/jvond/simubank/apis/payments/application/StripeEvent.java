@@ -17,6 +17,9 @@ public record StripeEvent(String id,String type,UUID paymentId,String intentId,S
         String intent=type.startsWith("payment_intent.")?text(object,"id"):text(object,"payment_intent");
         String session=type.startsWith("checkout.session.")?text(object,"id"):null;
         long amount=object.path(session==null?"amount":"amount_total").asLong(-1);String currency=text(object,"currency");
+        if ("payment_intent.succeeded".equals(type) && object.has("amount_received")
+                && object.path("amount_received").asLong(-1) != amount)
+            throw new IllegalArgumentException("STRIPE_AMOUNT_MISMATCH");
         Status target=switch(type){
             case "payment_intent.succeeded","checkout.session.async_payment_succeeded" -> Status.SUCCEEDED;
             case "checkout.session.completed" -> "paid".equals(text(object,"payment_status"))?Status.SUCCEEDED:Status.PROCESSING;

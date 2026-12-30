@@ -8,6 +8,10 @@ final class GetPaymentMapper {
         return new GetPaymentQuery(userId, id);
     }
     static GetPaymentResponse toResponse(Payment result) {
-        return new GetPaymentResponse(result.id(), result.method(), result.actualMethod(), result.direction(), result.amount(), result.description(), result.status(), result.actionUrl(), result.refundedAmount(), result.createdAt(), result.updatedAt(), "BRL");
+        boolean show = result.hasInstructions();
+        return new GetPaymentResponse(result.id(), result.method(), result.actualMethod(), result.direction(), result.amount(), result.description(), result.status(), result.pix() == null || show ? result.actionUrl() : null, result.refundedAmount(), result.createdAt(), result.updatedAt(), "BRL",
+                show ? result.pix().copyPaste() : null,
+                show ? result.pix().qrCodeUrl() : null,
+                result.pix() == null ? null : result.pix().expiresAt());
     }
 }
