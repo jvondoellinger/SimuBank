@@ -148,3 +148,11 @@ Features coordinate use cases. The domain defines rules and integration contract
 - Public contracts and events between modules.
 - Final convention for `background/`.
 - Reactive transactions, persistence, events, failures, and observability.
+
+## Reactive repositories
+
+In `accounts`, `clients`, `payments`, and `statements`, the adapter implements the domain port and converts persistence records. The `R2dbc*Repository` interfaces own the queries in `adapters/persistence/r2dbc`. The `R2dbc*Adapter` adapters and persistence records share this package. Application repositories live in `events/r2dbc` and `identity/r2dbc`. Prefer inherited or derived Spring Data R2DBC methods for lookups, counts, existence checks, and deletes. For a client with an application-assigned UUID, `R2dbcEntityTemplate.insert` generates the INSERT without treating the key as an existing entity.
+
+Use `@Query` for joins, conditional operations, JSONB, explicitly ordered pages, and locks. Use `@Modifying` when a write only needs a count or completion. With `RETURNING`, map the returned rows. The outbox follows the same separation. The lifecycle advisory lock uses `DatabaseClient` in a dedicated repository because it does not represent an entity.
+
+Repositories participate in the use case's reactive transaction. Business rules remain independent of Spring Data. JPA and JDBC block the calling thread and do not automatically participate in the R2DBC transaction. Flyway continues to use JDBC at startup.

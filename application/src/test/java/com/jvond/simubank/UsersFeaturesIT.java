@@ -3,6 +3,10 @@ package com.jvond.simubank;
 import com.jvond.simubank.apis.users.domain.aggregates.*;
 import com.jvond.simubank.apis.users.domain.ports.*;
 import com.jvond.simubank.apis.users.domain.valueobjects.Email;
+import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
+import com.jvond.simubank.apis.payments.domain.ports.PaymentRepository;
+import org.springframework.transaction.ReactiveTransactionManager;
+import org.springframework.transaction.reactive.TransactionalOperator;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -115,6 +119,43 @@ class UsersFeaturesIT {
         nextMessage=0;
         http=WebTestClient.bindToServer().baseUrl("http://localhost:"+port).defaultHeader("X-Users-Feature-Test","true").responseTimeout(Duration.ofSeconds(20)).build();
     }
+    @Test
+    void paymentRepositoryPreservesLeasesNullableFieldsAndIdempotency(
+            @Autowired PaymentRepository payments, @Autowired ReactiveTransactionManager manager) {
+        UUID owner = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        String intent = "pi_" + id;
+        Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        Payment payment = new Payment(id, owner, Payment.Method.CARD, Payment.Direction.DEPOSIT,
+                1000, "Repository test", Payment.Status.PENDING, null, null, null, null, null,
+                0, 0, now, now);
+
+        // Keep the pending row invisible to the background worker until the test has settled it.
+        var scenario = payments.insert(payment).doOnNext(Assertions::assertTrue)
+                .then(payments.insert(payment)).doOnNext(Assertions::assertFalse)
+                .then(payments.get(id)).doOnNext(found -> assertEquals(payment, found))
+                .then(payments.selectCardOutcome(owner, true)).doOnNext(Assertions::assertTrue)
+                .then(payments.selectCardOutcome(owner, true)).doOnNext(Assertions::assertFalse)
+                .then(payments.claim(Duration.ofMinutes(1)))
+                .switchIfEmpty(reactor.core.publisher.Mono.error(new AssertionError("Missing lease")))
+                .flatMap(claim -> {
+                    assertEquals(id, claim.payment().id());
+                    assertEquals(1, claim.attempts());
+                    return payments.retry(claim, Duration.ZERO);
+                })
+                .then(payments.lock(id))
+                .flatMap(row -> payments.update(row, Payment.Status.SUCCEEDED, null, intent, null, null, 0))
+                .doOnNext(row -> assertEquals(1, row.version()))
+                .then(payments.registerEvent("evt_" + id, id)).doOnNext(Assertions::assertTrue)
+                .then(payments.registerEvent("evt_" + id, id)).doOnNext(Assertions::assertFalse)
+                .then(payments.lockByIntent(intent));
+        Payment result = TransactionalOperator.create(manager).transactional(scenario).block(Duration.ofSeconds(20));
+        assertNotNull(result);
+        assertEquals(Payment.Status.SUCCEEDED, result.status());
+        payments.deleteByUser(owner).block(Duration.ofSeconds(10));
+        assertNull(payments.get(id).block(Duration.ofSeconds(10)));
+    }
+
     @Test void clientRegistrationAndVerifiedChangeUseDurableEvents() throws Exception {
         UUID owner = UUID.randomUUID();
         String email = "client-owner@example.com";
