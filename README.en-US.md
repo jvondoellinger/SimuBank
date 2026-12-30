@@ -27,6 +27,14 @@ The proposed architecture combines **Domain-Driven Design (DDD), Ports and Adapt
 
 This documentation records the architecture and its conventions. The users module documents describe its implemented core, persistence, and features. Content will be refined in stages after review.
 
+## Pre-merge checks
+
+For PRs targeting `main`, require the GitHub Actions checks `verify` and `Dependency Review` in **Settings → Rules → Rulesets**. The first runs Maven tests, including schedule ownership and HTML response protection, and builds the Docker image. The second requires **Dependency graph** and blocks newly introduced dependencies with high or critical vulnerabilities.
+
+At the end of `verify`, Trivy scans the locally loaded runtime image without publishing it. GitHub Actions retains the `trivy-image` artifact for 14 days. High and critical vulnerabilities appear in the report. Only scanner or report upload errors fail this stage.
+
+In **Settings → Advanced Security**, use CodeQL default setup for Java/Kotlin. Results appear on PRs and under **Security → Code scanning**. CodeQL is advisory.
+
 ## Documentation languages
 
 Maintain equivalent versions in Brazilian Portuguese (`pt-BR`) and American English (`en-US`). Portuguese documents remain under `docs/`; English versions are under `docs/en-us/`. Update both versions together when changing a rule or contract. Application identifiers and commits use en-US; pull request titles and descriptions use pt-BR.

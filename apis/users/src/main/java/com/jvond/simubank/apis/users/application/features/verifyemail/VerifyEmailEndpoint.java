@@ -5,11 +5,22 @@ import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
 import jakarta.validation.Valid;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.util.HtmlUtils;
 import reactor.core.publisher.Mono;
 import java.util.UUID;
 
 @RestController
 public final class VerifyEmailEndpoint {
+	private static final String FORM_POLICY = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+
+	private static ResponseEntity.BodyBuilder htmlResponse() {
+		return ResponseEntity.ok()
+			.contentType(MediaType.TEXT_HTML)
+			.cacheControl(CacheControl.noStore())
+			.header("Referrer-Policy", "no-referrer")
+			.header("Content-Security-Policy", FORM_POLICY);
+	}
+
 	private final UserCommandDispatcher commands;
 
 	public VerifyEmailEndpoint(UserCommandDispatcher commands) {
@@ -36,18 +47,13 @@ public final class VerifyEmailEndpoint {
 		if (!code.matches("[0-9]{8}")) {
 			throw new InvalidUserDataException("Verification code must contain exactly 8 digits.");
 		}
-
 		String html = "<!doctype html><html lang=\"en-US\"><head><meta charset=\"UTF-8\"><meta name=\"referrer\" content=\"no-referrer\"><title>Verify your email</title></head>"
 			+ "<body><h1>Verify your SimuBank email</h1><form method=\"post\" action=\"/users/verify\">"
-			+ "<input type=\"hidden\" name=\"userId\" value=\"" + userId + "\">"
-			+ "<label>Verification code <input name=\"code\" value=\"" + code
+			+ "<input type=\"hidden\" name=\"userId\" value=\"" + HtmlUtils.htmlEscape(userId.toString()) + "\">"
+			+ "<label>Verification code <input name=\"code\" value=\"" + HtmlUtils.htmlEscape(code)
 			+ "\" pattern=\"[0-9]{8}\" maxlength=\"8\" required></label>"
 			+ "<button type=\"submit\">Verify email</button></form></body></html>";
-
-		return ResponseEntity.ok()
-			.cacheControl(CacheControl.noStore())
-			.header("Referrer-Policy", "no-referrer")
-			.body(html);
+		return htmlResponse().body(html);
 	}
 
 	@PostMapping(
@@ -58,9 +64,7 @@ public final class VerifyEmailEndpoint {
 	public Mono<ResponseEntity<String>> confirmForm(@Valid @ModelAttribute VerifyEmailForm form) {
 		return commands.handle(new VerifyEmailCommand(form.userId(), form.code()))
 			.map(
-				user -> ResponseEntity.ok()
-					.cacheControl(CacheControl.noStore())
-					.header("Referrer-Policy", "no-referrer")
+				user -> htmlResponse()
 					.body(
 						"<!doctype html><html lang=\"en-US\"><head><title>Email verified</title></head><body><h1>Email verified</h1><p>Your user is now active.</p></body></html>"
 					)

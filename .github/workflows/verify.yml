@@ -9,6 +9,18 @@ permissions:
   contents: read
 
 jobs:
+  dependency-review:
+    name: Dependency Review
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+
   verify:
     runs-on: ubuntu-latest
     steps:
@@ -23,10 +35,58 @@ jobs:
           java scripts/BackendStyle.java --check
           mvn --batch-mode --no-transfer-progress formatter:validate -Dformatter.cache.skip=true
       - run: mvn --batch-mode --no-transfer-progress -Pnewrelic verify
+      - name: Confirm security regression coverage
+        shell: python
+        run: |
+          import os
+          import xml.etree.ElementTree as ET
+
+          reports = {
+              "application/target/failsafe-reports/TEST-com.jvond.simubank.UsersFeaturesIT.xml": {
+                  "schedulesAreIsolatedBetweenAuthenticatedOwners": "Schedules — list, cross-owner lookup, denied cancellation and owner cancellation",
+                  "rejectedVerificationCodeIsNotReflectedInResponse": "Invalid verification code and JSON headers",
+                  "emailFormConfirmsAndChangingActiveEmailRemovesAccess": "Verification form, CSP and privacy headers",
+              },
+              "shared/target/surefire-reports/TEST-com.jvond.simubank.shared.adapters.email.sendpulse.EmailContentTest.xml": {
+                  "escapesTextAndAttributeValuesOnlyWhenRenderingHtml": "HTML email escaping",
+              },
+          }
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print("## Security regression tests", file=summary)
+              for path, tests in reports.items():
+                  suite = ET.parse(path)
+                  for name, description in tests.items():
+                      case = suite.find(f"./testcase[@name='{name}']")
+                      if case is None or any(case.find(tag) is not None for tag in ("skipped", "failure", "error")):
+                          raise SystemExit(f"Missing or unsuccessful Maven test: {name}")
+                      print(f"- {description} (`{name}`) passed", file=summary)
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: false
+          load: true
+          tags: simubank:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Trivy - scan runtime image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: docker
+        with:
+          version: v0.77.0
+          scan-type: image
+          image-ref: simubank:${{ github.sha }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '0'
+          format: table
+          output: trivy-image.txt
+          timeout: 10m
+      - name: Upload Trivy report
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-image
+          path: trivy-image.txt
+          if-no-files-found: error
+          retention-days: 14
