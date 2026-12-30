@@ -31,6 +31,8 @@ Esta documentação registra a arquitetura e suas convenções. Os documentos do
 
 Para integrar um PR à `main`, exija os checks `verify` e `Dependency Review` do GitHub Actions em **Settings → Rules → Rulesets**. O primeiro executa os testes Maven, incluindo o isolamento dos agendamentos por titular e a proteção das respostas HTML, e valida a imagem Docker. O segundo exige o **Dependency graph** ativo e bloqueia novas dependências com vulnerabilidades de severidade alta ou crítica.
 
+No fim de `verify`, o Trivy analisa a imagem Docker final carregada localmente, sem publicá-la. O artefato `trivy-image` fica disponível por 14 dias no GitHub Actions. Vulnerabilidades altas e críticas aparecem no relatório. Apenas falhas na execução do Trivy ou no envio do relatório reprovam essa etapa.
+
 Em **Settings → Advanced Security**, use a configuração padrão do CodeQL para Java/Kotlin. Os resultados aparecem nos PRs e em **Security → Code scanning**. O CodeQL é informativo.
 
 ## Idiomas da documentação

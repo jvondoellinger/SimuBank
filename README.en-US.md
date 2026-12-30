@@ -31,6 +31,8 @@ This documentation records the architecture and its conventions. The users modul
 
 For PRs targeting `main`, require the GitHub Actions checks `verify` and `Dependency Review` in **Settings → Rules → Rulesets**. The first runs Maven tests, including schedule ownership and HTML response protection, and builds the Docker image. The second requires **Dependency graph** and blocks newly introduced dependencies with high or critical vulnerabilities.
 
+At the end of `verify`, Trivy scans the locally loaded runtime image without publishing it. GitHub Actions retains the `trivy-image` artifact for 14 days. High and critical vulnerabilities appear in the report. Only scanner or report upload errors fail this stage.
+
 In **Settings → Advanced Security**, use CodeQL default setup for Java/Kotlin. Results appear on PRs and under **Security → Code scanning**. CodeQL is advisory.
 
 ## Documentation languages
