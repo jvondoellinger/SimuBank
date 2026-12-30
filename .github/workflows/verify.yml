@@ -31,6 +31,31 @@ jobs:
           java-version: '21'
           cache: maven
       - run: mvn --batch-mode --no-transfer-progress -Pnewrelic verify
+      - name: Confirm security regression coverage
+        shell: python
+        run: |
+          import os
+          import xml.etree.ElementTree as ET
+
+          reports = {
+              "application/target/failsafe-reports/TEST-com.jvond.simubank.UsersFeaturesIT.xml": {
+                  "schedulesAreIsolatedBetweenAuthenticatedOwners": "Schedules — list, cross-owner lookup, denied cancellation and owner cancellation",
+                  "rejectedVerificationCodeIsNotReflectedInResponse": "Invalid verification code and JSON headers",
+                  "emailFormConfirmsAndChangingActiveEmailRemovesAccess": "Verification form, CSP and privacy headers",
+              },
+              "shared/target/surefire-reports/TEST-com.jvond.simubank.shared.adapters.email.sendpulse.EmailContentTest.xml": {
+                  "escapesTextAndAttributeValuesOnlyWhenRenderingHtml": "HTML email escaping",
+              },
+          }
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print("## Security regression tests", file=summary)
+              for path, tests in reports.items():
+                  suite = ET.parse(path)
+                  for name, description in tests.items():
+                      case = suite.find(f"./testcase[@name='{name}']")
+                      if case is None or any(case.find(tag) is not None for tag in ("skipped", "failure", "error")):
+                          raise SystemExit(f"Missing or unsuccessful Maven test: {name}")
+                      print(f"- {description} (`{name}`) passed", file=summary)
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
