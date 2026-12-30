@@ -17,7 +17,7 @@
         <img src="/assets/simubank-500bb1bf97b4.jpg" alt="Logo SimuBank" class="w-10 h-10 rounded-md object-cover" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
         <div class="flex flex-col">
           <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">SimuBank</span>
-          <span class="font-label text-label-sm text-light-primary dark:text-orange-vibrant" data-design-text-token="label-sm">Estilo Jorge • Entrar na Conta</span>
+          <span class="font-label text-label-sm text-light-primary dark:text-orange-vibrant" data-design-text-token="label-sm">Entrar na Conta</span>
         </div>
       </div>
 
@@ -88,10 +88,10 @@
             </div>
           </div>
 
-          <label class="flex items-center gap-gutter-sm cursor-pointer">
-            <input type="checkbox" class="rounded-sm border-light-outline-variant dark:border-dark-outline-variant text-orange-vibrant focus:ring-0" disabled="" title="A duração da sessão é definida pelo servidor">
-            <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Manter sessão ativa neste dispositivo</span>
-          </label>
+          <div class="bank-actions">
+            <button type="button" data-verify class="font-label text-label-md text-light-primary dark:text-orange-vibrant hover:underline">Reenviar confirmação</button>
+            <button type="button" data-restore class="font-label text-label-md text-light-primary dark:text-orange-vibrant hover:underline">Cancelar exclusão agendada</button>
+          </div>
 
           <p id="login-err-dl" hidden="" class="font-label text-label-md text-light-tertiary dark:text-red-vibrant" role="alert">Informe seu e-mail e sua senha para entrar.</p>
           <p id="login-ok-dl" hidden="" class="font-label text-label-md text-on-success dark:text-success" role="status">Autenticado com sucesso! Redirecionando para o painel...</p>

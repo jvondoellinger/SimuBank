@@ -1,4 +1,4 @@
-import { errorMessage } from "./api.js?v=2";
+import { errorMessage } from "./api.js?v=5";
 
 const replacements = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -150,4 +150,56 @@ export function confirm(title, detail, label, callback, complete) {
     panel.close();
     complete(result);
   });
+}
+
+export function bindCopy(root, value) {
+  const button = query(root, "[data-copy]");
+  const message = query(root, "[data-copy-status]");
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setText(message, "Copiado.");
+    } catch {
+      const input = query(root, "[data-copy-value]");
+      input.focus();
+      input.select();
+      setText(message, "Selecione e copie o texto acima.");
+    }
+  };
+}
+
+export function recipientFields() {
+  return `<div class="flex flex-col gap-gutter-sm">
+    <label class="flex flex-col gap-gutter-xs font-label text-label-md">Identificar destinatário por
+      <select name="recipientType" class="${fieldStyle}">
+        <option value="CPF">CPF</option>
+        <option value="EMAIL">E-mail</option>
+        <option value="PHONE">Telefone</option>
+        <option value="RANDOM">Chave aleatória</option>
+      </select>
+    </label>
+    ${field("Destinatário", "destination", "text", 'autocomplete="off" autocapitalize="none" spellcheck="false"')}
+  </div>`;
+}
+
+export function bindRecipientFields(form) {
+  const { recipientType, destination } = form.elements;
+  const formats = {
+    CPF: ["000.000.000-00", "numeric", 14],
+    EMAIL: ["nome@exemplo.com", "email", 254],
+    PHONE: ["(00) 90000-0000", "tel", 15],
+    RANDOM: ["Cole a chave aleatória", "text", 36],
+  };
+  function configure() {
+    const [example, mode, length] = formats[recipientType.value];
+    destination.value = "";
+    destination.type = mode === "numeric" ? "text" : mode;
+    destination.inputMode = mode;
+    destination.placeholder = example;
+    destination.maxLength = length;
+    setText(query(form, "[data-feedback]"), "");
+  }
+  recipientType.onchange = configure;
+  form.onreset = () => queueMicrotask(configure);
+  configure();
 }

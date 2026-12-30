@@ -9,6 +9,8 @@ public interface AccountIdentityLookup {
 
 	Mono<Account> find(UUID userId);
 
+	Mono<UUID> ownerOfVerifiedEmail(String email);
+
 	record Account(
 		UUID id,
 		long version,

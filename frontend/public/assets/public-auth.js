@@ -1,5 +1,5 @@
-import { login, publicPost } from "./api.js?v=2";
-import { all, bindForm, dialog, esc, feedback, field, query, setText, submitButton } from "./ui.js?v=2";
+import { login, publicPost } from "./api.js?v=5";
+import { all, bindForm, dialog, esc, feedback, field, query, setText, submitButton } from "./ui.js?v=5";
 
 const policies = {
   privacidade: ["Política de Privacidade (LGPD — Lei nº 13.709/2018)",
@@ -55,6 +55,35 @@ function confirmEmail(email, complete) {
   });
 }
 
+function requestAccessCode(email, restore, complete) {
+  const path = restore ? "/api/users/deletion/cancellation" : "/api/users/email-verifications";
+  const title = restore ? "Cancelar exclusão agendada" : "Reenviar confirmação";
+  const panel = dialog(title, `<form class="${formClass}">
+    ${field("E-mail", "email", "email", emailOptions)}
+    ${submitButton("Enviar código")}${feedback}</form>`);
+  const form = query(panel, "form");
+  form.elements.email.value = email;
+  bindForm(form, async (values) => {
+    const address = values.email.trim();
+    await publicPost(path, { email: address });
+    return address;
+  }, (address) => {
+    panel.close();
+    if (!restore) {
+      confirmEmail(address, complete);
+      return;
+    }
+    const next = dialog("Confirmar recuperação da conta", `<form class="${formClass}">
+      <p>Se houver uma exclusão agendada para esse e-mail, você receberá um código de recuperação.</p>
+      ${field("Código de recuperação", "code", "text", codeOptions)}
+      ${submitButton("Cancelar exclusão")}${feedback}</form>`);
+    bindForm(query(next, "form"), ({ code }) => publicPost(path + "/confirm", { email: address, code }), () => {
+      next.close();
+      complete(address);
+    });
+  });
+}
+
 function wireLogin(root, context) {
   const form = query(root, 'form[id^="login-form-"]');
   const email = query(form, '[id^="login-id-"]');
@@ -73,6 +102,12 @@ function wireLogin(root, context) {
   };
   const forgot = query(form, '[id^="btn-forgot-"]');
   forgot.onclick = () => recoverPassword(email.value);
+  query(form, "[data-verify]").onclick = () => requestAccessCode(email.value, false, context.onVerified);
+  query(form, "[data-restore]").onclick = () => requestAccessCode(email.value, true, (address) => {
+    email.value = address;
+    setText(feedbackNode(form), "Exclusão cancelada. Entre com sua senha.");
+    password.focus();
+  });
   bindForm(form, (values) => login(values.email.trim(), values.password), () => context.onLogin(email.value.trim()));
 }
 

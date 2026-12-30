@@ -10,6 +10,7 @@ final class TransferMapper {
 		return new TransferCommand(
 			userId,
 			request.destinationAccount(),
+			request.recipient(),
 			request.reference(),
 			request.amount()
 		);

@@ -10,7 +10,7 @@
         <img src="/assets/simubank-500bb1bf97b4.jpg" alt="Logo SimuBank" class="w-9 h-9 rounded-md object-cover" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
         <div class="flex flex-col">
           <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Boletos</span>
-          <span class="font-label text-label-sm text-orange-vibrant">Código de barras</span>
+          <span class="font-label text-label-sm text-orange-vibrant">Histórico e emissão</span>
         </div>
       </div>
 
@@ -29,41 +29,8 @@
     </header>
 
     <main class="px-page-margin py-gutter-md flex flex-col gap-gutter-md">
-      <!-- Pagamento de Boleto -->
-      <section class="p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
-        <div class="flex items-center justify-between">
-          <h1 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Pagar boleto</h1>
-          <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-orange-vibrant text-on-orange-vibrant font-label text-label-sm">Vence 30/12</span>
-        </div>
-
-        <div class="flex flex-col gap-gutter-xs">
-          <label for="barcode-input-mobile" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Linha digitável</label>
-          <div class="flex items-center gap-gutter-xs">
-            <input id="barcode-input-mobile" type="text" value="34191.79001 01043.510047 91020.150008" class="flex-1 min-w-0 px-gutter-sm py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md">
-            <button id="scan-barcode-mobile" type="button" aria-label="Escanear código de barras" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface shrink-0 active:scale-95">
-              <span class="material-symbols-outlined text-[20px] text-orange-vibrant" aria-hidden="true">barcode_scanner</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="p-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-between">
-          <div>
-            <p class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Fibra Internet S.A.</p>
-            <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Título em aberto</p>
-          </div>
-          <p class="font-headline text-headline-md text-orange-vibrant tabular-nums">R$ 389,00</p>
-        </div>
-
-        <div class="flex items-center gap-gutter-xs">
-          <button id="pay-bill-mobile" type="button" class="flex-1 py-gutter-sm rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-lg active:scale-95">
-            Pagar boleto agora
-          </button>
-          <button id="clear-bill-mobile" type="button" class="px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md active:scale-95">
-            Limpar tudo
-          </button>
-        </div>
-        <p id="bill-feedback-mobile" class="font-label text-label-sm text-success hidden">Boleto pago!</p>
-      </section>
+      <section class="p-gutter-md rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm"></section>
+      <aside class="flex flex-col gap-gutter-md"></aside>
     </main>
 
     <!-- Bottom Nav -->

@@ -8,6 +8,8 @@ export const paths = {
   statements: "/api/statements",
   schedules: "/api/accounts/me/scheduled-payments",
   payments: "/api/payments",
+  pix: "/api/payments/pix",
+  transfers: "/api/accounts/me/transfers",
   methods: "/api/payments/methods",
   support: "/api/support/developer",
 };
@@ -137,6 +139,12 @@ export function amountInCents(value) {
 }
 
 const messages = {
+  INVALID_SCHEDULE_DATE: "Escolha uma data futura dentro do prazo permitido.",
+  BANK_ACCOUNT_NOT_FOUND: "Conta não encontrada. Confira os dados do destinatário.",
+  INVALID_PIX_DESTINATION: "Confira os dados do destinatário.",
+  INVALID_RECIPIENT: "Confira os dados e escolha uma conta ativa de outro titular.",
+  PIX_NOT_CANCELABLE: "O Pix mudou de estado. Atualize a situação.",
+  PIX_NOT_FOUND: "Cobrança Pix não encontrada.",
   INVALID_CREDENTIALS: "E-mail ou senha inválidos.",
   EMAIL_NOT_VERIFIED: "Confirme seu e-mail antes de entrar.",
   ACCOUNT_UNAVAILABLE: "Esta conta está indisponível.",
@@ -173,4 +181,38 @@ export function idempotencyKey() {
 }
 export function publicPost(path, body) {
   return request(path, { method: "POST", body });
+}
+
+export function recipientKey(values, account) {
+  const type = values.recipientType;
+  let value = values.destination.trim();
+  if (type === "EMAIL") {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      throw Error("Informe o e-mail cadastrado no SimuBank.");
+    }
+  } else if (type === "CPF") {
+    if (!/^(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/.test(value)) {
+      throw Error("Informe o CPF com 11 dígitos.");
+    }
+    value = value.replace(/[.-]/g, "");
+  } else if (type === "PHONE") {
+    value = value.replace(/[() -]/g, "");
+    if (!/^009\d{8}$/.test(value)) {
+      throw Error("Use o telefone com DDD 00 exibido no painel do destinatário.");
+    }
+    if (value === account.phone) {
+      throw Error("Escolha uma conta de outro titular.");
+    }
+  } else if (type === "RANDOM") {
+    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value)) {
+      throw Error("Confira a chave aleatória do destinatário.");
+    }
+    value = value.toLowerCase();
+    if (value === account.randomKey) {
+      throw Error("Escolha uma conta de outro titular.");
+    }
+  } else {
+    throw Error("Escolha o tipo de identificação.");
+  }
+  return { type, value };
 }

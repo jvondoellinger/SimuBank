@@ -6,15 +6,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SimuBank</title>
   <link rel="stylesheet" href="/assets/stitch.css?v=2">
-  <link rel="stylesheet" href="/assets/runtime.css?v=3">
-  <script type="module" src="/assets/preview.js?v=5"></script>
+  <link rel="stylesheet" href="/assets/runtime.css?v=5">
+  <script type="module" src="/assets/preview.js?v=8"></script>
 </head>
 <body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
   <div id="stitch-screen"></div>
-  <div id="route-loading" role="status" hidden>
-    <div class="stitch-skeleton" aria-hidden="true"></div>
-    <div class="stitch-skeleton" aria-hidden="true"></div>
-    <span data-loading-label>Carregando tela…</span>
+  <div id="route-loading" role="status" aria-live="polite" data-initial hidden>
+    <div class="loading-brand" aria-hidden="true">
+      <img src="/assets/simubank-500bb1bf97b4.jpg" width="56" height="56" alt="">
+      <strong class="font-headline text-title-lg">SimuBank</strong>
+    </div>
+    <div class="loading-track" aria-hidden="true"></div>
+    <span data-loading-label>Carregando…</span>
   </div>
   <div id="operation-status" role="status" aria-live="polite" hidden></div>
   <noscript>Ative o JavaScript para abrir as telas do SimuBank.</noscript>

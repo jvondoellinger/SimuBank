@@ -1,16 +1,13 @@
-import { api, errorMessage, paths, post } from "./api.js?v=2";
+import { amountInCents, api, recipientKey, idempotencyKey, errorMessage, paths, post } from "./api.js?v=5";
 import {
-  all, amount, bindBalance, bindForm, brl, buttonNamed, confirm, dateTime, dialog, esc, feedback,
+  all, amount, bindCopy, bindRecipientFields, recipientFields, fieldStyle, muted, primaryStyle, bindBalance, bindForm, brl, buttonNamed, confirm, dateTime, dialog, esc, feedback,
   field, noticeMessage, query, secondaryStyle, setText, submitButton, unavailable,
-} from "./ui.js?v=2";
+} from "./ui.js?v=5";
 import {
   drawEntries, drawSchedules, fillSection, hasMethods, inspectEntry, rowNotice,
-  startOperation, wireStatements,
-} from "./transactions.js?v=2";
+  paymentStatus, startOperation, wireStatements,
+} from "./transactions.js?v=5";
 
-const noTransfer = "Envio por chave Pix indisponível";
-const noBill = "Pagamento por linha digitável indisponível";
-const noCard = "Consulta de cartão, fatura e limite indisponível";
 const inputForm = "flex flex-col gap-gutter-md";
 
 function leafText(root, selector, pattern, replacement) {
@@ -33,6 +30,7 @@ function cleanSamples(root, context) {
   const name = context.client?.fullName || "Titular";
   const shortName = name.split(/\s+/)[0];
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  leafText(root, "span", /^Jorge$/, shortName);
   leafText(root, "span,p,h1", /^Jorge Oliveira$/, name);
   leafText(root, "span,p,h1", /^Olá, Jorge!?$/, "Olá, " + shortName);
   leafText(root, "span", /^JO$/, initials);
@@ -64,12 +62,6 @@ function showAmounts(root, account, page) {
   amount(available, brl(account?.available));
   amount(query(root, '[id^="total-balance-"]'), brl(account?.balance));
   amount(query(root, '[id^="reserved-balance-"]'), brl(account?.reserved));
-  if (page === "pix") {
-    const section = query(root, "main section");
-    const summary = query(section ?? root, "span[data-real]")
-      ?? all(section ?? root, "span").find((node) => !node.children.length && node.textContent.includes("Disponível"));
-    if (summary) amount(summary, (summary.classList.contains("balance-mask-pix") ? "" : "Disponível: ") + brl(account?.available));
-  }
   if (page === "extrato") {
     const summary = query(root, "main > section:first-of-type");
     const balance = summary && (query(summary, "article:first-child p") ?? query(summary, "div > span:last-child"));
@@ -77,29 +69,172 @@ function showAmounts(root, account, page) {
   }
 }
 
-function disablePix(root) {
-  for (const control of all(root, "main form :is(input,select,button), main section :is(input,select,button)")) {
-    unavailable(control, noTransfer);
+function accountPanel(panel, account) {
+  if (!account?.phone) {
+    rowNotice(panel, "A conta ainda não está disponível.");
+    return;
   }
-  for (const control of all(root, "main aside button")) {
-    unavailable(control, "Contatos frequentes indisponíveis");
-    for (const line of all(control, "p")) line.textContent = "—";
+  panel.innerHTML = '<h2 class="font-headline text-title-lg">Minhas chaves</h2>';
+  const phone = account.phone.replace(/^(..)(.....)(....)$/, "($1) $2-$3");
+  for (const [label, action, display, value] of [
+    ["Telefone", "Copiar telefone", phone, account.phone],
+    ["Chave aleatória", "Copiar chave aleatória", account.randomKey, account.randomKey],
+  ]) {
+    if (!value) continue;
+    const row = document.createElement("div");
+    row.className = "flex flex-col gap-gutter-xs";
+    row.innerHTML = `<label class="flex flex-col gap-gutter-xs font-label text-label-md">${label}
+      <input readonly data-copy-value class="${fieldStyle} font-mono" value="${esc(display)}">
+    </label>
+    <div class="flex items-center gap-gutter-sm">
+      <button type="button" class="${secondaryStyle}" data-copy>${action}</button>
+      <span data-copy-status role="status"></span>
+    </div>`;
+    bindCopy(row, value);
+    panel.append(row);
   }
+}
+
+const modes = {
+  send: ["Enviar Pix", "O pagamento é feito na Stripe de teste. O destinatário recebe o crédito sem precisar criar uma cobrança.", "Gerar Pix"],
+  receive: ["Cobrar", "Compartilhe o QR Code ou o Pix Copia e Cola para receber na sua conta.", "Gerar cobrança"],
+  transfer: ["Transferir saldo", "O valor sai do seu saldo virtual e entra na outra conta SimuBank.", "Revisar transferência"],
+};
+
+function wirePix(root, context) {
+  const section = query(root, "main section");
+  accountPanel(query(root, "main aside"), context.account);
+  if (!context.account?.id) {
+    rowNotice(section, "Aguarde a abertura da conta para movimentar valores.");
+    return;
+  }
+  section.innerHTML = `<div class="bank-heading">
+    <h2 class="font-headline text-title-lg">Pix e transferências</h2><span data-available></span></div>
+    <div class="bank-actions" role="group" aria-label="Operação"></div>
+    <div data-operation></div>`;
+  function showAvailable(account) {
+    amount(query(section, "[data-available]"), "Disponível: " + brl(account.available));
+  }
+  showAvailable(context.account);
+  async function refreshBalance() {
+    try {
+      const updated = await api(paths.account, { signal: context.signal });
+      if (!context.signal.aborted) {
+        context.account = updated;
+        showAvailable(updated);
+      }
+    } catch (error) {
+      if (!context.signal.aborted) noticeMessage(errorMessage(error));
+    }
+  }
+  const actions = query(section, ".bank-actions");
+  const content = query(section, "[data-operation]");
+  let keyFor = idempotencyKey();
+  const initial = context.interaction === "transferir" ? "transfer"
+    : context.interaction === "pix-qr" ? "receive" : "send";
+  let pixEnabled;
+  let mode = initial;
+  function select(next) {
+    if (query(content, '[aria-busy="true"]')) return;
+    mode = next;
+    if (section.isConnected) {
+      history.replaceState(null, "", "#" + ({ transfer: "transferir", receive: "pix-qr", send: "pix" })[mode]);
+    }
+    for (const button of actions.children) {
+      const active = button.dataset.mode === mode;
+      button.className = active ? primaryStyle : secondaryStyle;
+      button.setAttribute("aria-pressed", String(active));
+    }
+    const internal = mode === "transfer";
+    if (!internal && !pixEnabled) {
+      rowNotice(content, pixEnabled === undefined ? "Consultando disponibilidade do Pix…"
+        : "Pix indisponível. Você ainda pode transferir saldo entre contas.");
+      return;
+    }
+    const [, hint, label] = modes[mode];
+    content.innerHTML = `<form class="${inputForm}">
+      <p class="${muted}">${hint}</p>
+      ${mode === "receive" ? "" : recipientFields()}
+      ${field("Valor (BRL)", "amount", "text", 'inputmode="decimal" placeholder="0,00"')}
+      ${internal ? "" : `<label class="flex flex-col gap-gutter-xs">Descrição (opcional)
+        <input class="${fieldStyle}" name="description" maxlength="140"></label>`}
+      <div class="bank-actions">${submitButton(label)}
+        <button type="reset" class="${secondaryStyle}">Limpar</button></div>${feedback}
+    </form>`;
+    const form = query(content, "form");
+    if (mode !== "receive") {
+      bindRecipientFields(form);
+    } else {
+      form.onreset = () => setText(query(form, "[data-feedback]"), "");
+    }
+    bindForm(form, (values) => {
+      const data = { amount: amountInCents(values.amount) };
+      if (mode !== "receive") {
+        data.recipient = recipientKey(values, context.account);
+      }
+      if (internal) {
+        if (data.amount > context.account.available) throw Error("Saldo disponível insuficiente.");
+        return data;
+      }
+      if (values.description.trim()) data.description = values.description.trim();
+      return post(paths.pix, { ...data, idempotencyKey: keyFor(data) });
+    }, (result) => {
+      if (!internal) {
+        keyFor = idempotencyKey();
+        form.reset();
+        paymentStatus(result, refreshBalance, true);
+        return;
+      }
+      confirm("Confirmar transferência",
+        "Transferir " + brl(result.amount) + " do seu saldo para " + result.recipient.value + "?",
+        "Transferir", () => post(paths.transfers, { ...result, reference: keyFor(result) }),
+        () => {
+          keyFor = idempotencyKey();
+          form.reset();
+          queueMicrotask(() => setText(query(form, "[data-feedback]"), "Transferência concluída."));
+          void refreshBalance();
+        });
+    });
+  }
+  for (const [key, [label]] of Object.entries(modes)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.mode = key;
+    button.textContent = label;
+    button.onclick = () => { if (mode !== key) select(key); };
+    actions.append(button);
+  }
+  select(mode);
+  void api(paths.methods, { signal: context.signal }).then((methods) => {
+    pixEnabled = methods.PIX === true;
+  }).catch(() => {
+    pixEnabled = false;
+  }).finally(() => {
+    if (!context.signal.aborted && mode !== "transfer") select(mode);
+  });
 }
 
 function wireBills(root, context) {
   const section = query(root, "main section");
-  if (section) {
-    for (const control of all(section, "input,button")) unavailable(control, noBill);
-    leafText(section, "p,span", /Fibra Internet|Título em aberto|Vence 30\/12|Em aberto|30\/12\/2026/, "—");
-  }
-  const history = query(root, "main aside h2")?.nextElementSibling;
-  if (history) {
-    void fillSection(history, () => api(paths.statements + "?size=20", { signal: context.signal }), (data) => {
-      const bills = data.items.filter((entry) => [entry.method, entry.actualMethod].some((method) => /^boleto$/i.test(method)));
-      drawEntries(history, bills, (entry) => inspectEntry(entry, context.refresh));
-    }, context.signal);
-  }
+  section.innerHTML = `<h2 class="font-headline text-title-lg">Boleto de depósito</h2>
+    <p>Gere um boleto de teste para adicionar saldo. O SimuBank não paga boletos por linha digitável.</p>
+    <div data-issue></div>`;
+  const issue = query(section, "[data-issue]");
+  void fillSection(issue, () => api(paths.methods, { signal: context.signal }), (methods) => {
+    if (!context.account || !methods.BOLETO) {
+      rowNotice(issue, "A emissão está desativada neste ambiente.");
+      return;
+    }
+    issue.innerHTML = `<button type="button" class="${primaryStyle}">Gerar boleto</button>`;
+    query(issue, "button").onclick = () => startOperation({ BOLETO: true }, false, context.refresh);
+  }, context.signal);
+  const aside = query(root, "main aside");
+  aside.innerHTML = '<h2 class="font-headline text-title-lg">Boletos recentes</h2><div class="flex flex-col gap-gutter-sm"></div>';
+  const history = query(aside, "div");
+  void fillSection(history, () => api(paths.statements + "?size=20", { signal: context.signal }), (data) => {
+    const bills = data.items.filter((entry) => [entry.method, entry.actualMethod].some((method) => /^boleto$/i.test(method)));
+    drawEntries(history, bills, (entry) => inspectEntry(entry, context.refresh));
+  }, context.signal);
 }
 
 function asButton(link) {
@@ -146,28 +281,40 @@ function wireDashboard(root, context) {
   const refreshSchedules = () => fillSection(planned, () => api(paths.schedules + "?size=20", { signal: context.signal }),
     (items) => {
       setText(query(tabPlanned, "span") ?? tabPlanned, "Agendamentos (" + items.length + ")");
-      drawSchedules(planned, items, refreshSchedules);
+      drawSchedules(planned, items, refreshSchedules, context.refresh);
     }, context.signal);
   void refreshRecent();
   void refreshSchedules();
 
-  const cards = query(root, '[id^="open-cards-"]');
-  unavailable(cards, noCard);
-  for (const link of all(root, 'a[href="#pix-qr"],a[href="#transferir"],a[href="#pix"]')) {
-    if (link.getAttribute("href") !== "#pix" || /Ler QR Pix/.test(link.textContent)) unavailable(link, noTransfer);
-  }
+  const account = query(root, "[data-account-panel]");
+  accountPanel(account, context.account);
+  account.insertAdjacentHTML("beforeend", `<div class="bank-actions">
+    ${query(root, 'a[href="#depositar"]') ? "" : '<a href="#depositar" class="' + secondaryStyle + '">Depositar</a>'}
+    <button type="button" data-purchase class="${secondaryStyle}">Simular compra</button></div>`);
   const scheduledLinks = all(root, 'a[href="#agendar"]').map(asButton);
   const depositLinks = all(root, 'a[href="#depositar"]').map(asButton);
-  const operationButtons = [...scheduledLinks, ...depositLinks];
+  const purchase = query(account, "[data-purchase]");
+  const operationButtons = [...depositLinks, purchase];
+  const afterSchedule = () => {
+    tabPlanned.click();
+    void refreshSchedules();
+  };
+  for (const button of scheduledLinks) {
+    button.disabled = !context.account;
+    button.onclick = () => startOperation({}, true, afterSchedule, context.account);
+  }
   for (const button of operationButtons) button.disabled = true;
   void api(paths.methods, { signal: context.signal }).then((available) => {
     if (context.signal.aborted) return;
+    for (const button of scheduledLinks) {
+      button.onclick = () => startOperation(available, true, afterSchedule, context.account);
+    }
     for (const button of operationButtons) {
       if (!context.account || !hasMethods(available)) {
         unavailable(button, "Nenhum método de pagamento disponível");
       } else {
         button.disabled = false;
-        button.onclick = () => startOperation(available, scheduledLinks.includes(button), context.refresh);
+        button.onclick = () => startOperation(available, false, context.refresh, null, button === purchase);
       }
     }
   }).catch(() => {
@@ -330,10 +477,6 @@ function wireOnboarding(root, context) {
     if (state) state.value = address.uf || "";
     number.focus();
   });
-  unavailable(query(root, "main select"), "Cadastro de chave Pix indisponível");
-  const configuredKey = query(root, "main select");
-  if (configuredKey) configuredKey.replaceChildren(new Option("Indisponível"));
-  unavailable(query(root, 'main input[type="password"]'), "Cadastro de PIN indisponível");
   const back = query(root, 'a[href="#etapa-1"]');
   if (back) {
     const button = asButton(back);
@@ -368,10 +511,10 @@ export function wireScreen(root, page, context) {
   showAmounts(root, context.account, page);
   bindBalance(root);
   for (const button of all(root, "button").filter((item) => item.textContent.trim() === "Transferir agora")) {
-    unavailable(button, noTransfer);
+    button.onclick = () => { location.hash = "transferir"; };
   }
   if (page === "inicio") wireDashboard(root, context);
-  if (page === "pix") disablePix(root);
+  if (page === "pix") wirePix(root, context);
   if (page === "boletos") wireBills(root, context);
   if (page === "extrato") wireStatements(root, context);
   if (page === "conta") wireAccount(root, context);

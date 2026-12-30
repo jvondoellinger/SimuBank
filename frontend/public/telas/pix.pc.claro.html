@@ -11,7 +11,7 @@
           <img src="/assets/simubank-500bb1bf97b4.jpg" alt="Logo SimuBank" class="w-10 h-10 rounded-md object-cover" data-stitch-original-src="5e35ac176747fdf0===../../images/simubank_logo.jpg">
           <div class="flex flex-col">
             <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">SimuBank</span>
-            <span class="font-label text-label-sm text-light-primary dark:text-orange-vibrant" data-design-text-token="label-sm">Estilo Jorge</span>
+
           </div>
         </div>
 
@@ -60,7 +60,7 @@
       <header class="px-gutter-xl py-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between gap-gutter-md">
         <div class="flex flex-col">
           <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Pix e Transferências</h1>
-          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Escaneie QR Code, informe chave Pix ou transfira entre contas</p>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Envie um Pix, gere uma cobrança ou transfira saldo entre contas</p>
         </div>
 
         <div class="flex items-center gap-gutter-sm">
@@ -77,89 +77,8 @@
       </header>
 
       <main class="flex-1 p-gutter-xl max-w-[1280px] w-full mx-auto grid grid-cols-12 gap-gutter-lg items-start">
-
-        <!-- Coluna Principal: Formulário de Transferência / Pix -->
-        <section class="col-span-12 lg:col-span-8 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-          <header class="flex items-center justify-between">
-            <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Dados da transferência</h2>
-            <span class="balance-mask font-label text-label-md text-light-primary dark:text-orange-vibrant tabular-nums" data-real="Disponível: R$ 14.820,50" data-design-text-token="label-md">Disponível: R$ 14.820,50</span>
-          </header>
-
-          <form class="flex flex-col gap-gutter-md">
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="pix-dest-desktop" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Chave Pix</label>
-              <div class="flex items-center gap-gutter-sm">
-                <input id="pix-dest-desktop" type="text" value="ana.beatriz@simubank.dev" class="flex-1 min-w-0 px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md focus:border-orange-vibrant focus:ring-0">
-                <button id="scan-qr-desktop" type="button" aria-label="Escanear QR Code" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-on-surface hover:border-orange-vibrant transition-colors duration-state-change ease-state-change shrink-0">
-                  <span class="material-symbols-outlined text-[20px] text-light-primary dark:text-orange-vibrant" aria-hidden="true">qr_code_scanner</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-gutter-md">
-              <div class="flex flex-col gap-gutter-xs">
-                <label for="pix-amount-desktop" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Valor (BRL)</label>
-                <input id="pix-amount-desktop" type="text" value="R$ 350,00" class="w-full px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-headline text-title-md tabular-nums focus:border-orange-vibrant focus:ring-0">
-              </div>
-
-              <div class="flex flex-col gap-gutter-xs">
-                <label for="pix-date-desktop" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Quando enviar</label>
-                <select id="pix-date-desktop" class="w-full px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-orange-vibrant focus:ring-0">
-                  <option>Agora (imediato)</option>
-                  <option>Programar para 28/12</option>
-                  <option>Programar para 02/01</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="flex flex-col gap-gutter-xs">
-              <label for="pix-desc-desktop" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Descrição no extrato</label>
-              <input id="pix-desc-desktop" type="text" value="Pagamento projeto design" class="w-full px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-orange-vibrant focus:ring-0">
-            </div>
-
-            <div class="flex items-center gap-gutter-sm mt-gutter-xs">
-              <button id="send-pix-desktop" type="button" class="flex-1 px-gutter-lg py-gutter-md rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-lg transition-transform duration-state-change ease-state-change hover:opacity-90 active:scale-95">
-                <span data-design-text-token="label-lg">Confirmar envio</span>
-              </button>
-              <button type="button" class="px-gutter-md py-gutter-md rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg transition-colors duration-state-change ease-state-change">
-                <span data-design-text-token="label-lg">Pix Copia e Cola</span>
-              </button>
-              <button id="clear-pix-desktop" type="button" class="px-gutter-md py-gutter-md rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:text-red-vibrant">
-                <span data-design-text-token="label-lg">Limpar tudo</span>
-              </button>
-            </div>
-            <p id="pix-feedback-desktop" class="font-label text-label-md text-on-success dark:text-success hidden">Transferência confirmada!</p>
-          </form>
-        </section>
-
-        <!-- Coluna Direita: Contatos Frequentes -->
-        <aside class="col-span-12 lg:col-span-4 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-          <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Contatos frequentes</h2>
-          <div class="flex flex-col gap-gutter-sm">
-            <button type="button" class="flex items-center justify-between p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-orange-vibrant transition-colors duration-state-change">
-              <div>
-                <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Ana Beatriz Silva</p>
-                <p class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant">ana.beatriz@simubank.dev</p>
-              </div>
-              <span class="material-symbols-outlined text-light-primary dark:text-orange-vibrant text-[20px]" aria-hidden="true">arrow_forward</span>
-            </button>
-            <button type="button" class="flex items-center justify-between p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-orange-vibrant transition-colors duration-state-change">
-              <div>
-                <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Café Central Ltda</p>
-                <p class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant">cafecentral@simubank.dev</p>
-              </div>
-              <span class="material-symbols-outlined text-light-primary dark:text-orange-vibrant text-[20px]" aria-hidden="true">arrow_forward</span>
-            </button>
-            <button type="button" class="flex items-center justify-between p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-orange-vibrant transition-colors duration-state-change">
-              <div>
-                <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Lucas Mendes</p>
-                <p class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant">+55 11 98412-0039</p>
-              </div>
-              <span class="material-symbols-outlined text-light-primary dark:text-orange-vibrant text-[20px]" aria-hidden="true">arrow_forward</span>
-            </button>
-          </div>
-        </aside>
-
+        <section class="col-span-12 lg:col-span-8 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md"></section>
+        <aside class="col-span-12 lg:col-span-4 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md"></aside>
       </main>
     </div>
   </div>
