@@ -8,6 +8,8 @@ export const paths = {
   statements: "/api/statements",
   schedules: "/api/accounts/me/scheduled-payments",
   payments: "/api/payments",
+  pix: "/api/payments/pix",
+  transfers: "/api/accounts/me/transfers",
   methods: "/api/payments/methods",
   support: "/api/support/developer",
 };
@@ -137,6 +139,11 @@ export function amountInCents(value) {
 }
 
 const messages = {
+  INVALID_SCHEDULE_DATE: "Escolha uma data futura dentro do prazo permitido.",
+  BANK_ACCOUNT_NOT_FOUND: "Conta não encontrada. Confira o ID informado.",
+  INVALID_PIX_DESTINATION: "Confira o ID da conta de destino.",
+  PIX_NOT_CANCELABLE: "O Pix mudou de estado. Atualize a situação.",
+  PIX_NOT_FOUND: "Cobrança Pix não encontrada.",
   INVALID_CREDENTIALS: "E-mail ou senha inválidos.",
   EMAIL_NOT_VERIFIED: "Confirme seu e-mail antes de entrar.",
   ACCOUNT_UNAVAILABLE: "Esta conta está indisponível.",
@@ -173,4 +180,15 @@ export function idempotencyKey() {
 }
 export function publicPost(path, body) {
   return request(path, { method: "POST", body });
+}
+
+export function destinationId(value, ownId) {
+  const id = value.trim().toLowerCase();
+  if (!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/.test(id)) {
+    throw Error("Informe o ID de conta fornecido pelo SimuBank.");
+  }
+  if (id === ownId.toLowerCase()) {
+    throw Error("Escolha uma conta de outro titular.");
+  }
+  return id;
 }

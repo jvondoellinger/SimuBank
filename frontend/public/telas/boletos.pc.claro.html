@@ -59,8 +59,8 @@
     <div class="flex-1 flex flex-col min-w-0">
       <header class="px-gutter-xl py-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest flex items-center justify-between gap-gutter-md">
         <div class="flex flex-col">
-          <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Pagamento de Boletos</h1>
-          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Leia o código de barras pela câmera ou digite a linha digitável</p>
+          <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Boletos</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Consulte o histórico e os métodos disponíveis</p>
         </div>
 
         <div class="flex items-center gap-gutter-sm">
@@ -77,76 +77,8 @@
       </header>
 
       <main class="flex-1 p-gutter-xl max-w-[1280px] w-full mx-auto grid grid-cols-12 gap-gutter-lg items-start">
-
-        <!-- Código do Boleto + Resumo -->
-        <section class="col-span-12 lg:col-span-8 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-          <header class="flex items-center justify-between">
-            <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Pagamento de boleto</h2>
-            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-orange-vibrant text-on-orange-vibrant font-label text-label-sm">Em aberto</span>
-          </header>
-
-          <div class="flex flex-col gap-gutter-xs">
-            <label for="barcode-input-desktop" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Linha digitável ou código de barras</label>
-            <div class="flex items-center gap-gutter-sm">
-              <input id="barcode-input-desktop" type="text" value="34191.79001 01043.510047 91020.150008 8 92410000038900" class="flex-1 min-w-0 px-gutter-md py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md focus:border-orange-vibrant focus:ring-0">
-              <button id="scan-barcode-desktop" type="button" aria-label="Escanear código de barras" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-on-surface hover:border-orange-vibrant transition-colors duration-state-change ease-state-change shrink-0">
-                <span class="material-symbols-outlined text-[20px] text-light-primary dark:text-orange-vibrant" aria-hidden="true">barcode_scanner</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container flex flex-col gap-gutter-sm">
-            <div class="flex items-center justify-between">
-              <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Beneficiário</span>
-              <span id="bill-payee-desktop" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Fibra Internet S.A.</span>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Vencimento</span>
-              <span id="bill-due-desktop" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">30/12/2026</span>
-            </div>
-            <div class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
-              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Valor a pagar</span>
-              <span id="bill-amount-desktop" class="font-headline text-headline-md text-light-primary dark:text-orange-vibrant tabular-nums">R$ 389,00</span>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container">
-            <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Saldo após pagamento</span>
-            <span class="balance-mask font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums" data-real="R$ 14.431,50">R$ 14.431,50</span>
-          </div>
-
-          <div class="flex items-center gap-gutter-sm">
-            <button id="pay-bill-desktop" type="button" class="flex-1 px-gutter-md py-gutter-md rounded-md bg-orange-vibrant text-on-orange-vibrant font-label text-label-lg transition-transform duration-state-change ease-state-change hover:opacity-90 active:scale-95">
-              <span data-design-text-token="label-lg">Pagar boleto agora</span>
-            </button>
-            <button id="clear-bill-desktop" type="button" class="px-gutter-md py-gutter-md rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:text-red-vibrant">
-              <span data-design-text-token="label-lg">Limpar tudo</span>
-            </button>
-          </div>
-          <p id="bill-feedback-desktop" class="font-label text-label-md text-on-success dark:text-success hidden">Pagamento do boleto registrado com sucesso!</p>
-        </section>
-
-        <!-- Coluna Direita: Últimos Boletos -->
-        <aside class="col-span-12 lg:col-span-4 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-          <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">Boletos recentes</h2>
-          <div class="flex flex-col gap-gutter-sm">
-            <div class="p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
-              <div>
-                <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Energia Elétrica SP</p>
-                <p class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Pago em 18/12</p>
-              </div>
-              <span class="font-label text-label-lg text-on-success dark:text-success tabular-nums">R$ 245,80</span>
-            </div>
-            <div class="p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
-              <div>
-                <p class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Condomínio Residencial</p>
-                <p class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">Pago em 10/12</p>
-              </div>
-              <span class="font-label text-label-lg text-on-success dark:text-success tabular-nums">R$ 680,00</span>
-            </div>
-          </div>
-        </aside>
-
+        <section class="col-span-12 lg:col-span-8 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md"></section>
+        <aside class="col-span-12 lg:col-span-4 p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md"></aside>
       </main>
     </div>
   </div>

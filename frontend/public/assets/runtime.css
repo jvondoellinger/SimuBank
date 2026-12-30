@@ -128,3 +128,24 @@
 }
 
 [data-feedback]:empty { display: none; }
+
+.bank-heading, .bank-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.bank-heading { justify-content: space-between; }
+.bank-actions > * { flex: 1 1 auto; text-align: center; }
+[data-account-panel], [data-operation], [data-payment-body], [data-copy-value] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pix-qr {
+  width: min(100%, 240px);
+  margin-inline: auto;
+  padding: 10px;
+  background: white;
+  border-radius: 12px;
+}
+textarea[data-copy-value] { resize: vertical; }

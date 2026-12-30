@@ -60,10 +60,10 @@
             </div>
           </div>
 
-          <label class="flex items-center gap-gutter-sm cursor-pointer pt-gutter-xs">
-            <input type="checkbox" class="rounded-sm border-light-outline-variant dark:border-dark-outline-variant text-orange-vibrant focus:ring-0" disabled="" title="A duração da sessão é definida pelo servidor">
-            <span class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Manter sessão ativa neste aparelho</span>
-          </label>
+          <div class="bank-actions">
+            <button type="button" data-verify class="font-label text-label-md text-light-primary dark:text-orange-vibrant hover:underline">Reenviar confirmação</button>
+            <button type="button" data-restore class="font-label text-label-md text-light-primary dark:text-orange-vibrant hover:underline">Cancelar exclusão agendada</button>
+          </div>
 
           <p id="login-err-ml" hidden="" class="font-label text-label-sm text-light-tertiary dark:text-red-vibrant" role="alert">Informe seu e-mail e sua senha.</p>
           <p id="login-ok-ml" hidden="" class="font-label text-label-sm text-on-success dark:text-success" role="status">Autenticado! Abrindo sua conta...</p>

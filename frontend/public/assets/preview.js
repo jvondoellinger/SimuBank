@@ -1,7 +1,7 @@
-import { api, ApiError, currentSessions, errorMessage, logout, paths } from "./api.js?v=2";
-import { wirePublicScreen } from "./public-auth.js?v=2";
-import { wireScreen } from "./screens-live.js?v=2";
-import { confirm, esc, noticeMessage, query, secondaryStyle } from "./ui.js?v=2";
+import { api, ApiError, currentSessions, errorMessage, logout, paths } from "./api.js?v=3";
+import { wirePublicScreen } from "./public-auth.js?v=3";
+import { wireScreen } from "./screens-live.js?v=3";
+import { confirm, esc, noticeMessage, query, secondaryStyle } from "./ui.js?v=3";
 
 const viewport = document.querySelector("#stitch-screen");
 const loading = document.querySelector("#route-loading");
@@ -9,7 +9,7 @@ const phone = matchMedia("(max-width: 767px)");
 const publicViews = new Set(["login", "cadastro", "boas-vindas"]);
 const views = new Set(["inicio", "pix", "boletos", "extrato", "conta", "endereco"]);
 const aliases = {
-  transferir: "pix", boleto: "boletos", "extrato-completo": "extrato",
+  transferir: "pix", "pix-qr": "pix", agendar: "inicio", boleto: "boletos", "extrato-completo": "extrato",
   estorno: "extrato", sessoes: "conta",
 };
 const titles = {
@@ -127,14 +127,14 @@ async function display() {
       page = client ? (wanted === "endereco" ? "inicio" : wanted) : "endereco";
       if (client) enrollment = undefined;
       context = { client, account, sessions, signal, signOut, enrollment,
-        interaction: raw === "estorno" ? raw : null, refresh: () => void display() };
+        interaction: raw, refresh: () => void display() };
     } else {
       page = publicViews.has(raw) ? raw : "login";
       context = publicContext();
     }
     const variant = [page, phone.matches ? "celular" : "pc", theme].join(".");
     const response = await fetch("/telas/" + variant + ".html", {
-      credentials: "same-origin", cache: authenticated ? "no-store" : "default", signal,
+      credentials: "same-origin", cache: "no-store", signal,
     });
     if (authenticated && [401, 403].includes(response.status)) {
       lock("Entre novamente para continuar.");
@@ -153,7 +153,7 @@ async function display() {
     applyTheme();
     document.title = titles[page] + " — SimuBank";
     viewport.replaceChildren(template.content);
-    if (raw !== page) setLocation(page);
+    if (raw !== page && !(page === "pix" && aliases[raw] === "pix")) setLocation(page);
     window.scrollTo(0, 0);
   } catch (error) {
     if (signal.aborted) return;

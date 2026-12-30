@@ -1,4 +1,4 @@
-import { errorMessage } from "./api.js?v=2";
+import { errorMessage } from "./api.js?v=3";
 
 const replacements = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -150,4 +150,20 @@ export function confirm(title, detail, label, callback, complete) {
     panel.close();
     complete(result);
   });
+}
+
+export function bindCopy(root, value) {
+  const button = query(root, "[data-copy]");
+  const message = query(root, "[data-copy-status]");
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setText(message, "Copiado.");
+    } catch {
+      const input = query(root, "[data-copy-value]");
+      input.focus();
+      input.select();
+      setText(message, "Selecione e copie o texto acima.");
+    }
+  };
 }

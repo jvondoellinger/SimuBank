@@ -79,7 +79,7 @@
       <section aria-label="Ações rápidas" class="grid grid-cols-4 gap-gutter-sm items-stretch">
         <a href="#pix-qr" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface transition-transform duration-state-change ease-state-change active:scale-95">
           <span class="material-symbols-outlined text-light-primary dark:text-orange-vibrant text-[22px]" aria-hidden="true">qr_code_scanner</span>
-          <span class="font-label text-label-sm" data-design-text-token="label-sm">Pix QR</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Cobrar</span>
         </a>
 
         <a href="#transferir" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="h-full flex flex-col items-center justify-center gap-gutter-xs py-gutter-md px-gutter-xs rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface transition-transform duration-state-change ease-state-change active:scale-95">
@@ -98,39 +98,9 @@
         </a>
       </section>
 
-      <!-- Card: Meus Cartões e Limite -->
-      <section aria-label="Meus cartões e limite de crédito">
-        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface flex flex-col gap-gutter-md">
-          <header class="flex items-center justify-between gap-gutter-sm">
-            <div class="flex items-center gap-gutter-sm">
-              <span class="material-symbols-outlined text-light-primary dark:text-orange-vibrant text-[22px]" aria-hidden="true">credit_card</span>
-              <h2 class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Meus Cartões</h2>
-            </div>
-            <button id="open-cards-mobile" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-md bg-light-surface-container-high dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant text-light-primary dark:text-orange-vibrant font-label text-label-sm transition-transform duration-state-change ease-state-change active:scale-95 shrink-0">
-              <span data-design-text-token="label-sm">Ver cartões</span>
-            </button>
-          </header>
-
-          <div class="flex flex-col gap-gutter-xs">
-            <div class="flex items-baseline justify-between gap-gutter-sm">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Limite disponível</span>
-              <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="title-md">R$ 8.500,00</span>
-            </div>
-            <div class="w-full h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-              <div class="h-full bg-orange-vibrant w-[15%]"></div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
-            <div class="flex flex-col">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Fatura atual</span>
-              <span class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="label-lg">R$ 1.420,00</span>
-            </div>
-            <div class="flex flex-col">
-              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Cartão principal</span>
-              <span class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="mono-md">•••• 8492</span>
-            </div>
-          </div>
+      <!-- Dados da conta -->
+      <section aria-label="Dados da conta">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-lg rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface flex flex-col gap-gutter-md" data-account-panel>
         </article>
       </section>
 
@@ -238,49 +208,4 @@
       </a>
     </nav>
 
-  </div>
-
-
-
-  <!-- Modal Meus Cartões e Limite de Crédito (Mobile) -->
-  <div id="modal-cards-mobile" hidden="" role="dialog" aria-modal="true" aria-labelledby="modal-cards-title-mobile" class="fixed inset-0 z-50 bg-dark-surface/75 flex items-end justify-center p-gutter-sm">
-    <div class="w-full rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
-      <header class="flex items-center justify-between gap-gutter-sm">
-        <div>
-          <h2 id="modal-cards-title-mobile" class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Meus Cartões e Limite</h2>
-          <p class="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-md">Crédito, débito e fatura atual</p>
-        </div>
-        <button id="close-cards-mobile" type="button" aria-label="Fechar cartões" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-        </button>
-      </header>
-
-      <div class="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-xs">
-        <div class="flex items-center justify-between">
-          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Limite disponível</span>
-          <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums" data-design-text-token="title-md">R$ 8.500,00</span>
-        </div>
-        <div class="w-full h-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-          <div class="h-full bg-orange-vibrant w-[15%]"></div>
-        </div>
-        <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">Fatura atual: R$ 1.420,00 • Limite total: R$ 10.000,00</span>
-      </div>
-
-      <div class="flex flex-col gap-gutter-sm">
-        <div class="p-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
-          <div class="flex flex-col">
-            <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">SimuBank Black • Físico</span>
-            <span class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">•••• 8492</span>
-          </div>
-          <span class="font-label text-label-sm text-on-success dark:text-success" data-design-text-token="label-sm">Ativo</span>
-        </div>
-        <div class="p-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between">
-          <div class="flex flex-col">
-            <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Cartão Virtual</span>
-            <span class="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">•••• 3107</span>
-          </div>
-          <span class="font-label text-label-sm text-on-success dark:text-success" data-design-text-token="label-sm">Ativo</span>
-        </div>
-      </div>
-    </div>
   </div>
