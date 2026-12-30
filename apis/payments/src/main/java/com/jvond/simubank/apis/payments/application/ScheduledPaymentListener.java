@@ -1,5 +1,6 @@
 package com.jvond.simubank.apis.payments.application;
 
+import com.jvond.simubank.shared.payments.PaymentMethod;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import com.jvond.simubank.shared.events.*;
 import com.jvond.simubank.shared.identity.AccountIdentityLookup;
@@ -20,8 +21,8 @@ final class ScheduledPaymentListener {
     private final TransactionalOperator tx;
     ScheduledPaymentListener(PaymentService payments,AccountIdentityLookup identities,DomainEvents events,ReactiveTransactionManager manager){this.payments=payments;this.identities=identities;this.events=events;this.tx=TransactionalOperator.create(manager);}
     @EventListener public void execute(ScheduledPaymentDue event){
-        if("INTERNAL_TRANSFER".equals(event.method()))return;
-        identities.find(event.userId()).filter(owner->owner.active()).flatMap(owner->payments.create(event.userId(),event.scheduleId(),Payment.Method.valueOf(event.method()),Payment.Direction.PURCHASE,event.amount(),event.description()))
+        if(event.method() == PaymentMethod.INTERNAL_TRANSFER)return;
+        identities.find(event.userId()).filter(owner->owner.active()).flatMap(owner->payments.create(event.userId(),event.scheduleId(),Payment.Method.valueOf(event.method().name()),Payment.Direction.PURCHASE,event.amount(),event.description()))
                 .switchIfEmpty(reject(event,"ACCOUNT_INACTIVE").then(Mono.empty()))
                 .onErrorResume(IllegalArgumentException.class,error->reject(event,safeCode(error)).then(Mono.empty())).block(Duration.ofSeconds(30));
     }

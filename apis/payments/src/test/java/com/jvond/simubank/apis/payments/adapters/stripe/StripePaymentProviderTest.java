@@ -1,5 +1,8 @@
 package com.jvond.simubank.apis.payments.adapters.stripe;
 
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
+import com.jvond.simubank.shared.payments.PaymentMethod;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -24,7 +27,7 @@ class StripePaymentProviderTest {
         var id = UUID.randomUUID();
         var payment = new Payment(
                 id, UUID.randomUUID(), Payment.Method.CARD, Payment.Direction.PURCHASE,
-                800, "Example", Status.REFUND_PENDING, true, "CREDIT_CARD", "pi_test",
+                800, "Example", Status.REFUND_PENDING, true, ActualPaymentMethod.of(PaymentMethod.CREDIT_CARD), "pi_test",
                 null, null, 100, 2, Instant.now(), Instant.now());
         var result = mapper.createObjectNode().put("status", status);
         when(gateway.post(eq("/refunds"), eq("refund-" + id), argThat(form ->
@@ -45,7 +48,7 @@ class StripePaymentProviderTest {
                 """);
         when(gateway.get(any())).thenReturn(Mono.just(result));
 
-        assertEquals("APPLE_PAY", provider.resolveActualMethod("pi_test").block());
+        assertEquals("APPLE_PAY", provider.resolveActualMethod("pi_test").block().value());
     }
 
     @Test

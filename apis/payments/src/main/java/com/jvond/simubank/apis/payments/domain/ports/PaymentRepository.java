@@ -1,5 +1,6 @@
 package com.jvond.simubank.apis.payments.domain.ports;
 
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import reactor.core.publisher.Mono;
 import java.time.*;
@@ -13,7 +14,7 @@ public interface PaymentRepository {
     Mono<Boolean> selectCardOutcome(UUID userId,boolean randomized);
     Mono<Payment> storeCardOutcome(UUID paymentId,boolean expected);
     Mono<Claim> claim(Duration lease);
-    Mono<Payment> update(Payment previous,Payment.Status status,String actualMethod,String intent,String session,String action,long refunded);
+    Mono<Payment> update(Payment previous,Payment.Status status,ActualPaymentMethod actualMethod,String intent,String session,String action,long refunded);
     Mono<Void> retry(Claim claim,Duration delay);
     Mono<Boolean> registerEvent(String eventId,UUID paymentId);
     reactor.core.publisher.Flux<Payment> findUnfinishedByUser(UUID userId);

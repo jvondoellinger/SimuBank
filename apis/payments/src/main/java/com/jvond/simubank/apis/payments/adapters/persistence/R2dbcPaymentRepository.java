@@ -1,5 +1,7 @@
 package com.jvond.simubank.apis.payments.adapters.persistence;
 
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
+
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import com.jvond.simubank.apis.payments.domain.ports.PaymentRepository;
 import java.time.Duration;
@@ -64,9 +66,9 @@ final class R2dbcPaymentRepository implements PaymentRepository {
     }
 
     @Override
-    public Mono<Payment> update(Payment payment, Payment.Status status, String actualMethod, String intent,
+    public Mono<Payment> update(Payment payment, Payment.Status status, ActualPaymentMethod actualMethod, String intent,
             String session, String action, long refunded) {
-        return data.changeStatus(payment.id(), payment.version(), status.name(), actualMethod, intent, session,
+        return data.changeStatus(payment.id(), payment.version(), status.name(), ActualPaymentMethod.codeOf(actualMethod), intent, session,
                         action, refunded)
                 .map(PaymentRow::toDomain)
                 .switchIfEmpty(Mono.error(new IllegalStateException("PAYMENT_VERSION_CONFLICT")));

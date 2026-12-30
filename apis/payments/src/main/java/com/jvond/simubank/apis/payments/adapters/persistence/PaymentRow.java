@@ -1,5 +1,7 @@
 package com.jvond.simubank.apis.payments.adapters.persistence;
 
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
+
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import java.time.Instant;
 import java.util.UUID;
@@ -13,7 +15,7 @@ record PaymentRow(@Id UUID id, UUID userId, Payment.Method method, Payment.Direc
         Instant updatedAt, int attempts) {
     Payment toDomain() {
         return new Payment(id, userId, method, direction, amount, description, status, expectedSuccess,
-                actualMethod, intentId, sessionId, actionUrl, refundedAmount, version, createdAt, updatedAt);
+                ActualPaymentMethod.fromNullable(actualMethod), intentId, sessionId, actionUrl, refundedAmount, version, createdAt, updatedAt);
     }
 
     @Override public String toString() { return "PaymentRow[redacted]"; }

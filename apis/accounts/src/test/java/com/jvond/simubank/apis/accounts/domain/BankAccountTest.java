@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BankAccountTest {
     private BankAccount account(){return new BankAccount(UUID.randomUUID(),UUID.randomUUID(),0,0);}
-    private Money brl(long amount){return new Money(amount,"BRL");}
+    private Money brl(long amount){return Money.brl(amount);}
     @Test void depositReserveCaptureAndRefundConserveAvailableBalance(){
         BankAccount funded=account().apply(Operation.DEPOSIT,brl(1000));
         BankAccount reserved=funded.apply(Operation.RESERVE,brl(400));

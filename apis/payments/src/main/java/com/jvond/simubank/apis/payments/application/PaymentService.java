@@ -1,4 +1,9 @@
 package com.jvond.simubank.apis.payments.application;
+
+import com.jvond.simubank.shared.payments.PaymentDirection;
+import com.jvond.simubank.shared.payments.PaymentStatus;
+import com.jvond.simubank.shared.payments.PaymentMethod;
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
 import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
@@ -78,7 +83,7 @@ public final class PaymentService {
                 }
                 return ledger.hasAccount(user).flatMap(hasAccount->{
                     if(!hasAccount)return Mono.error(new IllegalArgumentException("BANK_ACCOUNT_NOT_FOUND"));
-                    Mono<Void> reservation=direction==Direction.PURCHASE?ledger.apply(user,id,Operation.RESERVE,money(amount)):Mono.empty();
+                    Mono<Void> reservation=direction==Direction.PURCHASE?ledger.apply(user,id,Operation.RESERVE,Money.brl(amount)):Mono.empty();
                     return reservation.then(Mono.defer(()->method.simulatedCard()?payments.selectCardOutcome(user,random.nextBoolean())
                             .flatMap(expected->payments.storeCardOutcome(id,expected)):Mono.just(candidate)))
                             .flatMap(p->publish(p).thenReturn(p));
@@ -91,8 +96,8 @@ public final class PaymentService {
         return tx.transactional(lifecycle.acquire(user).then(identities.find(user).filter(owner->owner.active()).switchIfEmpty(Mono.error(new IllegalArgumentException("ACCOUNT_INACTIVE")))).then(payments.lock(id)).filter(p->p.userId().equals(user)).switchIfEmpty(Mono.error(new IllegalArgumentException("PAYMENT_NOT_FOUND")))
                 .flatMap(p->{
                     if(p.status()==Status.REFUND_PENDING||p.status()==Status.REFUNDED)return Mono.just(p);
-                    if(p.status()!=Status.SUCCEEDED||(p.method()==Method.BOLETO||"BOLETO".equals(p.actualMethod()))||p.intentId()==null)return Mono.error(new IllegalArgumentException("PAYMENT_REFUND_UNAVAILABLE"));
-                    Mono<Void> reservation=p.direction()==Direction.DEPOSIT?ledger.apply(user,refundReference(p.id()),Operation.RESERVE,money(p.amount())):Mono.empty();
+                    if(p.status()!=Status.SUCCEEDED||(p.method()==Method.BOLETO||ActualPaymentMethod.of(PaymentMethod.BOLETO).equals(p.actualMethod()))||p.intentId()==null)return Mono.error(new IllegalArgumentException("PAYMENT_REFUND_UNAVAILABLE"));
+                    Mono<Void> reservation=p.direction()==Direction.DEPOSIT?ledger.apply(user,refundReference(p.id()),Operation.RESERVE,Money.brl(p.amount())):Mono.empty();
                     return reservation.then(change(p,Status.REFUND_PENDING,p.actualMethod(),p.intentId(),p.sessionId(),null,p.refundedAmount()));
                 }));
     }
@@ -111,12 +116,12 @@ public final class PaymentService {
             if(!retryPolicy.allows(p,claim.attempts(),Instant.now()))return markReview(claim).thenReturn(true);
             Mono<PaymentStrategy.ProviderResult> provider = p.status() == Status.REFUND_PENDING
                     ? stripe.refund(p)
-                    : strategies.start(new PaymentIntent(p.id(), p.method(), money(p.amount()), p.expectedSuccess()));
+                    : strategies.start(new PaymentIntent(p.id(), p.method(), Money.brl(p.amount()), p.expectedSuccess()));
             return OperationTelemetry.measure("stripe",
                     p.status()==Status.REFUND_PENDING ? "refund" : "start", () -> provider).switchIfEmpty(Mono.error(new IllegalStateException("PAYMENT_PROVIDER_EMPTY_RESPONSE")))
                     .flatMap(result->{
                         if(result.status()==Status.REFUND_PENDING)return payments.retry(claim,retry).thenReturn(true);
-                        Mono<Optional<String>> actual=p.method().simulatedCard()&&result.status()==Status.SUCCEEDED
+                        Mono<Optional<ActualPaymentMethod>> actual=p.method().simulatedCard()&&result.status()==Status.SUCCEEDED
                                 ?stripe.resolveActualMethod(result.intentId()).map(Optional::of).defaultIfEmpty(Optional.empty()):Mono.just(Optional.empty());
                         return actual.flatMap(method->tx.transactional(lifecycle.acquire(p.userId()).then(identities.find(p.userId()))
                                 .flatMap(owner->payments.lock(p.id())).filter(current->current.version()==p.version())
@@ -137,7 +142,9 @@ public final class PaymentService {
 
     public Mono<Void> webhook(StripeEvent event){
         if(event.target()==null||(event.paymentId()==null&&event.intentId()==null))return Mono.empty();
-        Mono<String> actual=event.target()==Status.SUCCEEDED?stripe.resolveActualMethod(event.intentId()):Mono.just("");
+        Mono<Optional<ActualPaymentMethod>> actual = event.target() == Status.SUCCEEDED
+                ? stripe.resolveActualMethod(event.intentId()).map(Optional::of)
+                : Mono.just(Optional.empty());
         Mono<Payment> lookup=event.paymentId()!=null?payments.get(event.paymentId()):payments.lockByIntent(event.intentId());
         return lookup.flatMap(candidate->actual.flatMap(method->tx.transactional(lifecycle.acquire(candidate.userId()).then(identities.find(candidate.userId())).flatMap(owner->payments.lock(candidate.id())).flatMap(p->{
             validateWebhook(p,event);
@@ -153,41 +160,41 @@ public final class PaymentService {
                     return change(p,event.target(),p.actualMethod(),p.intentId(),p.sessionId(),null,p.refundedAmount()).then();
                 }
                 if(!p.method().simulatedCard()&&"payment_intent.payment_failed".equals(event.type()))return Mono.empty();
-                return transition(p,event.target(),method.isEmpty()?p.actualMethod():method,event.intentId()==null?p.intentId():event.intentId(),
+                return transition(p,event.target(),method.orElse(p.actualMethod()),event.intentId()==null?p.intentId():event.intentId(),
                         event.sessionId()==null?p.sessionId():event.sessionId(),event.target()==Status.REQUIRES_ACTION?p.actionUrl():null).then();
             });
         })))).then();
     }
 
     private void validateWebhook(Payment p,StripeEvent event){
-        if(event.currency()!=null&&!"brl".equalsIgnoreCase(event.currency()))throw new IllegalArgumentException("STRIPE_CURRENCY_MISMATCH");
+        if(event.currency()!=null&&!Money.BRL.equals(event.currency()))throw new IllegalArgumentException("STRIPE_CURRENCY_MISMATCH");
         if(event.amount()>=0&&event.target()!=Status.DISPUTED&&event.target()!=Status.REVIEW_REQUIRED&&event.amount()!=p.amount())
             throw new IllegalArgumentException("STRIPE_AMOUNT_MISMATCH");
         if(event.paymentId()!=null&&!p.id().equals(event.paymentId()))throw new IllegalArgumentException("STRIPE_PAYMENT_MISMATCH");
         if(p.intentId()!=null&&event.intentId()!=null&&!p.intentId().equals(event.intentId()))throw new IllegalArgumentException("STRIPE_INTENT_MISMATCH");
         if(p.sessionId()!=null&&event.sessionId()!=null&&!p.sessionId().equals(event.sessionId()))throw new IllegalArgumentException("STRIPE_SESSION_MISMATCH");
-        if(event.target()==Status.SUCCEEDED&&(event.amount()!=p.amount()||!"brl".equalsIgnoreCase(event.currency())||event.intentId()==null))
+        if(event.target()==Status.SUCCEEDED&&(event.amount()!=p.amount()||!Money.BRL.equals(event.currency())||event.intentId()==null))
             throw new IllegalArgumentException("STRIPE_SETTLEMENT_DETAILS_REQUIRED");
     }
 
     private Mono<Payment> markReview(PaymentRepository.Claim claim){return tx.transactional(lifecycle.acquire(claim.payment().userId()).then(identities.find(claim.payment().userId())).flatMap(owner->payments.lock(claim.payment().id())).filter(p->p.version()==claim.payment().version())
             .flatMap(p->change(p,Status.REVIEW_REQUIRED,p.actualMethod(),p.intentId(),p.sessionId(),null,p.refundedAmount())));}
 
-    private Mono<Payment> applyProviderResult(Payment p,PaymentStrategy.ProviderResult result,String confirmedMethod){
-        String actual=confirmedMethod==null?p.actualMethod():confirmedMethod;String intent=result.intentId()==null?p.intentId():result.intentId();
+    private Mono<Payment> applyProviderResult(Payment p,PaymentStrategy.ProviderResult result,ActualPaymentMethod confirmedMethod){
+        ActualPaymentMethod actual=confirmedMethod==null?p.actualMethod():confirmedMethod;String intent=result.intentId()==null?p.intentId():result.intentId();
         String session=result.sessionId()==null?p.sessionId():result.sessionId();
         if(p.status()==Status.REFUND_PENDING&&result.status()==Status.REFUNDED)return settleRefund(p,p.amount());
         if(p.status()==Status.REFUND_PENDING&&result.status()==Status.REVIEW_REQUIRED)return change(p,Status.REVIEW_REQUIRED,actual,intent,session,null,p.refundedAmount());
         return transition(p,result.status(),actual,intent,session,result.actionUrl());
     }
 
-    private Mono<Payment> transition(Payment p,Status target,String actual,String intent,String session,String url){
+    private Mono<Payment> transition(Payment p,Status target,ActualPaymentMethod actual,String intent,String session,String url){
         if(!p.status().awaitingSettlement())return Mono.just(p);
         if(target==p.status()&&Objects.equals(intent,p.intentId())&&Objects.equals(session,p.sessionId())&&Objects.equals(url,p.actionUrl()))return Mono.just(p);
         if(p.status()==Status.PROCESSING&&target==Status.REQUIRES_ACTION)return Mono.just(p);
         Mono<Void> accounting=Mono.empty();
-        if(target==Status.SUCCEEDED)accounting=ledger.apply(p.userId(),p.id(),p.direction()==Direction.DEPOSIT?Operation.DEPOSIT:Operation.CAPTURE,money(p.amount()));
-        if(p.direction()==Direction.PURCHASE&&(target==Status.FAILED||target==Status.CANCELED))accounting=ledger.apply(p.userId(),p.id(),Operation.RELEASE,money(p.amount()));
+        if(target==Status.SUCCEEDED)accounting=ledger.apply(p.userId(),p.id(),p.direction()==Direction.DEPOSIT?Operation.DEPOSIT:Operation.CAPTURE,Money.brl(p.amount()));
+        if(p.direction()==Direction.PURCHASE&&(target==Status.FAILED||target==Status.CANCELED))accounting=ledger.apply(p.userId(),p.id(),Operation.RELEASE,Money.brl(p.amount()));
         return accounting.then(change(p,target,actual,intent,session,url,p.refundedAmount()));
     }
 
@@ -198,20 +205,33 @@ public final class PaymentService {
         Status target=totalRefunded==p.amount()?Status.REFUNDED:Status.PARTIALLY_REFUNDED;
         UUID reference=UUID.nameUUIDFromBytes(("refund:"+p.id()+":"+totalRefunded).getBytes(StandardCharsets.UTF_8));
         Mono<Void> accounting;
-        if(p.direction()==Direction.PURCHASE)accounting=ledger.apply(p.userId(),reference,Operation.REFUND,money(delta));
-        else if(p.status()==Status.REFUND_PENDING&&totalRefunded==p.amount())accounting=ledger.apply(p.userId(),refundReference(p.id()),Operation.CAPTURE,money(p.amount()));
-        else accounting=ledger.apply(p.userId(),reference,Operation.REVERSE_DEPOSIT,money(delta));
+        if(p.direction()==Direction.PURCHASE)accounting=ledger.apply(p.userId(),reference,Operation.REFUND,Money.brl(delta));
+        else if(p.status()==Status.REFUND_PENDING&&totalRefunded==p.amount())accounting=ledger.apply(p.userId(),refundReference(p.id()),Operation.CAPTURE,Money.brl(p.amount()));
+        else accounting=ledger.apply(p.userId(),reference,Operation.REVERSE_DEPOSIT,Money.brl(delta));
         return accounting.then(change(p,target,p.actualMethod(),p.intentId(),p.sessionId(),null,totalRefunded));
     }
 
-    private Mono<Payment> change(Payment p,Status status,String actual,String intent,String session,String url,long refunded){
+    private Mono<Payment> change(Payment p,Status status,ActualPaymentMethod actual,String intent,String session,String url,long refunded){
         return payments.update(p,status,actual,intent,session,url,refunded).flatMap(updated->publish(updated).thenReturn(updated))
                 .doOnSuccess(updated->LOG.info("Payment status updated id={} previous={} status={} version={}",updated.id(),p.status(),updated.status(),updated.version()));
     }
-    private Mono<Void> publish(Payment p){return events.publish(new PaymentStatusChanged(UUID.randomUUID(),p.updatedAt(),p.id(),p.userId(),p.method().name(),
-            p.actualMethod(),p.direction().name(),p.amount(),p.refundedAmount(),p.status().name(),p.version(),p.createdAt(),p.description()));}
+    private Mono<Void> publish(Payment p) {
+        return events.publish(new PaymentStatusChanged(
+                UUID.randomUUID(),
+                p.updatedAt(),
+                p.id(),
+                p.userId(),
+                PaymentMethod.valueOf(p.method().name()),
+                ActualPaymentMethod.codeOf(p.actualMethod()),
+                PaymentDirection.valueOf(p.direction().name()),
+                p.amount(),
+                p.refundedAmount(),
+                PaymentStatus.valueOf(p.status().name()),
+                p.version(),
+                p.createdAt(),
+                p.description()));
+    }
     private String safeProviderCode(String code){return code!=null&&code.matches("[a-zA-Z0-9_]{1,80}")?code:null;}
-    private Money money(long amount){return new Money(amount,"BRL");}
     private UUID refundReference(UUID id){return UUID.nameUUIDFromBytes(("refund-reservation:"+id).getBytes(StandardCharsets.UTF_8));}
 
     @EventListener public void deleteUser(UserDeleted event){

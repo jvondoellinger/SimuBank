@@ -1,5 +1,7 @@
 package com.jvond.simubank.apis.statements.adapters;
 
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
+
 import com.jvond.simubank.apis.statements.domain.StatementEntry;
 import com.jvond.simubank.apis.statements.domain.ports.StatementRepository;
 import java.util.UUID;
@@ -17,11 +19,11 @@ final class R2dbcStatementRepository implements StatementRepository {
 
     @Override
     public Mono<Void> project(StatementEntry entry) {
-        return data.project(entry.userId(), entry.referenceId(), entry.category(), entry.method(), entry.actualMethod(),
-                        entry.direction(), entry.amount(), entry.refundedAmount(), entry.status(), entry.description(),
+        return data.project(entry.userId(), entry.referenceId(), entry.category().name(), entry.method().name(), ActualPaymentMethod.codeOf(entry.actualMethod()),
+                        entry.direction().name(), entry.amount(), entry.refundedAmount(), entry.status().name(), entry.description(),
                         entry.version(), entry.createdAt(), entry.updatedAt())
-                .then(data.appendHistory(entry.userId(), entry.referenceId(), entry.category(), entry.version(),
-                        entry.status(), entry.refundedAmount(), entry.updatedAt()));
+                .then(data.appendHistory(entry.userId(), entry.referenceId(), entry.category().name(), entry.version(),
+                        entry.status().name(), entry.refundedAmount(), entry.updatedAt()));
     }
 
     @Override

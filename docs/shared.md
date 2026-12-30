@@ -108,6 +108,14 @@ Veja [configuração e comportamento do SendPulse](sendpulse.md) para variáveis
 
 `shared.passwords.PasswordHasher` fornece hash e verificação reativos pelo adapter `Argon2idPasswordHasher`, com salt por hash e pepper somente por ambiente. `PasswordHashingProperties` centraliza custos e limites de execução. Veja [Hash de senhas com Argon2id](password-hashing.md) para configuração, formato e ciclo de vida do segredo.
 
+## Moeda e tipos de pagamento
+
+`Money` armazena unidades menores e uma `java.util.Currency`. Para valores do SimuBank em centavos, use `Money.brl(1250)`. Passe `Money.BRL` às respostas HTTP. O JSON continua expondo `"currency":"BRL"`. O adaptador da Stripe envia o código em minúsculas e a entrada converte o código recebido em `Currency` antes da comparação.
+
+`shared.payments` define os contratos de valor usados por agendamentos, pagamentos e extratos. `PaymentMethod` inclui `INTERNAL_TRANSFER`. `PaymentDirection` representa o sentido do lançamento. `PaymentStatus` identifica o estado informado no evento e no histórico. As colunas de texto e os eventos v1 mantêm os nomes dos enums. Ao incluir uma modalidade ou estado no domínio de pagamentos, atualize também o contrato compartilhado e o mapeamento de agendamentos. O teste `PaymentContractMappingTest` verifica a cobertura.
+
+`ActualPaymentMethod` guarda o código efetivamente confirmado pelo provedor. O Checkout dinâmico pode devolver um código diferente dos métodos solicitáveis. Os adaptadores convertem esse valor para texto ao persistir, publicar o evento ou gerar a resposta HTTP, preservando `null` até a confirmação.
+
 ## Build
 
 Na raiz, `./mvnw clean verify` ou, no Windows, `.\mvnw.cmd clean verify`, compila e verifica os módulos na ordem das dependências. O projeto requer Java 21.
