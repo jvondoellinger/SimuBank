@@ -4,14 +4,14 @@ import com.jvond.simubank.apis.users.domain.aggregates.User;
 import com.jvond.simubank.apis.users.application.models.UserDetails;
 
 public final class GetUserMapper {
-    private GetUserMapper() {
-    }
+	private GetUserMapper() {
+	}
 
-    public static GetUserQuery toQuery(GetUserRequest request) {
-        return new GetUserQuery(request.userId());
-    }
+	public static GetUserQuery toQuery(GetUserRequest request) {
+		return new GetUserQuery(request.userId());
+	}
 
-    public static GetUserResponse toResponse(User value) {
-        return new GetUserResponse(UserDetails.from(value));
-    }
+	public static GetUserResponse toResponse(User value) {
+		return new GetUserResponse(UserDetails.from(value));
+	}
 }

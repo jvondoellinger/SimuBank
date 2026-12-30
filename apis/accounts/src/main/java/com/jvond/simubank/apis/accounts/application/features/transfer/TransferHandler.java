@@ -9,16 +9,21 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class TransferHandler implements CommandHandler<UUID> {
-    private final AccountService service;
+	private final AccountService service;
 
-    public TransferHandler(AccountService service) {
-        this.service = service;
-    }
+	public TransferHandler(AccountService service) {
+		this.service = service;
+	}
 
-    @Override
-    public Mono<UUID> handle(Command<UUID> input) {
-        TransferCommand operation = (TransferCommand) input;
-        return service.transfer(operation.userId(), operation.destinationAccount(), operation.reference(),
-            operation.amount());
-    }
+	@Override
+	public Mono<UUID> handle(Command<UUID> input) {
+		TransferCommand operation = (TransferCommand) input;
+
+		return service.transfer(
+			operation.userId(),
+			operation.destinationAccount(),
+			operation.reference(),
+			operation.amount()
+		);
+	}
 }

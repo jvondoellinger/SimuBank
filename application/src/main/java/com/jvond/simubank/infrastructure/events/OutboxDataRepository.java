@@ -9,14 +9,19 @@ import reactor.core.publisher.Mono;
 
 interface OutboxDataRepository extends Repository<OutboxRow, UUID> {
 
-    @Modifying
-    @Query("""
+	@Modifying
+	@Query("""
             INSERT INTO simubank.domain_event_outbox(event_id,event_type,payload,occurred_at)
             VALUES (:id,:type,CAST(:payload AS jsonb),:occurred)
             """)
-    Mono<Void> append(UUID id, String type, String payload, Instant occurred);
+	Mono<Void> append(
+		UUID id,
+		String type,
+		String payload,
+		Instant occurred
+	);
 
-    @Query("""
+	@Query("""
             WITH candidate AS (
             SELECT event_id FROM simubank.domain_event_outbox
             WHERE delivered_at IS NULL AND failed_at IS NULL AND available_at <= now()
@@ -28,35 +33,41 @@ interface OutboxDataRepository extends Repository<OutboxRow, UUID> {
             FROM candidate c WHERE e.event_id=c.event_id
             RETURNING e.event_id,e.event_type,e.payload::text AS payload,e.attempts
             """)
-    Mono<OutboxRow> claim(UUID lease, Instant deadline);
+	Mono<OutboxRow> claim(UUID lease, Instant deadline);
 
-    @Modifying
-    @Query("""
+	@Modifying
+	@Query("""
             UPDATE simubank.domain_event_outbox SET delivered_at=now(), payload='{}'::jsonb, lease_token=NULL, lease_until=NULL
             WHERE event_id=:id AND lease_token=:lease AND delivered_at IS NULL
             """)
-    Mono<Void> delivered(UUID id, UUID lease);
+	Mono<Void> delivered(UUID id, UUID lease);
 
-    @Modifying
-    @Query("""
+	@Modifying
+	@Query("""
             UPDATE simubank.domain_event_outbox
             SET available_at=:retry, failed_at=CASE WHEN attempts>=:max AND event_type NOT IN ('user.deleted.v1','payment.sandbox-cleanup-requested.v1') THEN now() ELSE NULL END,
             last_failure=:failure, lease_token=NULL, lease_until=NULL
             WHERE event_id=:id AND lease_token=:lease AND delivered_at IS NULL
             """)
-    Mono<Void> failed(UUID id, UUID lease, Instant retry, int max, String failure);
+	Mono<Void> failed(
+		UUID id,
+		UUID lease,
+		Instant retry,
+		int max,
+		String failure
+	);
 
-    @Modifying
-    @Query("""
+	@Modifying
+	@Query("""
             UPDATE simubank.domain_event_outbox SET payload='{}'::jsonb, delivered_at=COALESCE(delivered_at,now()),
             failed_at=NULL, lease_token=NULL,lease_until=NULL,last_failure=NULL
             WHERE event_id<>:event AND payload->>'userId'=:user
             AND (lease_until IS NULL OR lease_until<=now())
             """)
-    Mono<Void> eraseOwned(UUID event, String user);
+	Mono<Void> eraseOwned(UUID event, String user);
 
-    @Modifying
-    @Query("""
+	@Modifying
+	@Query("""
             UPDATE simubank.domain_event_outbox
             SET payload=(CASE WHEN payload->>'sourceUserId'=:user THEN payload-'sourceUserId' ELSE payload END)
             - (CASE WHEN payload->>'destinationUserId'=:user THEN 'destinationUserId' ELSE '__no_field__' END)
@@ -64,12 +75,12 @@ interface OutboxDataRepository extends Repository<OutboxRow, UUID> {
             AND (payload->>'sourceUserId'=:user OR payload->>'destinationUserId'=:user)
             AND (lease_until IS NULL OR lease_until<=now())
             """)
-    Mono<Void> eraseTransferParties(String user);
+	Mono<Void> eraseTransferParties(String user);
 
-    @Query("""
+	@Query("""
             SELECT count(*) AS total FROM simubank.domain_event_outbox WHERE event_id<>:event
             AND (payload->>'userId'=:user OR payload->>'sourceUserId'=:user OR payload->>'destinationUserId'=:user)
             AND lease_until>now()
             """)
-    Mono<Long> countLeased(UUID event, String user);
+	Mono<Long> countLeased(UUID event, String user);
 }

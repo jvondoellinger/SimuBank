@@ -9,16 +9,17 @@ import reactor.core.publisher.Mono;
 
 @Component
 public final class GetUserHandler implements QueryHandler<User> {
-    private final UserRepository users;
+	private final UserRepository users;
 
-    public GetUserHandler(UserRepository users) {
-        this.users = users;
-    }
+	public GetUserHandler(UserRepository users) {
+		this.users = users;
+	}
 
-    public Mono<User> handle(Query<User> input) {
-        return Mono.defer(() -> {
-            GetUserQuery query = (GetUserQuery) input;
-            return users.findById(query.userId());
-        });
-    }
+	public Mono<User> handle(Query<User> input) {
+		return Mono.defer(() -> {
+			GetUserQuery query = (GetUserQuery) input;
+
+			return users.findById(query.userId());
+		});
+	}
 }

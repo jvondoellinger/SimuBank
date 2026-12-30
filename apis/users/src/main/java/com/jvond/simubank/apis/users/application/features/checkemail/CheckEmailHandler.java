@@ -9,16 +9,17 @@ import reactor.core.publisher.Mono;
 
 @Component
 public final class CheckEmailHandler implements QueryHandler<Boolean> {
-    private final UserRepository users;
+	private final UserRepository users;
 
-    public CheckEmailHandler(UserRepository users) {
-        this.users = users;
-    }
+	public CheckEmailHandler(UserRepository users) {
+		this.users = users;
+	}
 
-    public Mono<Boolean> handle(Query<Boolean> input) {
-        return Mono.defer(() -> {
-            CheckEmailQuery query = (CheckEmailQuery) input;
-            return users.existsByEmail(new Email(query.email())).map(exists -> !exists);
-        });
-    }
+	public Mono<Boolean> handle(Query<Boolean> input) {
+		return Mono.defer(() -> {
+			CheckEmailQuery query = (CheckEmailQuery) input;
+
+			return users.existsByEmail(new Email(query.email())).map(exists -> !exists);
+		});
+	}
 }

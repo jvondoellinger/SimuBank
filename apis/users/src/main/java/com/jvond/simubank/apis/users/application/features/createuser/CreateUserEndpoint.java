@@ -9,17 +9,19 @@ import reactor.core.publisher.Mono;
 
 @RestController
 public final class CreateUserEndpoint {
-    private final UserCommandDispatcher commands;
+	private final UserCommandDispatcher commands;
 
-    public CreateUserEndpoint(UserCommandDispatcher commands) {
-        this.commands = commands;
-    }
+	public CreateUserEndpoint(UserCommandDispatcher commands) {
+		this.commands = commands;
+	}
 
-    @PostMapping("/api/users")
-    public Mono<ResponseEntity<CreateUserResponse>> execute(@Valid @RequestBody Mono<CreateUserRequest> request) {
-        return request.map(CreateUserMapper::toCommand)
-            .flatMap(commands::handle)
-            .map(user -> ResponseEntity.created(java.net.URI.create("/api/users/" + user.getId()))
-                .body(CreateUserMapper.toResponse(user)));
-    }
+	@PostMapping("/api/users")
+	public Mono<ResponseEntity<CreateUserResponse>> execute(@Valid @RequestBody Mono<CreateUserRequest> request) {
+		return request.map(CreateUserMapper::toCommand)
+			.flatMap(commands::handle)
+			.map(
+				user -> ResponseEntity.created(java.net.URI.create("/api/users/" + user.getId()))
+					.body(CreateUserMapper.toResponse(user))
+			);
+	}
 }

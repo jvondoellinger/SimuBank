@@ -23,34 +23,34 @@ import java.util.UUID;
  */
 public interface UserRepository extends BaseRepository<User, UUID> {
 
-    Mono<User> findByEmail(Email email);
+	Mono<User> findByEmail(Email email);
 
-    Mono<Boolean> existsByEmail(Email email);
+	Mono<Boolean> existsByEmail(Email email);
 
-    Flux<User> findByStatus(UserStatus status);
+	Flux<User> findByStatus(UserStatus status);
 
-    Flux<User> findPage(UserStatus status, int page, int size);
+	Flux<User> findPage(UserStatus status, int page, int size);
 
-    /**
-     * <p><strong>en-US:</strong> Returns only scheduled users whose deletion date is at or before the
-     *     cutoff.</p>
-     *
-     * <p><strong>pt-BR:</strong> Retorna somente usuários com exclusão agendada cuja data seja igual ou
-     *     anterior ao limite.</p>
-     */
-    Flux<User> findDueForDeletion(Instant cutoff);
+	/**
+	 * <p><strong>en-US:</strong> Returns only scheduled users whose deletion date is at or before the
+	 *     cutoff.</p>
+	 *
+	 * <p><strong>pt-BR:</strong> Retorna somente usuários com exclusão agendada cuja data seja igual ou
+	 *     anterior ao limite.</p>
+	 */
+	Flux<User> findDueForDeletion(Instant cutoff);
 
-    /**
-     * <p><strong>en-US:</strong> Direct deletion is forbidden, even through a BaseRepository reference. Use
-     *     User.scheduleDeletion or User.deactivate and persist with save instead. Adapters must not replace
-     *     this behavior with physical deletion.</p>
-     *
-     * <p><strong>pt-BR:</strong> A exclusão direta é proibida, inclusive por uma referência a BaseRepository.
-     *     Use User.scheduleDeletion ou User.deactivate e persista com save. Adaptadores não devem substituir
-     *     esse comportamento por exclusão física.</p>
-     */
-    @Override
-    default Mono<Void> deleteById(UUID id) {
-        return Mono.error(new ImmediateUserDeletionException());
-    }
+	/**
+	 * <p><strong>en-US:</strong> Direct deletion is forbidden, even through a BaseRepository reference. Use
+	 *     User.scheduleDeletion or User.deactivate and persist with save instead. Adapters must not replace
+	 *     this behavior with physical deletion.</p>
+	 *
+	 * <p><strong>pt-BR:</strong> A exclusão direta é proibida, inclusive por uma referência a BaseRepository.
+	 *     Use User.scheduleDeletion ou User.deactivate e persista com save. Adaptadores não devem substituir
+	 *     esse comportamento por exclusão física.</p>
+	 */
+	@Override
+	default Mono<Void> deleteById(UUID id) {
+		return Mono.error(new ImmediateUserDeletionException());
+	}
 }

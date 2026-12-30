@@ -6,11 +6,15 @@ import com.jvond.simubank.apis.clients.domain.valueobjects.Address;
 import java.time.LocalDate;
 import com.jvond.simubank.shared.commands.Command;
 
-public record CreateClientCommand(UUID userId, String cpf, String fullName, LocalDate birthDate, Address address)
-    implements
-        Command<Client> {
-    @Override
-    public String toString() {
-        return "CreateClientCommand[redacted]";
-    }
+public record CreateClientCommand(
+	UUID userId,
+	String cpf,
+	String fullName,
+	LocalDate birthDate,
+	Address address
+) implements Command<Client> {
+	@Override
+	public String toString() {
+		return "CreateClientCommand[redacted]";
+	}
 }

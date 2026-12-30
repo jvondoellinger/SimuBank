@@ -8,15 +8,16 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class ListStatementsHandler implements QueryHandler<StatementService.Page> {
-    private final StatementService service;
+	private final StatementService service;
 
-    public ListStatementsHandler(StatementService service) {
-        this.service = service;
-    }
+	public ListStatementsHandler(StatementService service) {
+		this.service = service;
+	}
 
-    @Override
-    public Mono<StatementService.Page> handle(Query<StatementService.Page> input) {
-        ListStatementsQuery operation = (ListStatementsQuery) input;
-        return service.list(operation.userId(), operation.page(), operation.size());
-    }
+	@Override
+	public Mono<StatementService.Page> handle(Query<StatementService.Page> input) {
+		ListStatementsQuery operation = (ListStatementsQuery) input;
+
+		return service.list(operation.userId(), operation.page(), operation.size());
+	}
 }

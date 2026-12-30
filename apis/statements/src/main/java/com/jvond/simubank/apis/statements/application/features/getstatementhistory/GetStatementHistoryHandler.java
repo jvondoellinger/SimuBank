@@ -10,15 +10,16 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class GetStatementHistoryHandler implements QueryHandler<List<StatementRepository.Transition>> {
-    private final StatementService service;
+	private final StatementService service;
 
-    public GetStatementHistoryHandler(StatementService service) {
-        this.service = service;
-    }
+	public GetStatementHistoryHandler(StatementService service) {
+		this.service = service;
+	}
 
-    @Override
-    public Mono<List<StatementRepository.Transition>> handle(Query<List<StatementRepository.Transition>> input) {
-        GetStatementHistoryQuery operation = (GetStatementHistoryQuery) input;
-        return service.history(operation.userId(), operation.reference());
-    }
+	@Override
+	public Mono<List<StatementRepository.Transition>> handle(Query<List<StatementRepository.Transition>> input) {
+		GetStatementHistoryQuery operation = (GetStatementHistoryQuery) input;
+
+		return service.history(operation.userId(), operation.reference());
+	}
 }

@@ -10,16 +10,17 @@ import reactor.core.publisher.Mono;
 
 @Component
 public final class FindUserByEmailHandler implements QueryHandler<User> {
-    private final UserRepository users;
+	private final UserRepository users;
 
-    public FindUserByEmailHandler(UserRepository users) {
-        this.users = users;
-    }
+	public FindUserByEmailHandler(UserRepository users) {
+		this.users = users;
+	}
 
-    public Mono<User> handle(Query<User> input) {
-        return Mono.defer(() -> {
-            FindUserByEmailQuery query = (FindUserByEmailQuery) input;
-            return users.findByEmail(new Email(query.email()));
-        });
-    }
+	public Mono<User> handle(Query<User> input) {
+		return Mono.defer(() -> {
+			FindUserByEmailQuery query = (FindUserByEmailQuery) input;
+
+			return users.findByEmail(new Email(query.email()));
+		});
+	}
 }

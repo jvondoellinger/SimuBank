@@ -10,16 +10,16 @@ import java.time.Duration;
 
 @Component
 final class ClientDeletionListener {
-    private final ClientRepository clients;
-    private final TransactionalOperator transactions;
+	private final ClientRepository clients;
+	private final TransactionalOperator transactions;
 
-    ClientDeletionListener(ClientRepository clients, ReactiveTransactionManager manager) {
-        this.clients = clients;
-        this.transactions = TransactionalOperator.create(manager);
-    }
+	ClientDeletionListener(ClientRepository clients, ReactiveTransactionManager manager) {
+		this.clients = clients;
+		this.transactions = TransactionalOperator.create(manager);
+	}
 
-    @EventListener
-    public void onUserDeleted(UserDeleted event) {
-        transactions.transactional(clients.deleteByUser(event.userId())).block(Duration.ofSeconds(30));
-    }
+	@EventListener
+	public void onUserDeleted(UserDeleted event) {
+		transactions.transactional(clients.deleteByUser(event.userId())).block(Duration.ofSeconds(30));
+	}
 }

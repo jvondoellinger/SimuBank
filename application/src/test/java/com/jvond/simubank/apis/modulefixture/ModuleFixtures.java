@@ -9,27 +9,27 @@ import reactor.core.publisher.Mono;
 import java.util.UUID;
 
 public final class ModuleFixtures {
-    public static class Allowed {
-        AccountIdentityLookup accounts;
-    }
+	public static class Allowed {
+		AccountIdentityLookup accounts;
+	}
 
-    public static class OtherModuleField {
-        User user;
-    }
+	public static class OtherModuleField {
+		User user;
+	}
 
-    public static class OtherModuleMethod {
-        public Mono<?> query(UserQueryDispatcher dispatcher, UUID id) {
-            return dispatcher.handle(new GetUserQuery(id));
-        }
-    }
+	public static class OtherModuleMethod {
+		public Mono<?> query(UserQueryDispatcher dispatcher, UUID id) {
+			return dispatcher.handle(new GetUserQuery(id));
+		}
+	}
 
-    public static class OtherModuleGeneric {
-        Mono<User> query() {
-            return Mono.empty();
-        }
-    }
+	public static class OtherModuleGeneric {
+		Mono<User> query() {
+			return Mono.empty();
+		}
+	}
 
-    public static class CompositionRoot {
-        SimubankApplication application;
-    }
+	public static class CompositionRoot {
+		SimubankApplication application;
+	}
 }

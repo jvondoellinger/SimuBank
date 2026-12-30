@@ -8,16 +8,16 @@ import reactor.core.publisher.Mono;
 
 @RestController
 public final class FindUserByEmailEndpoint {
-    private final UserQueryDispatcher queries;
+	private final UserQueryDispatcher queries;
 
-    public FindUserByEmailEndpoint(UserQueryDispatcher queries) {
-        this.queries = queries;
-    }
+	public FindUserByEmailEndpoint(UserQueryDispatcher queries) {
+		this.queries = queries;
+	}
 
-    @GetMapping("/api/users/by-email")
-    public Mono<ResponseEntity<FindUserByEmailResponse>> execute(@RequestParam String email) {
-        return queries.handle(FindUserByEmailMapper.toQuery(new FindUserByEmailRequest(email)))
-            .map(value -> ResponseEntity.ok(FindUserByEmailMapper.toResponse(value)))
-            .defaultIfEmpty(ResponseEntity.notFound().build());
-    }
+	@GetMapping("/api/users/by-email")
+	public Mono<ResponseEntity<FindUserByEmailResponse>> execute(@RequestParam String email) {
+		return queries.handle(FindUserByEmailMapper.toQuery(new FindUserByEmailRequest(email)))
+			.map(value -> ResponseEntity.ok(FindUserByEmailMapper.toResponse(value)))
+			.defaultIfEmpty(ResponseEntity.notFound().build());
+	}
 }

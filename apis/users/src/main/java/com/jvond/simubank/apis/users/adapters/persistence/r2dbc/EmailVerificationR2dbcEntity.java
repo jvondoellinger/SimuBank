@@ -8,17 +8,17 @@ import java.util.UUID;
 
 @Table(name = "user_email_verifications", schema = "simubank")
 public class EmailVerificationR2dbcEntity {
-    @Id
-    UUID userId;
-    String email;
-    String digest;
-    Instant requestedAt;
-    Instant expiresAt;
-    int failedAttempts;
-    Instant consumedAt;
-    @Version
-    Long version;
+	@Id
+	UUID userId;
+	String email;
+	String digest;
+	Instant requestedAt;
+	Instant expiresAt;
+	int failedAttempts;
+	Instant consumedAt;
+	@Version
+	Long version;
 
-    protected EmailVerificationR2dbcEntity() {
-    }
+	protected EmailVerificationR2dbcEntity() {
+	}
 }

@@ -1,5 +1,8 @@
 package com.jvond.simubank.apis.accounts.application.features.transfer;
 
 import java.util.UUID;
-public record TransferResponse(UUID transferId) {
+
+public record TransferResponse(
+	UUID transferId
+) {
 }

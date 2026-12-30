@@ -9,7 +9,7 @@ import reactor.core.publisher.Mono;
  * <p><strong>pt-BR:</strong> Remove somente usuários com exclusão agendada vencida. A escrita deve revalidar status, prazo e versão atomicamente; false indica candidato não elegível. Falhas técnicas usam as exceptions compartilhadas de repositório.</p>
  */
 public interface UserDeletionRepository {
-    Flux<User> findDueForDeletion(int limit);
+	Flux<User> findDueForDeletion(int limit);
 
-    Mono<Boolean> deleteIfDue(User candidate);
+	Mono<Boolean> deleteIfDue(User candidate);
 }

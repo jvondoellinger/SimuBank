@@ -9,28 +9,26 @@ import reactor.core.publisher.Mono;
 
 @Component
 final class ApplePayStrategy implements PaymentStrategy {
-    private final StripeCheckout checkout;
-    private final boolean allowed;
+	private final StripeCheckout checkout;
+	private final boolean allowed;
 
-    ApplePayStrategy(
-        StripeCheckout checkout,
-        @Value("${banking.payments.methods.apple-pay:true}") boolean allowed) {
-        this.checkout = checkout;
-        this.allowed = allowed;
-    }
+	ApplePayStrategy(StripeCheckout checkout, @Value("${banking.payments.methods.apple-pay:true}") boolean allowed) {
+		this.checkout = checkout;
+		this.allowed = allowed;
+	}
 
-    @Override
-    public Method method() {
-        return Method.APPLE_PAY;
-    }
+	@Override
+	public Method method() {
+		return Method.APPLE_PAY;
+	}
 
-    @Override
-    public boolean enabled() {
-        return allowed && checkout.configured();
-    }
+	@Override
+	public boolean enabled() {
+		return allowed && checkout.configured();
+	}
 
-    @Override
-    public Mono<ProviderResult> start(PaymentIntent intent) {
-        return checkout.start(intent, StripeCheckout.Method.PIX, StripeCheckout.Method.BOLETO);
-    }
+	@Override
+	public Mono<ProviderResult> start(PaymentIntent intent) {
+		return checkout.start(intent, StripeCheckout.Method.PIX, StripeCheckout.Method.BOLETO);
+	}
 }

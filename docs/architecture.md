@@ -21,16 +21,32 @@ Comandos representam intenções de alteração; queries representam consultas s
 
 ## Formatação Java
 
-O perfil [SimuBank](../.mvn/java-formatter.xml) do Eclipse JDT usa quatro espaços e uma largura de referência de 115 colunas. Em declarações longas, cada parâmetro ocupa uma linha. Em cadeias reativas longas, cada operador após a primeira chamada começa em uma nova linha. Literais, como consultas SQL, podem ultrapassar essa largura.
+Use tabulações com largura visual de quatro colunas. Separe validações, preparação dos dados e retorno com linhas em branco quando forem etapas distintas. Em cadeias reativas longas, alinhe os operadores verticalmente.
 
-Na raiz do repositório, com JDK 21, execute o primeiro comando para formatar o código de produção e os testes de todos os módulos. O segundo verifica a formatação sem reescrever os arquivos e pode ser executado isoladamente.
+Com **quatro ou mais argumentos**, quebre a linha depois de `(`, escreva um argumento por linha e alinhe o fechamento com o início da chamada. A mesma regra vale para parâmetros de métodos e construtores. Até três itens podem ficar na mesma linha. Declare os componentes de um `record` verticalmente.
 
-```powershell
-.\mvnw.cmd formatter:format
-.\mvnw.cmd formatter:validate
+```java
+return new PaymentIntent(
+    id,
+    method,
+    amount,
+    expectedSuccess
+);
 ```
 
-No Linux e no macOS, use `./mvnw` no lugar de `.\mvnw.cmd`. Para limitar a operação a um módulo, use, por exemplo, `./mvnw -pl apis/payments formatter:format`.
+Na raiz do projeto, com JDK 21, execute o script antes do formatador. Ele usa o parser Java para contar argumentos por chamada, inclusive nas chamadas aninhadas. O [perfil Eclipse JDT](../.mvn/java-formatter.xml) aplica a indentação e preserva as quebras, com largura de referência de 120 colunas.
+
+```powershell
+java scripts/VerticalArguments.java
+.\mvnw.cmd formatter:format
+```
+
+Para verificar sem alterar arquivos, execute os comandos abaixo. No Linux e no macOS, substitua `.\mvnw.cmd` por `./mvnw`.
+
+```powershell
+java scripts/VerticalArguments.java --check
+.\mvnw.cmd formatter:validate
+```
 
 ## Organização proposta
 

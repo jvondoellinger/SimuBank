@@ -4,5 +4,5 @@ import com.jvond.simubank.apis.clients.domain.valueobjects.Address;
 import reactor.core.publisher.Mono;
 
 public interface AddressValidator {
-    Mono<Void> validate(Address address);
+	Mono<Void> validate(Address address);
 }

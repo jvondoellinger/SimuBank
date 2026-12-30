@@ -10,9 +10,9 @@ import java.util.UUID;
  * <p><strong>pt-BR:</strong> Persiste tentativas de verificação com a versão esperada do usuário. A conclusão ativa o usuário e consome o desafio atomicamente. Leituras sem resultado completam vazias. Falhas técnicas usam as exceptions compartilhadas de repositório.</p>
  */
 public interface EmailVerificationRepository {
-    Mono<EmailVerification> findByUserId(UUID userId);
+	Mono<EmailVerification> findByUserId(UUID userId);
 
-    Mono<EmailVerification> save(User user, EmailVerification verification);
+	Mono<EmailVerification> save(User user, EmailVerification verification);
 
-    Mono<User> complete(User user, EmailVerification verification);
+	Mono<User> complete(User user, EmailVerification verification);
 }

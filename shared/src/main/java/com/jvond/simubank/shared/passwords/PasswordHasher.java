@@ -9,7 +9,7 @@ import reactor.core.publisher.Mono;
  * de entrada, deve mantê-lo inalterado até a conclusão e depois limpá-lo. Não aplica política de senhas.</p>
  */
 public interface PasswordHasher {
-    Mono<String> hash(char[] password);
+	Mono<String> hash(char[] password);
 
-    Mono<Boolean> matches(char[] password, String encodedHash);
+	Mono<Boolean> matches(char[] password, String encodedHash);
 }

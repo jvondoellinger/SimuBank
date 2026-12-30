@@ -9,15 +9,16 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class GetDeveloperSupportHandler implements QueryHandler<URI> {
-    private final DeveloperSupportService service;
+	private final DeveloperSupportService service;
 
-    public GetDeveloperSupportHandler(DeveloperSupportService service) {
-        this.service = service;
-    }
+	public GetDeveloperSupportHandler(DeveloperSupportService service) {
+		this.service = service;
+	}
 
-    @Override
-    public Mono<URI> handle(Query<URI> input) {
-        GetDeveloperSupportQuery operation = (GetDeveloperSupportQuery) input;
-        return service.link();
-    }
+	@Override
+	public Mono<URI> handle(Query<URI> input) {
+		GetDeveloperSupportQuery operation = (GetDeveloperSupportQuery) input;
+
+		return service.link();
+	}
 }

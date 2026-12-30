@@ -10,12 +10,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class AllowedDependencies {
-    private Optional<Instant> timestamp;
-    private Mono<String> result;
-    private Flux<UUID> identifiers;
-    private Publisher<String> publisher;
-    private BaseRepository<LocalEntity, UUID> repository;
+	private Optional<Instant> timestamp;
+	private Mono<String> result;
+	private Flux<UUID> identifiers;
+	private Publisher<String> publisher;
+	private BaseRepository<LocalEntity, UUID> repository;
 
-    private static final class LocalEntity {
-    }
+	private static final class LocalEntity {
+	}
 }

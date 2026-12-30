@@ -9,23 +9,23 @@ import com.jvond.simubank.apis.users.domain.aggregates.UserStatus;
 
 @Table(name = "users", schema = "simubank")
 public class UserR2dbcEntity {
-    @Id
-    UUID id;
-    String email;
-    String displayName;
-    UserStatus status;
-    Instant createdAt;
-    Instant updatedAt;
-    Instant deactivatedAt;
-    Instant deletionRequestedAt;
-    Instant deletionScheduledAt;
-    UserStatus statusBeforeBlocking;
-    UserStatus statusBeforeDeletion;
-    String passwordHash;
-    Instant passwordUpdatedAt;
-    @Version
-    Long version;
+	@Id
+	UUID id;
+	String email;
+	String displayName;
+	UserStatus status;
+	Instant createdAt;
+	Instant updatedAt;
+	Instant deactivatedAt;
+	Instant deletionRequestedAt;
+	Instant deletionScheduledAt;
+	UserStatus statusBeforeBlocking;
+	UserStatus statusBeforeDeletion;
+	String passwordHash;
+	Instant passwordUpdatedAt;
+	@Version
+	Long version;
 
-    protected UserR2dbcEntity() {
-    }
+	protected UserR2dbcEntity() {
+	}
 }

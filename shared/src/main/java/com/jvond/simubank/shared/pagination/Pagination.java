@@ -11,14 +11,20 @@ import java.util.List;
  * @param size en-US: requested page size; pt-BR: tamanho solicitado da página
  * @param <T> en-US: item type; pt-BR: tipo do item
  */
-public record Pagination<T>(List<T> items, int page, int size) {
-    public Pagination {
-        if (page < 0 || size < 1) {
-            throw new IllegalArgumentException("Page must be nonnegative and size must be positive.");
-        }
-        items = List.copyOf(items);
-        if (items.size() > size) {
-            throw new IllegalArgumentException("The number of items cannot exceed the requested page size.");
-        }
-    }
+public record Pagination<T>(
+	List<T> items,
+	int page,
+	int size
+) {
+	public Pagination {
+		if (page < 0 || size < 1) {
+			throw new IllegalArgumentException("Page must be nonnegative and size must be positive.");
+		}
+
+		items = List.copyOf(items);
+
+		if (items.size() > size) {
+			throw new IllegalArgumentException("The number of items cannot exceed the requested page size.");
+		}
+	}
 }

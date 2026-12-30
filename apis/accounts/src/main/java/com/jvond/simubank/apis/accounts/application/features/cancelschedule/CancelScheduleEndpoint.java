@@ -9,18 +9,18 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 public final class CancelScheduleEndpoint {
-    private final AccountsCommandDispatcher dispatcher;
-    private final CurrentActor actors;
+	private final AccountsCommandDispatcher dispatcher;
+	private final CurrentActor actors;
 
-    public CancelScheduleEndpoint(AccountsCommandDispatcher dispatcher, CurrentActor actors) {
-        this.dispatcher = dispatcher;
-        this.actors = actors;
-    }
+	public CancelScheduleEndpoint(AccountsCommandDispatcher dispatcher, CurrentActor actors) {
+		this.dispatcher = dispatcher;
+		this.actors = actors;
+	}
 
-    @DeleteMapping("/api/accounts/me/scheduled-payments/{id}")
-    public Mono<ResponseEntity<Void>> execute(@PathVariable UUID id) {
-        return actors.current()
-            .flatMap(actor -> dispatcher.handle(CancelScheduleMapper.toCommand(actor.userId(), id)))
-            .thenReturn(ResponseEntity.noContent().build());
-    }
+	@DeleteMapping("/api/accounts/me/scheduled-payments/{id}")
+	public Mono<ResponseEntity<Void>> execute(@PathVariable UUID id) {
+		return actors.current()
+			.flatMap(actor -> dispatcher.handle(CancelScheduleMapper.toCommand(actor.userId(), id)))
+			.thenReturn(ResponseEntity.noContent().build());
+	}
 }

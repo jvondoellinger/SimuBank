@@ -9,16 +9,16 @@ import reactor.core.publisher.Mono;
 
 @RestController
 public final class ConfirmPasswordRecoveryEndpoint {
-    private final UserCommandDispatcher commands;
+	private final UserCommandDispatcher commands;
 
-    public ConfirmPasswordRecoveryEndpoint(UserCommandDispatcher commands) {
-        this.commands = commands;
-    }
+	public ConfirmPasswordRecoveryEndpoint(UserCommandDispatcher commands) {
+		this.commands = commands;
+	}
 
-    @PostMapping("/api/users/password-recovery/confirm")
-    public Mono<ResponseEntity<Void>> execute(@Valid @RequestBody Mono<ConfirmPasswordRecoveryRequest> request) {
-        return request.map(ConfirmPasswordRecoveryMapper::toCommand)
-            .flatMap(commands::handle)
-            .thenReturn(ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
-    }
+	@PostMapping("/api/users/password-recovery/confirm")
+	public Mono<ResponseEntity<Void>> execute(@Valid @RequestBody Mono<ConfirmPasswordRecoveryRequest> request) {
+		return request.map(ConfirmPasswordRecoveryMapper::toCommand)
+			.flatMap(commands::handle)
+			.thenReturn(ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
+	}
 }

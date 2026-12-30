@@ -9,5 +9,5 @@ import reactor.core.publisher.Mono;
  * pelo provedor; falhas emitem EmailDeliveryException sem expor conteúdo ou credenciais.</p>
  */
 public interface EmailSender {
-    Mono<Void> send(EmailMessage message);
+	Mono<Void> send(EmailMessage message);
 }

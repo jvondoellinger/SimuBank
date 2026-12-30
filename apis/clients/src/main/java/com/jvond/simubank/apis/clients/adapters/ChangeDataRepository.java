@@ -9,11 +9,11 @@ import reactor.core.publisher.Mono;
 
 interface ChangeDataRepository extends R2dbcRepository<ChangeRow, UUID> {
 
-    Mono<Boolean> existsByRequestIdAndUserIdAndExpiresAtAfter(UUID requestId, UUID userId, Instant now);
+	Mono<Boolean> existsByRequestIdAndUserIdAndExpiresAtAfter(UUID requestId, UUID userId, Instant now);
 
-    Mono<Void> deleteByExpiresAtLessThanEqual(Instant now);
+	Mono<Void> deleteByExpiresAtLessThanEqual(Instant now);
 
-    @Query("""
+	@Query("""
             INSERT INTO simubank.client_change_limits(client_id,window_start,requests,last_request_at)
             VALUES(:client,:now,1,:now)
             ON CONFLICT(client_id) DO UPDATE SET
@@ -24,31 +24,38 @@ interface ChangeDataRepository extends R2dbcRepository<ChangeRow, UUID> {
             AND client_change_limits.last_request_at<=:minimum
             RETURNING client_id
             """)
-    Mono<UUID> acquire(UUID client, Instant now, Instant cutoff, int max, Instant minimum);
+	Mono<UUID> acquire(
+		UUID client,
+		Instant now,
+		Instant cutoff,
+		int max,
+		Instant minimum
+	);
 
-    @Modifying
-    @Query("""
+	@Modifying
+	@Query("""
             INSERT INTO simubank.client_changes(request_id,client_id,user_id,contact_version,proposed,created_at,expires_at,attempts)
             VALUES(:request,:client,:user,:version,CAST(:proposed AS jsonb),:created,:expires,0)
             ON CONFLICT(client_id) DO UPDATE SET request_id=EXCLUDED.request_id,contact_version=EXCLUDED.contact_version,
             proposed=EXCLUDED.proposed,created_at=EXCLUDED.created_at,expires_at=EXCLUDED.expires_at,attempts=0
             """)
-    Mono<Void> replace(
-        UUID request,
-        UUID client,
-        UUID user,
-        long version,
-        String proposed,
-        Instant created,
-        Instant expires);
+	Mono<Void> replace(
+		UUID request,
+		UUID client,
+		UUID user,
+		long version,
+		String proposed,
+		Instant created,
+		Instant expires
+	);
 
-    @Query("""
+	@Query("""
             SELECT *,proposed::text AS proposal FROM simubank.client_changes WHERE request_id=:request
             AND user_id=:user FOR UPDATE
             """)
-    Mono<ChangeRow> lock(UUID request, UUID user);
+	Mono<ChangeRow> lock(UUID request, UUID user);
 
-    @Modifying
-    @Query("UPDATE simubank.client_changes SET attempts=attempts+1 WHERE request_id=:request")
-    Mono<Void> failedAttempt(UUID request);
+	@Modifying
+	@Query("UPDATE simubank.client_changes SET attempts=attempts+1 WHERE request_id=:request")
+	Mono<Void> failedAttempt(UUID request);
 }

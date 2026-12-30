@@ -9,20 +9,21 @@ import reactor.core.publisher.Mono;
 
 @Component
 public final class UnblockUserHandler implements CommandHandler<User> {
-    private final UserRepository users;
+	private final UserRepository users;
 
-    public UnblockUserHandler(UserRepository users) {
-        this.users = users;
-    }
+	public UnblockUserHandler(UserRepository users) {
+		this.users = users;
+	}
 
-    @Override
-    public Mono<User> handle(Command<User> input) {
-        return Mono.defer(() -> {
-            UnblockUserCommand command = (UnblockUserCommand) input;
-            return users.findById(command.userId()).flatMap(user -> {
-                user.unblock();
-                return users.save(user);
-            });
-        });
-    }
+	@Override
+	public Mono<User> handle(Command<User> input) {
+		return Mono.defer(() -> {
+			UnblockUserCommand command = (UnblockUserCommand) input;
+
+			return users.findById(command.userId()).flatMap(user -> {
+				user.unblock();
+				return users.save(user);
+			});
+		});
+	}
 }

@@ -9,21 +9,23 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 public final class GetPaymentEndpoint {
-    private final PaymentsQueryDispatcher dispatcher;
-    private final CurrentActor actors;
+	private final PaymentsQueryDispatcher dispatcher;
+	private final CurrentActor actors;
 
-    public GetPaymentEndpoint(PaymentsQueryDispatcher dispatcher, CurrentActor actors) {
-        this.dispatcher = dispatcher;
-        this.actors = actors;
-    }
+	public GetPaymentEndpoint(PaymentsQueryDispatcher dispatcher, CurrentActor actors) {
+		this.dispatcher = dispatcher;
+		this.actors = actors;
+	}
 
-    @GetMapping("/api/payments/{id}")
-    public Mono<ResponseEntity<GetPaymentResponse>> execute(@PathVariable UUID id) {
-        return actors.current()
-            .flatMap(actor -> dispatcher.handle(GetPaymentMapper.toQuery(actor.userId(), id)))
-            .map(value -> ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(GetPaymentMapper.toResponse(value)))
-            .defaultIfEmpty(ResponseEntity.notFound().build());
-    }
+	@GetMapping("/api/payments/{id}")
+	public Mono<ResponseEntity<GetPaymentResponse>> execute(@PathVariable UUID id) {
+		return actors.current()
+			.flatMap(actor -> dispatcher.handle(GetPaymentMapper.toQuery(actor.userId(), id)))
+			.map(
+				value -> ResponseEntity.ok()
+					.cacheControl(CacheControl.noStore())
+					.body(GetPaymentMapper.toResponse(value))
+			)
+			.defaultIfEmpty(ResponseEntity.notFound().build());
+	}
 }

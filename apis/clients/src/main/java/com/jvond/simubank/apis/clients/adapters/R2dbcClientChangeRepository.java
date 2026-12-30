@@ -11,56 +11,78 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 final class R2dbcClientChangeRepository implements ClientChangeRepository {
-    private final ChangeDataRepository data;
-    private final ObjectMapper json;
+	private final ChangeDataRepository data;
+	private final ObjectMapper json;
 
-    R2dbcClientChangeRepository(ChangeDataRepository data, ObjectMapper json) {
-        this.data = data;
-        this.json = json;
-    }
+	R2dbcClientChangeRepository(ChangeDataRepository data, ObjectMapper json) {
+		this.data = data;
+		this.json = json;
+	}
 
-    @Override
-    public Mono<Boolean> acquireRequest(
-        UUID clientId,
-        Instant now,
-        Duration window,
-        int maxRequests,
-        Duration minimumInterval) {
-        return data.acquire(clientId, now, now.minus(window), maxRequests, now.minus(minimumInterval))
-            .hasElement();
-    }
+	@Override
+	public Mono<Boolean> acquireRequest(
+		UUID clientId,
+		Instant now,
+		Duration window,
+		int maxRequests,
+		Duration minimumInterval
+	) {
+		return data.acquire(
+			clientId,
+			now,
+			now.minus(window),
+			maxRequests,
+			now.minus(minimumInterval)
+		).hasElement();
+	}
 
-    @Override
-    public Mono<Void> replace(Pending pending) {
-        return data.replace(pending.requestId(), pending.clientId(), pending.userId(), pending.contactVersion(),
-            json.writeValueAsString(pending.proposed()), pending.createdAt(), pending.expiresAt());
-    }
+	@Override
+	public Mono<Void> replace(Pending pending) {
+		return data.replace(
+			pending.requestId(),
+			pending.clientId(),
+			pending.userId(),
+			pending.contactVersion(),
+			json.writeValueAsString(pending.proposed()),
+			pending.createdAt(),
+			pending.expiresAt()
+		);
+	}
 
-    @Override
-    public Mono<Pending> lock(UUID userId, UUID requestId) {
-        return data.lock(requestId, userId)
-            .map(row -> new Pending(row.requestId(), row.clientId(), row.userId(), row.contactVersion(),
-                json.readValue(row.proposal(), ClientChange.class), row.createdAt(), row.expiresAt(),
-                row.attempts()));
-    }
+	@Override
+	public Mono<Pending> lock(UUID userId, UUID requestId) {
+		return data.lock(requestId, userId)
+			.map(
+				row -> new Pending(
+					row.requestId(),
+					row.clientId(),
+					row.userId(),
+					row.contactVersion(),
+					json.readValue(row.proposal(), ClientChange.class),
+					row.createdAt(),
+					row.expiresAt(),
+					row.attempts()
+				)
+			);
+	}
 
-    @Override
-    public Mono<Boolean> isPending(UUID userId, UUID requestId, Instant now) {
-        return data.existsByRequestIdAndUserIdAndExpiresAtAfter(requestId, userId, now);
-    }
+	@Override
+	public Mono<Boolean> isPending(UUID userId, UUID requestId, Instant now) {
+		return data.existsByRequestIdAndUserIdAndExpiresAtAfter(requestId, userId, now);
+	}
 
-    @Override
-    public Mono<Void> failedAttempt(UUID requestId) {
-        return data.failedAttempt(requestId);
-    }
+	@Override
+	public Mono<Void> failedAttempt(UUID requestId) {
+		return data.failedAttempt(requestId);
+	}
 
-    @Override
-    public Mono<Void> remove(UUID requestId) {
-        return data.deleteById(requestId);
-    }
+	@Override
+	public Mono<Void> remove(UUID requestId) {
+		return data.deleteById(requestId);
+	}
 
-    @Override
-    public Mono<Void> removeExpired(Instant now) {
-        return data.deleteByExpiresAtLessThanEqual(now);
-    }
+	@Override
+	public Mono<Void> removeExpired(Instant now) {
+		return data.deleteByExpiresAtLessThanEqual(now);
+	}
 }

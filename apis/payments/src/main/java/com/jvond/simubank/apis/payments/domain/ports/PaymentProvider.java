@@ -6,9 +6,9 @@ import reactor.core.publisher.Mono;
 import java.util.UUID;
 
 public interface PaymentProvider {
-    Mono<ActualPaymentMethod> resolveActualMethod(String intentId);
+	Mono<ActualPaymentMethod> resolveActualMethod(String intentId);
 
-    Mono<PaymentStrategy.ProviderResult> refund(Payment payment);
+	Mono<PaymentStrategy.ProviderResult> refund(Payment payment);
 
-    Mono<Void> closeUnfinished(String intentId, String sessionId, UUID eventId);
+	Mono<Void> closeUnfinished(String intentId, String sessionId, UUID eventId);
 }

@@ -4,5 +4,5 @@ import reactor.core.publisher.Mono;
 
 /** Persists an event in the current business transaction for asynchronous delivery. */
 public interface DomainEvents {
-    Mono<Void> publish(DomainEvent event);
+	Mono<Void> publish(DomainEvent event);
 }

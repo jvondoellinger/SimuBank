@@ -12,9 +12,9 @@ import java.util.function.BiFunction;
  * <p><strong>pt-BR:</strong> Executa operaÃ§Ãµes de recuperaÃ§Ã£o em transaÃ§Ã£o com bloqueio da linha da conta.</p>
  */
 public interface DeletionCancellationRepository {
-    <T> Mono<T> withLockedAccount(Email email, BiFunction<User, Optional<PasswordRecovery>, Mono<T>> operation);
+	<T> Mono<T> withLockedAccount(Email email, BiFunction<User, Optional<PasswordRecovery>, Mono<T>> operation);
 
-    Mono<PasswordRecovery> save(PasswordRecovery recovery);
+	Mono<PasswordRecovery> save(PasswordRecovery recovery);
 
-    Mono<User> complete(User user, PasswordRecovery recovery);
+	Mono<User> complete(User user, PasswordRecovery recovery);
 }

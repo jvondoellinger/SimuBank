@@ -4,12 +4,15 @@ import reactor.core.publisher.Mono;
 import java.util.UUID;
 
 public interface VerifiedContactLookup {
-    Mono<Contact> findVerifiedContact(UUID userId);
+	Mono<Contact> findVerifiedContact(UUID userId);
 
-    record Contact(String email, long version) {
-        @Override
-        public String toString() {
-            return "Contact[redacted]";
-        }
-    }
+	record Contact(
+		String email,
+		long version
+	) {
+		@Override
+		public String toString() {
+			return "Contact[redacted]";
+		}
+	}
 }

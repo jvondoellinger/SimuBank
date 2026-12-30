@@ -1,15 +1,21 @@
 package com.jvond.simubank.apis.accounts.application.features.transfer;
 
 import java.util.UUID;
+
 final class TransferMapper {
-    private TransferMapper() {
-    }
+	private TransferMapper() {
+	}
 
-    static TransferCommand toCommand(UUID userId, TransferRequest request) {
-        return new TransferCommand(userId, request.destinationAccount(), request.reference(), request.amount());
-    }
+	static TransferCommand toCommand(UUID userId, TransferRequest request) {
+		return new TransferCommand(
+			userId,
+			request.destinationAccount(),
+			request.reference(),
+			request.amount()
+		);
+	}
 
-    static TransferResponse toResponse(UUID result) {
-        return new TransferResponse(result);
-    }
+	static TransferResponse toResponse(UUID result) {
+		return new TransferResponse(result);
+	}
 }

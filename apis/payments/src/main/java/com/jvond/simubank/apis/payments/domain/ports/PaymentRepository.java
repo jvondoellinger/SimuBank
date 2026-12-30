@@ -7,37 +7,42 @@ import java.time.*;
 import java.util.UUID;
 
 public interface PaymentRepository {
-    Mono<Boolean> insert(Payment payment);
+	Mono<Boolean> insert(Payment payment);
 
-    Mono<Payment> get(UUID id);
+	Mono<Payment> get(UUID id);
 
-    Mono<Payment> lock(UUID id);
+	Mono<Payment> lock(UUID id);
 
-    Mono<Payment> lockByIntent(String intentId);
+	Mono<Payment> lockByIntent(String intentId);
 
-    Mono<Boolean> selectCardOutcome(UUID userId, boolean randomized);
+	Mono<Boolean> selectCardOutcome(UUID userId, boolean randomized);
 
-    Mono<Payment> storeCardOutcome(UUID paymentId, boolean expected);
+	Mono<Payment> storeCardOutcome(UUID paymentId, boolean expected);
 
-    Mono<Claim> claim(Duration lease);
+	Mono<Claim> claim(Duration lease);
 
-    Mono<Payment> update(
-        Payment previous,
-        Payment.Status status,
-        ActualPaymentMethod actualMethod,
-        String intent,
-        String session,
-        String action,
-        long refunded);
+	Mono<Payment> update(
+		Payment previous,
+		Payment.Status status,
+		ActualPaymentMethod actualMethod,
+		String intent,
+		String session,
+		String action,
+		long refunded
+	);
 
-    Mono<Void> retry(Claim claim, Duration delay);
+	Mono<Void> retry(Claim claim, Duration delay);
 
-    Mono<Boolean> registerEvent(String eventId, UUID paymentId);
+	Mono<Boolean> registerEvent(String eventId, UUID paymentId);
 
-    reactor.core.publisher.Flux<Payment> findUnfinishedByUser(UUID userId);
+	reactor.core.publisher.Flux<Payment> findUnfinishedByUser(UUID userId);
 
-    Mono<Void> deleteByUser(UUID userId);
+	Mono<Void> deleteByUser(UUID userId);
 
-    record Claim(Payment payment, UUID token, int attempts) {
-    }
+	record Claim(
+		Payment payment,
+		UUID token,
+		int attempts
+	) {
+	}
 }

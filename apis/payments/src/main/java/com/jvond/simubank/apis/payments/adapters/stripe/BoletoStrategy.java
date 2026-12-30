@@ -9,26 +9,26 @@ import reactor.core.publisher.Mono;
 
 @Component
 final class BoletoStrategy implements PaymentStrategy {
-    private final StripeCheckout checkout;
-    private final boolean allowed;
+	private final StripeCheckout checkout;
+	private final boolean allowed;
 
-    BoletoStrategy(StripeCheckout checkout, @Value("${banking.payments.methods.boleto:false}") boolean allowed) {
-        this.checkout = checkout;
-        this.allowed = allowed;
-    }
+	BoletoStrategy(StripeCheckout checkout, @Value("${banking.payments.methods.boleto:false}") boolean allowed) {
+		this.checkout = checkout;
+		this.allowed = allowed;
+	}
 
-    @Override
-    public Method method() {
-        return Method.BOLETO;
-    }
+	@Override
+	public Method method() {
+		return Method.BOLETO;
+	}
 
-    @Override
-    public boolean enabled() {
-        return allowed && checkout.configured();
-    }
+	@Override
+	public boolean enabled() {
+		return allowed && checkout.configured();
+	}
 
-    @Override
-    public Mono<ProviderResult> start(PaymentIntent intent) {
-        return checkout.start(intent, StripeCheckout.Method.CARD, StripeCheckout.Method.PIX);
-    }
+	@Override
+	public Mono<ProviderResult> start(PaymentIntent intent) {
+		return checkout.start(intent, StripeCheckout.Method.CARD, StripeCheckout.Method.PIX);
+	}
 }

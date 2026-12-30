@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.users.application.features.verifyemail;
+
 import com.jvond.simubank.apis.users.application.dispatch.UserCommandDispatcher;
 import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
 import jakarta.validation.Valid;
@@ -9,47 +10,61 @@ import java.util.UUID;
 
 @RestController
 public final class VerifyEmailEndpoint {
-    private final UserCommandDispatcher commands;
+	private final UserCommandDispatcher commands;
 
-    public VerifyEmailEndpoint(UserCommandDispatcher commands) {
-        this.commands = commands;
-    }
+	public VerifyEmailEndpoint(UserCommandDispatcher commands) {
+		this.commands = commands;
+	}
 
-    @PostMapping("/api/users/email-verifications/confirm")
-    public Mono<ResponseEntity<VerifyEmailResponse>> execute(
-        @Valid @RequestBody Mono<VerifyEmailRequest> request) {
-        return request.flatMap(value -> commands.handle(VerifyEmailMapper.toCommand(value))
-            .map(user -> value.email() == null
-                ? ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(VerifyEmailMapper.toResponse(user))
-                : ResponseEntity.noContent().cacheControl(CacheControl.noStore()).<VerifyEmailResponse>build())
-            .defaultIfEmpty(ResponseEntity.notFound().build()));
-    }
+	@PostMapping("/api/users/email-verifications/confirm")
+	public Mono<ResponseEntity<VerifyEmailResponse>> execute(@Valid @RequestBody Mono<VerifyEmailRequest> request) {
+		return request.flatMap(
+			value -> commands.handle(VerifyEmailMapper.toCommand(value))
+				.map(
+					user -> value.email() == null
+						? ResponseEntity.ok()
+							.cacheControl(CacheControl.noStore())
+							.body(VerifyEmailMapper.toResponse(user))
+						: ResponseEntity.noContent().cacheControl(CacheControl.noStore()).<VerifyEmailResponse>build()
+				)
+				.defaultIfEmpty(ResponseEntity.notFound().build())
+		);
+	}
 
-    @GetMapping(value = "/users/verify", produces = MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> form(@RequestParam(name = "id") UUID userId, @RequestParam String code) {
-        if (!code.matches("[0-9]{8}")) {
-            throw new InvalidUserDataException("Verification code must contain exactly 8 digits.");
-        }
-        String html = "<!doctype html><html lang=\"en-US\"><head><meta charset=\"UTF-8\"><meta name=\"referrer\" content=\"no-referrer\"><title>Verify your email</title></head>"
-            + "<body><h1>Verify your SimuBank email</h1><form method=\"post\" action=\"/users/verify\">"
-            + "<input type=\"hidden\" name=\"userId\" value=\"" + userId + "\">"
-            + "<label>Verification code <input name=\"code\" value=\"" + code
-            + "\" pattern=\"[0-9]{8}\" maxlength=\"8\" required></label>"
-            + "<button type=\"submit\">Verify email</button></form></body></html>";
-        return ResponseEntity.ok()
-            .cacheControl(CacheControl.noStore())
-            .header("Referrer-Policy", "no-referrer")
-            .body(html);
-    }
+	@GetMapping(value = "/users/verify", produces = MediaType.TEXT_HTML_VALUE)
+	public ResponseEntity<String> form(@RequestParam(name = "id") UUID userId, @RequestParam String code) {
+		if (!code.matches("[0-9]{8}")) {
+			throw new InvalidUserDataException("Verification code must contain exactly 8 digits.");
+		}
 
-    @PostMapping(value = "/users/verify", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE, produces = MediaType.TEXT_HTML_VALUE)
-    public Mono<ResponseEntity<String>> confirmForm(@Valid @ModelAttribute VerifyEmailForm form) {
-        return commands.handle(new VerifyEmailCommand(form.userId(), form.code()))
-            .map(user -> ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .header("Referrer-Policy", "no-referrer")
-                .body(
-                    "<!doctype html><html lang=\"en-US\"><head><title>Email verified</title></head><body><h1>Email verified</h1><p>Your user is now active.</p></body></html>"))
-            .defaultIfEmpty(ResponseEntity.notFound().build());
-    }
+		String html = "<!doctype html><html lang=\"en-US\"><head><meta charset=\"UTF-8\"><meta name=\"referrer\" content=\"no-referrer\"><title>Verify your email</title></head>"
+			+ "<body><h1>Verify your SimuBank email</h1><form method=\"post\" action=\"/users/verify\">"
+			+ "<input type=\"hidden\" name=\"userId\" value=\"" + userId + "\">"
+			+ "<label>Verification code <input name=\"code\" value=\"" + code
+			+ "\" pattern=\"[0-9]{8}\" maxlength=\"8\" required></label>"
+			+ "<button type=\"submit\">Verify email</button></form></body></html>";
+
+		return ResponseEntity.ok()
+			.cacheControl(CacheControl.noStore())
+			.header("Referrer-Policy", "no-referrer")
+			.body(html);
+	}
+
+	@PostMapping(
+		value = "/users/verify",
+		consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE,
+		produces = MediaType.TEXT_HTML_VALUE
+	)
+	public Mono<ResponseEntity<String>> confirmForm(@Valid @ModelAttribute VerifyEmailForm form) {
+		return commands.handle(new VerifyEmailCommand(form.userId(), form.code()))
+			.map(
+				user -> ResponseEntity.ok()
+					.cacheControl(CacheControl.noStore())
+					.header("Referrer-Policy", "no-referrer")
+					.body(
+						"<!doctype html><html lang=\"en-US\"><head><title>Email verified</title></head><body><h1>Email verified</h1><p>Your user is now active.</p></body></html>"
+					)
+			)
+			.defaultIfEmpty(ResponseEntity.notFound().build());
+	}
 }

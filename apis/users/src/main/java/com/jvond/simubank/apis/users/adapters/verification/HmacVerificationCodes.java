@@ -15,41 +15,42 @@ import java.util.UUID;
 
 @Component
 public final class HmacVerificationCodes implements VerificationCodes {
-    private final SecureRandom random = new SecureRandom();
-    private final byte[] secret;
+	private final SecureRandom random = new SecureRandom();
+	private final byte[] secret;
 
-    public HmacVerificationCodes(@Value("${users.verification.secret}") String secret) {
-        if (secret == null || secret.length() < 32) {
-            throw new IllegalArgumentException("Verification secret must contain at least 32 characters.");
-        }
-        this.secret = secret.getBytes(StandardCharsets.UTF_8);
-    }
+	public HmacVerificationCodes(@Value("${users.verification.secret}") String secret) {
+		if (secret == null || secret.length() < 32) {
+			throw new IllegalArgumentException("Verification secret must contain at least 32 characters.");
+		}
 
-    public String generate() {
-        return String.format(Locale.ROOT, "%08d", random.nextInt(100_000_000));
-    }
+		this.secret = secret.getBytes(StandardCharsets.UTF_8);
+	}
 
-    public String digest(UUID userId, Email email, String code) {
-        return digestValue(userId + ":" + email.value() + ":" + code);
-    }
+	public String generate() {
+		return String.format(Locale.ROOT, "%08d", random.nextInt(100_000_000));
+	}
 
-    @Override
-    public String passwordRecoveryDigest(UUID userId, Email email, String code) {
-        return digestValue("password-recovery:" + userId + ":" + email.value() + ":" + code);
-    }
+	public String digest(UUID userId, Email email, String code) {
+		return digestValue(userId + ":" + email.value() + ":" + code);
+	}
 
-    @Override
-    public String deletionCancellationDigest(UUID userId, Email email, String code) {
-        return digestValue("deletion-cancellation:" + userId + ":" + email.value() + ":" + code);
-    }
+	@Override
+	public String passwordRecoveryDigest(UUID userId, Email email, String code) {
+		return digestValue("password-recovery:" + userId + ":" + email.value() + ":" + code);
+	}
 
-    private String digestValue(String value) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret, "HmacSHA256"));
-            return HexFormat.of().formatHex(mac.doFinal(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (GeneralSecurityException error) {
-            throw new IllegalStateException("Verification digest is unavailable.", error);
-        }
-    }
+	@Override
+	public String deletionCancellationDigest(UUID userId, Email email, String code) {
+		return digestValue("deletion-cancellation:" + userId + ":" + email.value() + ":" + code);
+	}
+
+	private String digestValue(String value) {
+		try {
+			Mac mac = Mac.getInstance("HmacSHA256");
+			mac.init(new SecretKeySpec(secret, "HmacSHA256"));
+			return HexFormat.of().formatHex(mac.doFinal(value.getBytes(StandardCharsets.UTF_8)));
+		} catch (GeneralSecurityException error) {
+			throw new IllegalStateException("Verification digest is unavailable.", error);
+		}
+	}
 }

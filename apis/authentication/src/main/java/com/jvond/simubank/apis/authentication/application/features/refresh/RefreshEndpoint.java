@@ -1,4 +1,5 @@
 package com.jvond.simubank.apis.authentication.application.features.refresh;
+
 import com.jvond.simubank.apis.authentication.application.dispatch.AuthenticationCommandDispatcher;
 import com.jvond.simubank.apis.authentication.application.http.AuthenticationHttp;
 import com.jvond.simubank.apis.authentication.application.services.AuthenticationService;
@@ -11,18 +12,19 @@ import reactor.core.publisher.Mono;
 
 @RestController
 public final class RefreshEndpoint {
-    private final AuthenticationCommandDispatcher commands;
-    private final AuthenticationHttp http;
+	private final AuthenticationCommandDispatcher commands;
+	private final AuthenticationHttp http;
 
-    public RefreshEndpoint(AuthenticationCommandDispatcher commands, AuthenticationHttp http) {
-        this.commands = commands;
-        this.http = http;
-    }
+	public RefreshEndpoint(AuthenticationCommandDispatcher commands, AuthenticationHttp http) {
+		this.commands = commands;
+		this.http = http;
+	}
 
-    @PostMapping("/api/authentication/refresh")
-    public Mono<ResponseEntity<AuthenticationHttp.TokenTiming>> execute(
-        @AuthenticationPrincipal AuthenticationToken token,
-        ServerWebExchange exchange) {
-        return commands.handle(new RefreshCommand(token)).map(issued -> http.response(exchange, issued));
-    }
+	@PostMapping("/api/authentication/refresh")
+	public Mono<ResponseEntity<AuthenticationHttp.TokenTiming>> execute(
+		@AuthenticationPrincipal AuthenticationToken token,
+		ServerWebExchange exchange
+	) {
+		return commands.handle(new RefreshCommand(token)).map(issued -> http.response(exchange, issued));
+	}
 }

@@ -7,8 +7,8 @@ import org.springframework.transaction.reactive.TransactionalOperator;
 
 @Configuration(proxyBeanMethods = false)
 public class UsersPersistenceConfiguration {
-    @Bean
-    TransactionalOperator usersTransactions(ReactiveTransactionManager manager) {
-        return TransactionalOperator.create(manager);
-    }
+	@Bean
+	TransactionalOperator usersTransactions(ReactiveTransactionManager manager) {
+		return TransactionalOperator.create(manager);
+	}
 }

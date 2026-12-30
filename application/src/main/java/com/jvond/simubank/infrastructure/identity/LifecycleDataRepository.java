@@ -6,17 +6,17 @@ import reactor.core.publisher.Mono;
 
 @Component
 final class LifecycleDataRepository {
-    private final DatabaseClient database;
+	private final DatabaseClient database;
 
-    LifecycleDataRepository(DatabaseClient database) {
-        this.database = database;
-    }
+	LifecycleDataRepository(DatabaseClient database) {
+		this.database = database;
+	}
 
-    Mono<Void> lock(long key) {
-        return database.sql("SELECT pg_advisory_xact_lock(:key)")
-            .bind("key", key)
-            .map((row, metadata) -> true)
-            .one()
-            .then();
-    }
+	Mono<Void> lock(long key) {
+		return database.sql("SELECT pg_advisory_xact_lock(:key)")
+			.bind("key", key)
+			.map((row, metadata) -> true)
+			.one()
+			.then();
+	}
 }

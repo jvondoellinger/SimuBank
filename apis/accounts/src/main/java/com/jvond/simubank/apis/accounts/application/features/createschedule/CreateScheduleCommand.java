@@ -7,15 +7,16 @@ import java.time.Instant;
 import com.jvond.simubank.shared.commands.Command;
 
 public record CreateScheduleCommand(
-    UUID userId,
-    UUID idempotencyKey,
-    PaymentMethod method,
-    UUID destinationAccount,
-    long amount,
-    String description,
-    Instant dueAt) implements Command<ScheduledPayment> {
-    @Override
-    public String toString() {
-        return "CreateScheduleCommand[redacted]";
-    }
+	UUID userId,
+	UUID idempotencyKey,
+	PaymentMethod method,
+	UUID destinationAccount,
+	long amount,
+	String description,
+	Instant dueAt
+) implements Command<ScheduledPayment> {
+	@Override
+	public String toString() {
+		return "CreateScheduleCommand[redacted]";
+	}
 }

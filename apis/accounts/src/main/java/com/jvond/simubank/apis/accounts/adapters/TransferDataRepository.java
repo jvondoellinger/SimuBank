@@ -6,5 +6,5 @@ import reactor.core.publisher.Mono;
 
 interface TransferDataRepository extends R2dbcRepository<TransferRow, UUID> {
 
-    Mono<Void> deleteBySourceAccountIsNullAndDestinationAccountIsNull();
+	Mono<Void> deleteBySourceAccountIsNullAndDestinationAccountIsNull();
 }

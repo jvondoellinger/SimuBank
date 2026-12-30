@@ -13,146 +13,197 @@ import static com.jvond.simubank.apis.authentication.domain.exceptions.Authentic
 
 @Service
 public final class AuthenticationService {
-    private final AuthenticationProperties properties;
-    private final AuthenticationTokenCodec codec;
-    private final SessionRegistry sessions;
-    private final AccountIdentityLookup accounts;
+	private final AuthenticationProperties properties;
+	private final AuthenticationTokenCodec codec;
+	private final SessionRegistry sessions;
+	private final AccountIdentityLookup accounts;
 
-    public AuthenticationService(
-        AuthenticationProperties properties,
-        AuthenticationTokenCodec codec,
-        SessionRegistry sessions,
-        AccountIdentityLookup accounts) {
-        this.properties = properties;
-        this.codec = codec;
-        this.sessions = sessions;
-        this.accounts = accounts;
-    }
+	public AuthenticationService(
+		AuthenticationProperties properties,
+		AuthenticationTokenCodec codec,
+		SessionRegistry sessions,
+		AccountIdentityLookup accounts
+	) {
+		this.properties = properties;
+		this.codec = codec;
+		this.sessions = sessions;
+		this.accounts = accounts;
+	}
 
-    @org.springframework.context.event.EventListener
-    public void eraseDeletedUser(com.jvond.simubank.shared.events.UserDeleted event) {
-        sessions.erase(event.userId()).block(java.time.Duration.ofSeconds(30));
-    }
+	@org.springframework.context.event.EventListener
+	public void eraseDeletedUser(com.jvond.simubank.shared.events.UserDeleted event) {
+		sessions.erase(event.userId()).block(java.time.Duration.ofSeconds(30));
+	}
 
-    public Mono<IssuedTokens> openSession(AccountIdentityLookup.Account account) {
-        return Mono.defer(() -> {
-            long now = Instant.now().getEpochSecond();
-            Session candidate = candidate(account.id(), UUID.randomUUID(), account.version(), now,
-                now + properties.maxSessionLifetime().toSeconds());
-            // Check key availability before mutating the session registry.
-            codec.encode(token(candidate, TokenKind.ACCESS, 1));
-            return sessions.open(candidate).map(this::issue);
-        });
-    }
+	public Mono<IssuedTokens> openSession(AccountIdentityLookup.Account account) {
+		return Mono.defer(() -> {
+			long now = Instant.now().getEpochSecond();
+			Session candidate = candidate(
+				account.id(),
+				UUID.randomUUID(),
+				account.version(),
+				now,
+				now + properties.maxSessionLifetime().toSeconds()
+			);
+			// Check key availability before mutating the session registry.
+			codec.encode(token(candidate, TokenKind.ACCESS, 1));
+			return sessions.open(candidate).map(this::issue);
+		});
+	}
 
-    public Mono<AuthenticationToken> authenticate(String encoded) {
-        return Mono.fromCallable(() -> codec.decode(encoded, TokenKind.ACCESS))
-            .flatMap(token -> verifyAccount(token).then(sessions.validate(token)).thenReturn(token));
-    }
+	public Mono<AuthenticationToken> authenticate(String encoded) {
+		return Mono.fromCallable(() -> codec.decode(encoded, TokenKind.ACCESS))
+			.flatMap(token -> verifyAccount(token).then(sessions.validate(token)).thenReturn(token));
+	}
 
-    public Mono<AuthenticationToken> authenticateRefresh(String encoded) {
-        return Mono.fromCallable(() -> codec.decode(encoded, TokenKind.REFRESH))
-            .flatMap(token -> verifyAccount(token).then(sessions.validate(token)).thenReturn(token));
-    }
+	public Mono<AuthenticationToken> authenticateRefresh(String encoded) {
+		return Mono.fromCallable(() -> codec.decode(encoded, TokenKind.REFRESH))
+			.flatMap(token -> verifyAccount(token).then(sessions.validate(token)).thenReturn(token));
+	}
 
-    public Mono<AuthenticationToken> authenticateForLogout(String access, String refresh) {
-        return authenticate(access).onErrorResume(AuthenticationException.class, error -> {
-            if (error.reason() != EXPIRED_TOKEN && error.reason() != INVALID_TOKEN
-                && error.reason() != TOKEN_REVOKED)
-                return Mono.error(error);
-            return Mono.fromCallable(() -> codec.decode(refresh, TokenKind.REFRESH))
-                .flatMap(token -> sessions.validate(token).thenReturn(token));
-        });
-    }
+	public Mono<AuthenticationToken> authenticateForLogout(String access, String refresh) {
+		return authenticate(access).onErrorResume(AuthenticationException.class, error -> {
+			if (error.reason() != EXPIRED_TOKEN && error.reason() != INVALID_TOKEN && error.reason() != TOKEN_REVOKED)
+				return Mono.error(error);
 
-    public Mono<IssuedTokens> refresh(AuthenticationToken token) {
-        if (token.kind() != TokenKind.REFRESH)
-            return Mono.error(new AuthenticationException(INVALID_TOKEN));
-        return Mono.defer(() -> {
-            long now = Instant.now().getEpochSecond();
-            Session replacement = candidate(token.userId(), token.sessionId(), token.accountVersion(), now,
-                token.sessionExpiresAt().getEpochSecond());
-            return sessions.rotate(token, replacement).map(this::issue);
-        });
-    }
+			return Mono.fromCallable(() -> codec.decode(refresh, TokenKind.REFRESH))
+				.flatMap(token -> sessions.validate(token).thenReturn(token));
+		});
+	}
 
-    public Mono<Void> logout(AuthenticationToken token) {
-        return sessions.revoke(token.userId(), token.sessionId());
-    }
+	public Mono<IssuedTokens> refresh(AuthenticationToken token) {
+		if (token.kind() != TokenKind.REFRESH)
+			return Mono.error(new AuthenticationException(INVALID_TOKEN));
 
-    public Mono<Void> revoke(AuthenticationToken token, UUID sessionId) {
-        return sessions.revoke(token.userId(), sessionId);
-    }
+		return Mono.defer(() -> {
+			long now = Instant.now().getEpochSecond();
+			Session replacement = candidate(
+				token.userId(),
+				token.sessionId(),
+				token.accountVersion(),
+				now,
+				token.sessionExpiresAt().getEpochSecond()
+			);
 
-    public Mono<List<SessionView>> list(AuthenticationToken token) {
-        return listForUser(token, token.userId());
-    }
+			return sessions.rotate(token, replacement).map(this::issue);
+		});
+	}
 
-    public Mono<Void> revokeForUser(UUID userId, UUID sessionId) {
-        return sessions.revoke(userId, sessionId);
-    }
+	public Mono<Void> logout(AuthenticationToken token) {
+		return sessions.revoke(token.userId(), token.sessionId());
+	}
 
-    public Mono<List<SessionView>> listForUser(AuthenticationToken token, UUID userId) {
-        return sessions.list(userId)
-            .map(found -> found.stream()
-                .map(session -> new SessionView(session.sessionId(), session.sessionNumber(),
-                    Instant.ofEpochSecond(session.startedAt()), Instant.ofEpochSecond(session.refreshExpiresAt()),
-                    session.sessionId().equals(token.sessionId())))
-                .toList());
-    }
+	public Mono<Void> revoke(AuthenticationToken token, UUID sessionId) {
+		return sessions.revoke(token.userId(), sessionId);
+	}
 
-    private Mono<Void> verifyAccount(AuthenticationToken token) {
-        return accounts.find(token.userId())
-            .switchIfEmpty(Mono.error(new AuthenticationException(TOKEN_REVOKED)))
-            .flatMap(user -> {
-                if (!user.active() || user.version() != token.accountVersion())
-                    return Mono.error(new AuthenticationException(TOKEN_REVOKED));
-                return Mono.empty();
-            });
-    }
+	public Mono<List<SessionView>> list(AuthenticationToken token) {
+		return listForUser(token, token.userId());
+	}
 
-    private Session candidate(UUID user, UUID session, long version, long now, long deadline) {
-        if (deadline <= now)
-            throw new AuthenticationException(EXPIRED_TOKEN);
-        return new Session(user, session, 0, version, now, deadline, UUID.randomUUID(),
-            Math.min(deadline, now + properties.accessLifetime().toSeconds()), UUID.randomUUID(),
-            Math.min(deadline, now + properties.refreshLifetime().toSeconds()), now,
-            Math.min(deadline, now + properties.renewAfter().toSeconds()));
-    }
+	public Mono<Void> revokeForUser(UUID userId, UUID sessionId) {
+		return sessions.revoke(userId, sessionId);
+	}
 
-    private IssuedTokens issue(Session session) {
-        return new IssuedTokens(codec.encode(token(session, TokenKind.ACCESS, session.sessionNumber())),
-            codec.encode(token(session, TokenKind.REFRESH, session.sessionNumber())),
-            Instant.ofEpochSecond(session.accessExpiresAt()), Instant.ofEpochSecond(session.refreshExpiresAt()),
-            Instant.ofEpochSecond(session.renewAt()));
-    }
+	public Mono<List<SessionView>> listForUser(AuthenticationToken token, UUID userId) {
+		return sessions.list(userId)
+			.map(
+				found -> found.stream()
+					.map(
+						session -> new SessionView(
+							session.sessionId(),
+							session.sessionNumber(),
+							Instant.ofEpochSecond(session.startedAt()),
+							Instant.ofEpochSecond(session.refreshExpiresAt()),
+							session.sessionId().equals(token.sessionId())
+						)
+					)
+					.toList()
+			);
+	}
 
-    private AuthenticationToken token(Session session, TokenKind kind, long number) {
-        boolean access = kind == TokenKind.ACCESS;
-        return new AuthenticationToken(session.userId(), session.sessionId(), number,
-            access ? session.accessId() : session.refreshId(), kind, session.accountVersion(),
-            Instant.ofEpochSecond(session.issuedAt()),
-            Instant.ofEpochSecond(access ? session.accessExpiresAt() : session.refreshExpiresAt()),
-            Instant.ofEpochSecond(session.sessionExpiresAt()));
-    }
+	private Mono<Void> verifyAccount(AuthenticationToken token) {
+		return accounts.find(token.userId())
+			.switchIfEmpty(Mono.error(new AuthenticationException(TOKEN_REVOKED)))
+			.flatMap(user -> {
+				if (!user.active() || user.version() != token.accountVersion())
+					return Mono.error(new AuthenticationException(TOKEN_REVOKED));
 
-    public record SessionView(
-        UUID sessionId,
-        long sessionNumber,
-        Instant startedAt,
-        Instant expiresAt,
-        boolean current) {
-    }
+				return Mono.empty();
+			});
+	}
 
-    public record IssuedTokens(
-        String access,
-        String refresh,
-        Instant accessExpiresAt,
-        Instant refreshExpiresAt,
-        Instant renewAt) {
-        @Override
-        public String toString() {
-            return "IssuedTokens[redacted]";
-        }
-    }
+	private Session candidate(
+		UUID user,
+		UUID session,
+		long version,
+		long now,
+		long deadline
+	) {
+		if (deadline <= now)
+			throw new AuthenticationException(EXPIRED_TOKEN);
+
+		return new Session(
+			user,
+			session,
+			0,
+			version,
+			now,
+			deadline,
+			UUID.randomUUID(),
+			Math.min(deadline, now + properties.accessLifetime().toSeconds()),
+			UUID.randomUUID(),
+			Math.min(deadline, now + properties.refreshLifetime().toSeconds()),
+			now,
+			Math.min(deadline, now + properties.renewAfter().toSeconds())
+		);
+	}
+
+	private IssuedTokens issue(Session session) {
+		return new IssuedTokens(
+			codec.encode(token(session, TokenKind.ACCESS, session.sessionNumber())),
+			codec.encode(token(session, TokenKind.REFRESH, session.sessionNumber())),
+			Instant.ofEpochSecond(session.accessExpiresAt()),
+			Instant.ofEpochSecond(session.refreshExpiresAt()),
+			Instant.ofEpochSecond(session.renewAt())
+		);
+	}
+
+	private AuthenticationToken token(Session session, TokenKind kind, long number) {
+		boolean access = kind == TokenKind.ACCESS;
+
+		return new AuthenticationToken(
+			session.userId(),
+			session.sessionId(),
+			number,
+			access ? session.accessId() : session.refreshId(),
+			kind,
+			session.accountVersion(),
+			Instant.ofEpochSecond(session.issuedAt()),
+			Instant.ofEpochSecond(access ? session.accessExpiresAt() : session.refreshExpiresAt()),
+			Instant.ofEpochSecond(session.sessionExpiresAt())
+		);
+	}
+
+	public record SessionView(
+		UUID sessionId,
+		long sessionNumber,
+		Instant startedAt,
+		Instant expiresAt,
+		boolean current
+	) {
+	}
+
+	public record IssuedTokens(
+		String access,
+		String refresh,
+		Instant accessExpiresAt,
+		Instant refreshExpiresAt,
+		Instant renewAt
+	) {
+		@Override
+		public String toString() {
+			return "IssuedTokens[redacted]";
+		}
+	}
 }

@@ -7,15 +7,15 @@ import java.time.Instant;
 import java.util.UUID;
 
 public interface ClientRepository {
-    Mono<Client> findByUser(UUID userId);
+	Mono<Client> findByUser(UUID userId);
 
-    Mono<Boolean> hasValidatedAddress(Address address, Instant cutoff);
+	Mono<Boolean> hasValidatedAddress(Address address, Instant cutoff);
 
-    Mono<UUID> saveValidatedAddress(Address address, Instant verifiedAt);
+	Mono<UUID> saveValidatedAddress(Address address, Instant verifiedAt);
 
-    Mono<Void> insert(Client client, UUID addressId);
+	Mono<Void> insert(Client client, UUID addressId);
 
-    Mono<Void> update(Client client, UUID addressId);
+	Mono<Void> update(Client client, UUID addressId);
 
-    Mono<Void> deleteByUser(UUID userId);
+	Mono<Void> deleteByUser(UUID userId);
 }

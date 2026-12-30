@@ -1,4 +1,5 @@
 package com.jvond.simubank.shared.adapters.email.sendpulse;
+
 import com.jvond.simubank.shared.observability.OperationTelemetry;
 
 import com.jvond.simubank.shared.configs.SendPulseProperties;
@@ -26,60 +27,69 @@ import java.util.concurrent.atomic.AtomicReference;
 @Component
 @ConditionalOnProperty(name = "shared.email.sendpulse.transport", havingValue = "smtp", matchIfMissing = true)
 public final class SendPulseEmailSender implements EmailSender {
-    private static final Logger LOG = LoggerFactory.getLogger(SendPulseEmailSender.class);
-    private final SendPulseProperties settings;
-    private final JavaMailSender sender;
-    private final Scheduler scheduler;
+	private static final Logger LOG = LoggerFactory.getLogger(SendPulseEmailSender.class);
+	private final SendPulseProperties settings;
+	private final JavaMailSender sender;
+	private final Scheduler scheduler;
 
-    public SendPulseEmailSender(
-        SendPulseProperties settings,
-        @Qualifier("sendPulseMailSender") JavaMailSender sender,
-        @Qualifier("sendPulseMailScheduler") Scheduler scheduler) {
-        this.settings = settings;
-        this.sender = sender;
-        this.scheduler = scheduler;
-    }
+	public SendPulseEmailSender(
+		SendPulseProperties settings,
+		@Qualifier("sendPulseMailSender") JavaMailSender sender,
+		@Qualifier("sendPulseMailScheduler") Scheduler scheduler
+	) {
+		this.settings = settings;
+		this.sender = sender;
+		this.scheduler = scheduler;
+	}
 
-    @Override
-    public Mono<Void> send(EmailMessage message) {
-        return OperationTelemetry.measure("sendpulse", "send", () -> Mono.defer(() -> {
-            UUID operationId = UUID.randomUUID();
-            var smtpErrorType = new AtomicReference<String>();
-            LOG.info("Email delivery provider=SendPulse operationId={} outcome=started", operationId);
-            return Mono.<Void>fromCallable(() -> {
-                try {
-                    var mime = sender.createMimeMessage();
-                    var helper = new MimeMessageHelper(mime, true, StandardCharsets.UTF_8.name());
-                    helper.setFrom(settings.sender());
-                    helper.setTo(message.recipient());
-                    helper.setSubject(message.subject());
-                    helper.setText(EmailContent.text(message), EmailContent.html(message));
-                    sender.send(mime);
-                    return null;
-                } catch (Exception error) {
-                    // en-US: Sanitize before a canceled worker can discard an exception.
-                    // pt-BR: Sanitiza antes que um worker cancelado possa descartar uma exception.
-                    smtpErrorType.set(error.getClass().getName());
-                    throw new EmailDeliveryException(null);
-                }
-            })
-                .subscribeOn(scheduler)
-                .timeout(settings.deliveryTimeout())
-                .doOnSuccess(ignored -> LOG
-                    .info("Email delivery provider=SendPulse operationId={} outcome=accepted", operationId))
-                .onErrorMap(error -> {
-                    LOG.error("Email delivery provider=SendPulse operationId={} outcome=failed errorType={}",
-                        operationId,
-                        smtpErrorType.get() == null ? error.getClass().getName() : smtpErrorType.get());
-                    return new EmailDeliveryException(null);
-                })
-                .doFinally(signal -> {
-                    if (signal == SignalType.CANCEL) {
-                        LOG.warn(
-                            "Email delivery provider=SendPulse operationId={} outcome=cancelled detail=SMTP_may_still_accept_message",
-                            operationId);
-                    }
-                });
-        }));
-    }
+	@Override
+	public Mono<Void> send(EmailMessage message) {
+		return OperationTelemetry.measure("sendpulse", "send", () -> Mono.defer(() -> {
+			UUID operationId = UUID.randomUUID();
+			var smtpErrorType = new AtomicReference<String>();
+			LOG.info("Email delivery provider=SendPulse operationId={} outcome=started", operationId);
+
+			return Mono.<Void>fromCallable(() -> {
+				try {
+					var mime = sender.createMimeMessage();
+					var helper = new MimeMessageHelper(mime, true, StandardCharsets.UTF_8.name());
+					helper.setFrom(settings.sender());
+					helper.setTo(message.recipient());
+					helper.setSubject(message.subject());
+					helper.setText(EmailContent.text(message), EmailContent.html(message));
+					sender.send(mime);
+					return null;
+				} catch (Exception error) {
+					// en-US: Sanitize before a canceled worker can discard an exception.
+					// pt-BR: Sanitiza antes que um worker cancelado possa descartar uma exception.
+					smtpErrorType.set(error.getClass().getName());
+					throw new EmailDeliveryException(null);
+				}
+			})
+				.subscribeOn(scheduler)
+				.timeout(settings.deliveryTimeout())
+				.doOnSuccess(
+					ignored -> LOG.info(
+						"Email delivery provider=SendPulse operationId={} outcome=accepted",
+						operationId
+					)
+				)
+				.onErrorMap(error -> {
+					LOG.error(
+						"Email delivery provider=SendPulse operationId={} outcome=failed errorType={}",
+						operationId,
+						smtpErrorType.get() == null ? error.getClass().getName() : smtpErrorType.get()
+					);
+					return new EmailDeliveryException(null);
+				})
+				.doFinally(signal -> {
+					if (signal == SignalType.CANCEL) {
+						LOG.warn(
+							"Email delivery provider=SendPulse operationId={} outcome=cancelled detail=SMTP_may_still_accept_message",
+							operationId
+						);
+					}
+				});
+		}));
+	}
 }

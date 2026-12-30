@@ -5,9 +5,9 @@ package com.jvond.simubank.apis.users.domain.exceptions;
  * <p><strong>pt-BR:</strong> A senha atual fornecida não foi confirmada.</p>
  */
 public final class InvalidCurrentPasswordException extends RuntimeException {
-    private static final long serialVersionUID = 1L;
+	private static final long serialVersionUID = 1L;
 
-    public InvalidCurrentPasswordException() {
-        super("The current password could not be verified.");
-    }
+	public InvalidCurrentPasswordException() {
+		super("The current password could not be verified.");
+	}
 }

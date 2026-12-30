@@ -21,16 +21,32 @@ Commands represent changes; queries represent reads without changing business st
 
 ## Java formatting
 
-The Eclipse JDT [SimuBank profile](../../.mvn/java-formatter.xml) uses four spaces and a target width of 115 columns. Long declarations place each parameter on its own line. In long reactive chains, each operator after the first call starts on a new line. Literals such as SQL queries may exceed the target width.
+Use tabs with a display width of four columns. Separate validation, data preparation, and return statements with blank lines when they represent distinct steps. Align operators vertically in long reactive chains.
 
-From the repository root with JDK 21, run the first command to format production and test code across all modules. The second checks formatting without rewriting files and can run independently.
+With **four or more arguments**, start a new line after `(`, put each argument on its own line, and align the closing parenthesis with the start of the call. Apply the same rule to method and constructor parameters. Up to three items may stay on one line. List `record` components vertically.
 
-```powershell
-.\mvnw.cmd formatter:format
-.\mvnw.cmd formatter:validate
+```java
+return new PaymentIntent(
+    id,
+    method,
+    amount,
+    expectedSuccess
+);
 ```
 
-On Linux and macOS, use `./mvnw` in place of `.\mvnw.cmd`. To target one module, use a command such as `./mvnw -pl apis/payments formatter:format`.
+From the project root with JDK 21, run the script before the formatter. It uses the Java parser to count arguments per invocation, including nested calls. The [Eclipse JDT profile](../../.mvn/java-formatter.xml) applies indentation and preserves breaks with a target width of 120 columns.
+
+```powershell
+java scripts/VerticalArguments.java
+.\mvnw.cmd formatter:format
+```
+
+To check without rewriting files, run the following commands. On Linux or macOS, replace `.\mvnw.cmd` with `./mvnw`.
+
+```powershell
+java scripts/VerticalArguments.java --check
+.\mvnw.cmd formatter:validate
+```
 
 ## Proposed organization
 

@@ -10,8 +10,8 @@ import java.time.Clock;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AuthenticationProperties.class)
 public class AuthenticationTokenConfiguration {
-    @Bean
-    AuthenticationTokenCodec authenticationTokenCodec(AuthenticationProperties properties) {
-        return new NimbusAuthenticationTokenCodec(properties, Clock.systemUTC());
-    }
+	@Bean
+	AuthenticationTokenCodec authenticationTokenCodec(AuthenticationProperties properties) {
+		return new NimbusAuthenticationTokenCodec(properties, Clock.systemUTC());
+	}
 }
