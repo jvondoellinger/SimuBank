@@ -19,8 +19,8 @@ final class StripeCard {
     private final String declinedCard;
 
     StripeCard(
-            StripeSandboxGateway gateway,
-            @Value("${banking.payments.roulette.declined-test-method:pm_card_visa_chargeDeclined}") String declinedCard) {
+        StripeSandboxGateway gateway,
+        @Value("${banking.payments.roulette.declined-test-method:pm_card_visa_chargeDeclined}") String declinedCard) {
         this.gateway = gateway;
         this.declinedCard = testMethod(declinedCard);
     }

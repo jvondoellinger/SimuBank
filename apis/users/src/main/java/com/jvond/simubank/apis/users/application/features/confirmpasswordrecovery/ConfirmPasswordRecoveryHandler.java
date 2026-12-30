@@ -26,8 +26,11 @@ public final class ConfirmPasswordRecoveryHandler implements CommandHandler<Void
     private final PasswordHasher passwords;
     private final UserEmailSender mail;
 
-    public ConfirmPasswordRecoveryHandler(PasswordRecoveryRepository recovery, VerificationCodes codes,
-                                          PasswordHasher passwords, UserEmailSender mail) {
+    public ConfirmPasswordRecoveryHandler(
+        PasswordRecoveryRepository recovery,
+        VerificationCodes codes,
+        PasswordHasher passwords,
+        UserEmailSender mail) {
         this.recovery = recovery;
         this.codes = codes;
         this.passwords = passwords;
@@ -58,23 +61,26 @@ public final class ConfirmPasswordRecoveryHandler implements CommandHandler<Void
                 if (!accepted) {
                     return recovery.save(challenge).thenReturn(new Result(INVALID_CODE));
                 }
-                return Mono.using(() -> command.newPassword().toCharArray(), passwords::hash, raw -> Arrays.fill(raw, '\0'))
-                        .flatMap(encoded -> {
-                            user.recoverPassword(new PasswordHash(encoded));
-                            return recovery.complete(user, challenge);
-                        }).thenReturn(new Result(null));
-            }).defaultIfEmpty(new Result(INVALID_CODE))
-                    .flatMap(result -> {
-                        if (result.failure() != null) {
-                            return Mono.error(new VerificationException(result.failure()));
-                        }
-                        return mail.sendPasswordRecovered(email).onErrorResume(EmailDeliveryException.class, error -> {
-                            LOG.warn("Password recovery notification outcome=delivery_failed");
-                            return Mono.empty();
-                        });
-                    });
+                return Mono
+                    .using(() -> command.newPassword().toCharArray(), passwords::hash,
+                        raw -> Arrays.fill(raw, '\0'))
+                    .flatMap(encoded -> {
+                        user.recoverPassword(new PasswordHash(encoded));
+                        return recovery.complete(user, challenge);
+                    })
+                    .thenReturn(new Result(null));
+            }).defaultIfEmpty(new Result(INVALID_CODE)).flatMap(result -> {
+                if (result.failure() != null) {
+                    return Mono.error(new VerificationException(result.failure()));
+                }
+                return mail.sendPasswordRecovered(email).onErrorResume(EmailDeliveryException.class, error -> {
+                    LOG.warn("Password recovery notification outcome=delivery_failed");
+                    return Mono.empty();
+                });
+            });
         });
     }
 
-    private record Result(VerificationException.Reason failure) { }
+    private record Result(VerificationException.Reason failure) {
+    }
 }

@@ -1,7 +1,5 @@
 package com.jvond.simubank.shared.jobs;
 
-
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.core.JacksonException;
@@ -14,18 +12,13 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Base64;
 
-
 public final class QStashSignatureVerifier {
     private final String currentKey;
     private final String nextKey;
     private final String destination;
     private final ObjectMapper json;
 
-    public QStashSignatureVerifier(
-            String currentKey,
-            String nextKey,
-            String destination,
-            ObjectMapper json) {
+    public QStashSignatureVerifier(String currentKey, String nextKey, String destination, ObjectMapper json) {
         this.currentKey = currentKey;
         this.nextKey = nextKey;
         this.destination = destination;
@@ -33,8 +26,8 @@ public final class QStashSignatureVerifier {
     }
 
     public boolean verify(String signature, byte[] body) {
-        if (currentKey.isBlank() || nextKey.isBlank() || destination.isBlank()
-                || signature == null || signature.isBlank() || signature.length() > 8192) {
+        if (currentKey.isBlank() || nextKey.isBlank() || destination.isBlank() || signature == null
+            || signature.isBlank() || signature.length() > 8192) {
             return false;
         }
         try {
@@ -60,10 +53,9 @@ public final class QStashSignatureVerifier {
             JsonNode notBefore = claims.path("nbf");
             long now = Instant.now().getEpochSecond();
             if (!"Upstash".equals(claims.path("iss").stringValue(""))
-                    || !destination.equals(claims.path("sub").stringValue(""))
-                    || !expires.isIntegralNumber() || !expires.canConvertToLong()
-                    || !notBefore.isIntegralNumber() || !notBefore.canConvertToLong()
-                    || expires.longValue() <= now || notBefore.longValue() > now) {
+                || !destination.equals(claims.path("sub").stringValue("")) || !expires.isIntegralNumber()
+                || !expires.canConvertToLong() || !notBefore.isIntegralNumber() || !notBefore.canConvertToLong()
+                || expires.longValue() <= now || notBefore.longValue() > now) {
                 return false;
             }
             byte[] bodyHash = MessageDigest.getInstance("SHA-256").digest(body);
@@ -73,8 +65,7 @@ public final class QStashSignatureVerifier {
         }
     }
 
-    private static boolean matches(String key, byte[] signed, byte[] supplied)
-            throws GeneralSecurityException {
+    private static boolean matches(String key, byte[] signed, byte[] supplied) throws GeneralSecurityException {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         return MessageDigest.isEqual(mac.doFinal(signed), supplied);

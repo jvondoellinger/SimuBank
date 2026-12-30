@@ -10,11 +10,15 @@ import reactor.core.publisher.Mono;
 @RestController
 public final class ListSessionsEndpoint {
     private final AuthenticationQueryDispatcher commands;
+
     public ListSessionsEndpoint(AuthenticationQueryDispatcher commands) {
         this.commands = commands;
     }
+
     @GetMapping("/api/authentication/sessions")
-    public Mono<ResponseEntity<java.util.List<AuthenticationService.SessionView>>> execute(@AuthenticationPrincipal AuthenticationToken token) {
-        return commands.handle(new ListSessionsQuery(token)).map(list -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(list));
+    public Mono<ResponseEntity<java.util.List<AuthenticationService.SessionView>>> execute(
+        @AuthenticationPrincipal AuthenticationToken token) {
+        return commands.handle(new ListSessionsQuery(token))
+            .map(list -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(list));
     }
 }

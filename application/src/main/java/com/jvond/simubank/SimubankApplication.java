@@ -7,8 +7,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class SimubankApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(SimubankApplication.class, args);
-	}
+    public static void main(String[] args) {
+        SpringApplication.run(SimubankApplication.class, args);
+    }
 
 }

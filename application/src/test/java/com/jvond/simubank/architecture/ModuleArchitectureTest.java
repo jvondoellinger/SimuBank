@@ -10,24 +10,29 @@ import static com.jvond.simubank.architecture.ModuleDependencyRule.MODULE_DEPEND
 import static org.junit.jupiter.api.Assertions.*;
 
 class ModuleArchitectureTest {
-    @Test void productionModulesHaveNoDirectDependenciesOnEachOther() {
+    @Test
+    void productionModulesHaveNoDirectDependenciesOnEachOther() {
         var classes = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-                .importPackages("com.jvond.simubank");
-        assertTrue(classes.stream().anyMatch(type -> type.getPackageName().startsWith("com.jvond.simubank.apis.users")));
-        assertTrue(classes.stream().anyMatch(type -> type.getPackageName().startsWith("com.jvond.simubank.apis.authentication")));
+            .importPackages("com.jvond.simubank");
+        assertTrue(
+            classes.stream().anyMatch(type -> type.getPackageName().startsWith("com.jvond.simubank.apis.users")));
+        assertTrue(classes.stream()
+            .anyMatch(type -> type.getPackageName().startsWith("com.jvond.simubank.apis.authentication")));
         MODULE_DEPENDENCIES.check(classes);
     }
 
-    @Test void sharedContractsAreAllowed() {
+    @Test
+    void sharedContractsAreAllowed() {
         MODULE_DEPENDENCIES.check(new ClassFileImporter().importClasses(ModuleFixtures.Allowed.class));
     }
 
-    @Test void rejectsDependenciesFromEveryLayerIncludingMethodCallsAndGenericReturnTypes() {
-        for (Class<?> fixture : new Class<?>[] {ModuleFixtures.OtherModuleField.class,
+    @Test
+    void rejectsDependenciesFromEveryLayerIncludingMethodCallsAndGenericReturnTypes() {
+        for (Class<?> fixture : new Class<?>[]{ModuleFixtures.OtherModuleField.class,
                 ModuleFixtures.OtherModuleMethod.class, ModuleFixtures.OtherModuleGeneric.class,
                 ModuleFixtures.CompositionRoot.class, SharedFixture.class}) {
             assertTrue(MODULE_DEPENDENCIES.evaluate(new ClassFileImporter().importClasses(fixture)).hasViolation(),
-                    () -> "Expected violation in " + fixture.getName());
+                () -> "Expected violation in " + fixture.getName());
         }
     }
 }

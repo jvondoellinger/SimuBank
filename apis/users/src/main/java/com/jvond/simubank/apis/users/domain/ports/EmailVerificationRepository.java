@@ -11,6 +11,8 @@ import java.util.UUID;
  */
 public interface EmailVerificationRepository {
     Mono<EmailVerification> findByUserId(UUID userId);
+
     Mono<EmailVerification> save(User user, EmailVerification verification);
+
     Mono<User> complete(User user, EmailVerification verification);
 }

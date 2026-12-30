@@ -13,8 +13,8 @@ final class GooglePayStrategy implements PaymentStrategy {
     private final boolean allowed;
 
     GooglePayStrategy(
-            StripeCheckout checkout,
-            @Value("${banking.payments.methods.google-pay:false}") boolean allowed) {
+        StripeCheckout checkout,
+        @Value("${banking.payments.methods.google-pay:false}") boolean allowed) {
         this.checkout = checkout;
         this.allowed = allowed;
     }

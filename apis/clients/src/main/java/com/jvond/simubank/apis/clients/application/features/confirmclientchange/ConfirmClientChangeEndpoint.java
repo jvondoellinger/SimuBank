@@ -11,13 +11,18 @@ import org.springframework.web.bind.annotation.*;
 public final class ConfirmClientChangeEndpoint {
     private final ClientsCommandDispatcher dispatcher;
     private final CurrentActor actors;
+
     public ConfirmClientChangeEndpoint(ClientsCommandDispatcher dispatcher, CurrentActor actors) {
         this.dispatcher = dispatcher;
         this.actors = actors;
     }
+
     @PostMapping("/api/clients/me/changes/{id}/confirm")
-    public Mono<ResponseEntity<Void>> execute(@PathVariable UUID id, @RequestBody ConfirmClientChangeRequest request) {
-        return actors.current().flatMap(actor -> dispatcher.handle(ConfirmClientChangeMapper.toCommand(actor.userId(), id, request)))
-                .thenReturn(ResponseEntity.noContent().build());
+    public Mono<ResponseEntity<Void>> execute(
+        @PathVariable UUID id,
+        @RequestBody ConfirmClientChangeRequest request) {
+        return actors.current()
+            .flatMap(actor -> dispatcher.handle(ConfirmClientChangeMapper.toCommand(actor.userId(), id, request)))
+            .thenReturn(ResponseEntity.noContent().build());
     }
 }

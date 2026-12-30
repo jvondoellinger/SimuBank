@@ -8,19 +8,24 @@ import reactor.test.StepVerifier;
 import java.util.UUID;
 
 class UserAuthorizationTest {
-    @Test void ownerAndAdministratorMayAccessUserData() {
+    @Test
+    void ownerAndAdministratorMayAccessUserData() {
         UUID user = UUID.randomUUID();
-        StepVerifier.create(new UserAuthorization(() -> Mono.just(new CurrentActor.Actor(user, false))).requireOwner(user))
-                .verifyComplete();
-        StepVerifier.create(new UserAuthorization(() -> Mono.just(new CurrentActor.Actor(UUID.randomUUID(), true))).requireOwner(user))
-                .verifyComplete();
+        StepVerifier
+            .create(new UserAuthorization(() -> Mono.just(new CurrentActor.Actor(user, false))).requireOwner(user))
+            .verifyComplete();
+        StepVerifier.create(new UserAuthorization(() -> Mono.just(new CurrentActor.Actor(UUID.randomUUID(), true)))
+            .requireOwner(user)).verifyComplete();
     }
 
-    @Test void anotherUserOrMissingIdentityCannotAccessUserData() {
+    @Test
+    void anotherUserOrMissingIdentityCannotAccessUserData() {
         UUID user = UUID.randomUUID();
-        StepVerifier.create(new UserAuthorization(() -> Mono.just(new CurrentActor.Actor(UUID.randomUUID(), false))).requireOwner(user))
-                .verifyError(UserAccessDeniedException.class);
+        StepVerifier
+            .create(new UserAuthorization(() -> Mono.just(new CurrentActor.Actor(UUID.randomUUID(), false)))
+                .requireOwner(user))
+            .verifyError(UserAccessDeniedException.class);
         StepVerifier.create(new UserAuthorization(Mono::empty).requireOwner(user))
-                .verifyError(UserAccessDeniedException.class);
+            .verifyError(UserAccessDeniedException.class);
     }
 }

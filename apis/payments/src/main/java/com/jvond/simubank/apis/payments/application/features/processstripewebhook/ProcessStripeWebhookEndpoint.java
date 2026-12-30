@@ -9,12 +9,14 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public final class ProcessStripeWebhookEndpoint {
     private final PaymentsCommandDispatcher dispatcher;
+
     public ProcessStripeWebhookEndpoint(PaymentsCommandDispatcher dispatcher) {
         this.dispatcher = dispatcher;
     }
+
     @PostMapping("/internal/payments/stripe/webhook")
     public Mono<ResponseEntity<Void>> execute(@RequestBody JsonNode raw) {
         return Mono.defer(() -> dispatcher.handle(ProcessStripeWebhookMapper.toCommand(raw)))
-                .thenReturn(ResponseEntity.noContent().build());
+            .thenReturn(ResponseEntity.noContent().build());
     }
 }

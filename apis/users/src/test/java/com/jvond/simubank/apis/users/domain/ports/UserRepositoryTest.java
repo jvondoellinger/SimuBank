@@ -20,8 +20,8 @@ class UserRepositoryTest {
         BaseRepository<User, UUID> repository = new UnimplementedUserRepository();
 
         StepVerifier.create(repository.deleteById(UUID.randomUUID()))
-                .expectError(ImmediateUserDeletionException.class)
-                .verify();
+            .expectError(ImmediateUserDeletionException.class)
+            .verify();
     }
 
     /**
@@ -32,22 +32,48 @@ class UserRepositoryTest {
      */
     private static final class UnimplementedUserRepository implements UserRepository {
         @Override
-        public Mono<User> save(User user) { throw new AssertionError("Unexpected save"); }
+        public Mono<User> save(User user) {
+            throw new AssertionError("Unexpected save");
+        }
+
         @Override
-        public Mono<User> findById(UUID id) { throw new AssertionError("Unexpected read"); }
+        public Mono<User> findById(UUID id) {
+            throw new AssertionError("Unexpected read");
+        }
+
         @Override
-        public Flux<User> findAll() { throw new AssertionError("Unexpected read"); }
+        public Flux<User> findAll() {
+            throw new AssertionError("Unexpected read");
+        }
+
         @Override
-        public Mono<Boolean> existsById(UUID id) { throw new AssertionError("Unexpected read"); }
+        public Mono<Boolean> existsById(UUID id) {
+            throw new AssertionError("Unexpected read");
+        }
+
         @Override
-        public Mono<User> findByEmail(Email email) { throw new AssertionError("Unexpected read"); }
+        public Mono<User> findByEmail(Email email) {
+            throw new AssertionError("Unexpected read");
+        }
+
         @Override
-        public Mono<Boolean> existsByEmail(Email email) { throw new AssertionError("Unexpected read"); }
+        public Mono<Boolean> existsByEmail(Email email) {
+            throw new AssertionError("Unexpected read");
+        }
+
         @Override
-        public Flux<User> findByStatus(UserStatus status) { throw new AssertionError("Unexpected read"); }
+        public Flux<User> findByStatus(UserStatus status) {
+            throw new AssertionError("Unexpected read");
+        }
+
         @Override
-        public Flux<User> findPage(UserStatus status, int page, int size) { throw new AssertionError("Unexpected read"); }
+        public Flux<User> findPage(UserStatus status, int page, int size) {
+            throw new AssertionError("Unexpected read");
+        }
+
         @Override
-        public Flux<User> findDueForDeletion(Instant cutoff) { throw new AssertionError("Unexpected read"); }
+        public Flux<User> findDueForDeletion(Instant cutoff) {
+            throw new AssertionError("Unexpected read");
+        }
     }
 }

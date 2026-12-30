@@ -6,5 +6,8 @@ package com.jvond.simubank.shared.exceptions;
  */
 public class EmailDeliveryException extends RuntimeException {
     private static final long serialVersionUID = 1L;
-    public EmailDeliveryException(Throwable cause) { super("Could not send the email.", cause); }
+
+    public EmailDeliveryException(Throwable cause) {
+        super("Could not send the email.", cause);
+    }
 }

@@ -20,17 +20,17 @@ public final class StripeSandboxGateway {
     private final boolean configured;
 
     StripeSandboxGateway(
-            @Value("${banking.payments.stripe.api-key:}") String key,
-            @Value("${banking.payments.stripe.api-version:2026-12-16.endive}") String version,
-            @Value("${banking.payments.stripe.timeout:15s}") Duration timeout) {
+        @Value("${banking.payments.stripe.api-key:}") String key,
+        @Value("${banking.payments.stripe.api-version:2026-12-16.endive}") String version,
+        @Value("${banking.payments.stripe.timeout:15s}") Duration timeout) {
         configured = !key.isBlank();
         if (configured && !key.startsWith("sk_test_") && !key.startsWith("rk_test_")) {
             throw new IllegalArgumentException("STRIPE_TEST_KEY_REQUIRED");
         }
         this.timeout = timeout;
         var builder = WebClient.builder()
-                .baseUrl("https://api.stripe.com/v1")
-                .defaultHeader("Stripe-Version", version);
+            .baseUrl("https://api.stripe.com/v1")
+            .defaultHeader("Stripe-Version", version);
         if (configured) {
             builder.defaultHeaders(headers -> headers.setBearerAuth(key));
         }
@@ -46,11 +46,11 @@ public final class StripeSandboxGateway {
             return Mono.error(new IllegalStateException("STRIPE_SANDBOX_NOT_CONFIGURED"));
         }
         return api.get()
-                .uri(uri)
-                .retrieve()
-                .bodyToMono(JsonNode.class)
-                .timeout(timeout)
-                .doOnNext(StripeSandboxGateway::requireSandbox);
+            .uri(uri)
+            .retrieve()
+            .bodyToMono(JsonNode.class)
+            .timeout(timeout)
+            .doOnNext(StripeSandboxGateway::requireSandbox);
     }
 
     Mono<JsonNode> post(String path, String idempotencyKey, MultiValueMap<String, String> form) {
@@ -58,23 +58,23 @@ public final class StripeSandboxGateway {
             return Mono.error(new IllegalStateException("STRIPE_SANDBOX_NOT_CONFIGURED"));
         }
         return api.post()
-                .uri(path)
-                .header("Idempotency-Key", idempotencyKey)
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(BodyInserters.fromFormData(form))
-                .exchangeToMono(response -> response.bodyToMono(JsonNode.class).flatMap(json -> {
-                    if (response.statusCode().is2xxSuccessful()) {
-                        return Mono.just(json);
-                    }
-                    int status = response.statusCode().value();
-                    String type = text(json.path("error"), "type");
-                    if (status == 402 || status == 400 && "invalid_request_error".equals(type)) {
-                        return Mono.just(json);
-                    }
-                    return Mono.error(new IllegalStateException("STRIPE_PROVIDER_UNAVAILABLE"));
-                }))
-                .timeout(timeout)
-                .switchIfEmpty(Mono.error(new IllegalStateException("STRIPE_PROVIDER_EMPTY_RESPONSE")));
+            .uri(path)
+            .header("Idempotency-Key", idempotencyKey)
+            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+            .body(BodyInserters.fromFormData(form))
+            .exchangeToMono(response -> response.bodyToMono(JsonNode.class).flatMap(json -> {
+                if (response.statusCode().is2xxSuccessful()) {
+                    return Mono.just(json);
+                }
+                int status = response.statusCode().value();
+                String type = text(json.path("error"), "type");
+                if (status == 402 || status == 400 && "invalid_request_error".equals(type)) {
+                    return Mono.just(json);
+                }
+                return Mono.error(new IllegalStateException("STRIPE_PROVIDER_UNAVAILABLE"));
+            }))
+            .timeout(timeout)
+            .switchIfEmpty(Mono.error(new IllegalStateException("STRIPE_PROVIDER_EMPTY_RESPONSE")));
     }
 
     static void requireSandbox(JsonNode value) {

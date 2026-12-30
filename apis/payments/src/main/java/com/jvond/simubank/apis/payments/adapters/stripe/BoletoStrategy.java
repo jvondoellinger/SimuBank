@@ -12,9 +12,7 @@ final class BoletoStrategy implements PaymentStrategy {
     private final StripeCheckout checkout;
     private final boolean allowed;
 
-    BoletoStrategy(
-            StripeCheckout checkout,
-            @Value("${banking.payments.methods.boleto:false}") boolean allowed) {
+    BoletoStrategy(StripeCheckout checkout, @Value("${banking.payments.methods.boleto:false}") boolean allowed) {
         this.checkout = checkout;
         this.allowed = allowed;
     }

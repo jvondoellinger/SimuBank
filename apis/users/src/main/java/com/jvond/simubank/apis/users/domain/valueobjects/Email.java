@@ -23,14 +23,14 @@ public record Email(String value) {
         }
         value = value.strip().toLowerCase(Locale.ROOT);
         int separator = value.indexOf('@');
-        if (value.length() > 254 || separator < 1 || separator > 64
-                || separator != value.lastIndexOf('@') || separator == value.length() - 1) {
+        if (value.length() > 254 || separator < 1 || separator > 64 || separator != value.lastIndexOf('@')
+            || separator == value.length() - 1) {
             throw new InvalidUserDataException("Email must be a valid address of at most 254 characters.");
         }
         String localPart = value.substring(0, separator);
         String domain = value.substring(separator + 1);
-        if (!LOCAL_PART.matcher(localPart).matches() || localPart.startsWith(".")
-                || localPart.endsWith(".") || localPart.contains("..") || !domain.contains(".")) {
+        if (!LOCAL_PART.matcher(localPart).matches() || localPart.startsWith(".") || localPart.endsWith(".")
+            || localPart.contains("..") || !domain.contains(".")) {
             throw new InvalidUserDataException("Email must contain a valid local part and domain.");
         }
         for (String label : domain.split("\\.", -1)) {

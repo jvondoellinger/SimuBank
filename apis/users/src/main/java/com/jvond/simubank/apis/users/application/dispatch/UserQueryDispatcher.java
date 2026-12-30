@@ -18,20 +18,24 @@ import org.springframework.stereotype.Component;
 @Component
 public final class UserQueryDispatcher {
     private final java.util.Map<Class<?>, QueryHandler<?>> handlers;
-    public UserQueryDispatcher(GetUserHandler getUser, FindUserByEmailHandler findUserByEmail, CheckEmailHandler checkEmail, GetUsersPageHandler getUsersPage) {
-        handlers = java.util.Map.of(GetUserQuery.class, getUser,
-                FindUserByEmailQuery.class, findUserByEmail,
-                CheckEmailQuery.class, checkEmail,
-                GetUsersPageQuery.class, getUsersPage);
+
+    public UserQueryDispatcher(
+        GetUserHandler getUser,
+        FindUserByEmailHandler findUserByEmail,
+        CheckEmailHandler checkEmail,
+        GetUsersPageHandler getUsersPage) {
+        handlers = java.util.Map.of(GetUserQuery.class, getUser, FindUserByEmailQuery.class, findUserByEmail,
+            CheckEmailQuery.class, checkEmail, GetUsersPageQuery.class, getUsersPage);
     }
+
     @SuppressWarnings("unchecked")
     public <T> Mono<T> handle(Query<T> message) {
         return Mono.defer(() -> {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new QueryExecutionException("No registered query handler."));
             }
-            return OperationTelemetry.measure("users",
-                    message.getClass().getSimpleName(), () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
+            return OperationTelemetry.measure("users", message.getClass().getSimpleName(),
+                () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

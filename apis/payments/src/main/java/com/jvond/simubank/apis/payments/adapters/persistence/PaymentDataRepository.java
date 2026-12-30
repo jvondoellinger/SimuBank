@@ -17,8 +17,15 @@ interface PaymentDataRepository extends R2dbcRepository<PaymentRow, UUID> {
             INSERT INTO simubank.payments(id,user_id,method,direction,amount,description,status,created_at,updated_at)
             VALUES(:id,:user,:method,:direction,:amount,:description,:status,:now,:now) ON CONFLICT(id) DO NOTHING
             """)
-    Mono<Integer> create(UUID id, UUID user, String method, String direction, long amount, String description,
-            String status, Instant now);
+    Mono<Integer> create(
+        UUID id,
+        UUID user,
+        String method,
+        String direction,
+        long amount,
+        String description,
+        String status,
+        Instant now);
 
     @Query("SELECT * FROM simubank.payments WHERE id=:id FOR UPDATE")
     Mono<PaymentRow> lock(UUID id);
@@ -44,8 +51,15 @@ interface PaymentDataRepository extends R2dbcRepository<PaymentRow, UUID> {
             attempts=CASE WHEN status<>:status THEN 0 ELSE attempts END
             WHERE id=:id AND version=:version RETURNING *
             """)
-    Mono<PaymentRow> changeStatus(UUID id, long version, String status, String actual, String intent,
-            String session, String action, long refunded);
+    Mono<PaymentRow> changeStatus(
+        UUID id,
+        long version,
+        String status,
+        String actual,
+        String intent,
+        String session,
+        String action,
+        long refunded);
 
     @Modifying
     @Query("""

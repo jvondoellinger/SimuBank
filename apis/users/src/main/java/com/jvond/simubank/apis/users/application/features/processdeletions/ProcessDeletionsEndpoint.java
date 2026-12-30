@@ -15,8 +15,10 @@ public final class ProcessDeletionsEndpoint {
     private final QStashDeletionWebhookVerifier verifier;
     private final ObjectMapper json;
 
-    public ProcessDeletionsEndpoint(UserCommandDispatcher commands, QStashDeletionWebhookVerifier verifier,
-                                    ObjectMapper json) {
+    public ProcessDeletionsEndpoint(
+        UserCommandDispatcher commands,
+        QStashDeletionWebhookVerifier verifier,
+        ObjectMapper json) {
         this.commands = commands;
         this.verifier = verifier;
         this.json = json;
@@ -24,14 +26,14 @@ public final class ProcessDeletionsEndpoint {
 
     @PostMapping("/internal/users/deletions/process")
     public Mono<ResponseEntity<ProcessDeletionsResponse>> execute(
-            @RequestHeader(value = "Upstash-Signature", required = false) String signature,
-            @RequestBody(required = false) Mono<byte[]> request) {
+        @RequestHeader(value = "Upstash-Signature", required = false) String signature,
+        @RequestBody(required = false) Mono<byte[]> request) {
         return request.defaultIfEmpty(new byte[0])
-                .map(body -> authenticatedRequest(signature, body))
-                .map(ProcessDeletionsMapper::toCommand)
-                .flatMap(commands::handle)
-                .map(result -> ResponseEntity.status(result.failed() == 0 && !result.batchLimitReached() ? 200 : 503)
-                        .body(ProcessDeletionsMapper.toResponse(result)));
+            .map(body -> authenticatedRequest(signature, body))
+            .map(ProcessDeletionsMapper::toCommand)
+            .flatMap(commands::handle)
+            .map(result -> ResponseEntity.status(result.failed() == 0 && !result.batchLimitReached() ? 200 : 503)
+                .body(ProcessDeletionsMapper.toResponse(result)));
     }
 
     private ProcessDeletionsRequest authenticatedRequest(String signature, byte[] body) {

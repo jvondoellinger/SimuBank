@@ -8,8 +8,13 @@ import reactor.core.publisher.Mono;
 @Component
 public final class LogoutHandler implements CommandHandler<Void> {
     private final AuthenticationService authentication;
-    public LogoutHandler(AuthenticationService authentication) { this.authentication = authentication; }
-    @Override public Mono<Void> handle(Command<Void> input) {
+
+    public LogoutHandler(AuthenticationService authentication) {
+        this.authentication = authentication;
+    }
+
+    @Override
+    public Mono<Void> handle(Command<Void> input) {
         LogoutCommand command = (LogoutCommand) input;
         return authentication.logout(command.token());
     }

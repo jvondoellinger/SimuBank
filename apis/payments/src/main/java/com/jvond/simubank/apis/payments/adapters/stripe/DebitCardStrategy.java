@@ -14,9 +14,9 @@ final class DebitCardStrategy implements PaymentStrategy {
     private final String approvedCard;
 
     DebitCardStrategy(
-            StripeCard card,
-            @Value("${banking.payments.methods.debit-card:true}") boolean allowed,
-            @Value("${banking.payments.roulette.approved-debit-test-method:pm_card_visa_debit}") String approvedCard) {
+        StripeCard card,
+        @Value("${banking.payments.methods.debit-card:true}") boolean allowed,
+        @Value("${banking.payments.roulette.approved-debit-test-method:pm_card_visa_debit}") String approvedCard) {
         this.card = card;
         this.allowed = allowed;
         this.approvedCard = StripeCard.testMethod(approvedCard);

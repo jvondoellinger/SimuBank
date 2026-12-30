@@ -24,9 +24,9 @@ final class StripeCheckout {
     private final String cancelUrl;
 
     StripeCheckout(
-            StripeSandboxGateway gateway,
-            @Value("${banking.payments.stripe.checkout-success-url:http://localhost:3000/payments/success}") String successUrl,
-            @Value("${banking.payments.stripe.checkout-cancel-url:http://localhost:3000/payments/cancel}") String cancelUrl) {
+        StripeSandboxGateway gateway,
+        @Value("${banking.payments.stripe.checkout-success-url:http://localhost:3000/payments/success}") String successUrl,
+        @Value("${banking.payments.stripe.checkout-cancel-url:http://localhost:3000/payments/cancel}") String cancelUrl) {
         this.gateway = gateway;
         this.successUrl = successUrl;
         this.cancelUrl = cancelUrl;
@@ -48,7 +48,8 @@ final class StripeCheckout {
         form.add("integration_identifier", "simubank-checkout-vznqkhxu");
         form.add("metadata[simubank_payment_id]", id);
         form.add("payment_intent_data[metadata][simubank_payment_id]", id);
-        form.add("line_items[0][price_data][currency]", intent.amount().currency().getCurrencyCode().toLowerCase(Locale.ROOT));
+        form.add("line_items[0][price_data][currency]",
+            intent.amount().currency().getCurrencyCode().toLowerCase(Locale.ROOT));
         form.add("line_items[0][price_data][unit_amount]", Long.toString(intent.amount().minorUnits()));
         form.add("line_items[0][price_data][product_data][name]", "SimuBank sandbox transaction");
         form.add("line_items[0][quantity]", "1");
@@ -60,11 +61,7 @@ final class StripeCheckout {
             return new ProviderResult(Status.FAILED, null, null, null, text(response.path("error"), "code"));
         }
         requireSandbox(response);
-        return new ProviderResult(
-                Status.REQUIRES_ACTION,
-                text(response, "payment_intent"),
-                text(response, "id"),
-                text(response, "url"),
-                null);
+        return new ProviderResult(Status.REQUIRES_ACTION, text(response, "payment_intent"), text(response, "id"),
+            text(response, "url"), null);
     }
 }

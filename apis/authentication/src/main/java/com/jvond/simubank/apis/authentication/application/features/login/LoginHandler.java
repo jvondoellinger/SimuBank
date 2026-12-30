@@ -14,15 +14,20 @@ import reactor.core.publisher.Mono;
 public final class LoginHandler implements CommandHandler<AuthenticationService.IssuedTokens> {
     private final AuthenticationService authentication;
     private final PasswordAuthenticationManager passwords;
+
     public LoginHandler(AuthenticationService authentication, PasswordAuthenticationManager passwords) {
         this.authentication = authentication;
         this.passwords = passwords;
     }
-    @Override public Mono<AuthenticationService.IssuedTokens> handle(Command<AuthenticationService.IssuedTokens> input) {
+
+    @Override
+    public Mono<AuthenticationService.IssuedTokens> handle(Command<AuthenticationService.IssuedTokens> input) {
         LoginCommand command = (LoginCommand) input;
-        return passwords.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(command.email(), command.password()))
-                .onErrorMap(SecurityAuthenticationFailure.class, failure -> new AuthenticationException(failure.reason()))
-                .map(result -> (AccountIdentityLookup.Account) result.getPrincipal())
-                .flatMap(authentication::openSession);
+        return passwords
+            .authenticate(UsernamePasswordAuthenticationToken.unauthenticated(command.email(), command.password()))
+            .onErrorMap(SecurityAuthenticationFailure.class,
+                failure -> new AuthenticationException(failure.reason()))
+            .map(result -> (AccountIdentityLookup.Account) result.getPrincipal())
+            .flatMap(authentication::openSession);
     }
 }

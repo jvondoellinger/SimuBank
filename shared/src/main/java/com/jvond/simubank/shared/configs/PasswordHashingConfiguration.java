@@ -15,6 +15,7 @@ import reactor.core.scheduler.Schedulers;
 public class PasswordHashingConfiguration {
     @Bean(name = "passwordHashingScheduler", destroyMethod = "dispose")
     Scheduler passwordHashingScheduler(PasswordHashingProperties properties) {
-        return Schedulers.newBoundedElastic(properties.maxConcurrency(), properties.queueCapacity(), "password-hashing");
+        return Schedulers.newBoundedElastic(properties.maxConcurrency(), properties.queueCapacity(),
+            "password-hashing");
     }
 }

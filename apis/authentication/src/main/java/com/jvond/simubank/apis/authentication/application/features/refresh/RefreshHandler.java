@@ -8,8 +8,13 @@ import reactor.core.publisher.Mono;
 @Component
 public final class RefreshHandler implements CommandHandler<AuthenticationService.IssuedTokens> {
     private final AuthenticationService authentication;
-    public RefreshHandler(AuthenticationService authentication) { this.authentication = authentication; }
-    @Override public Mono<AuthenticationService.IssuedTokens> handle(Command<AuthenticationService.IssuedTokens> input) {
+
+    public RefreshHandler(AuthenticationService authentication) {
+        this.authentication = authentication;
+    }
+
+    @Override
+    public Mono<AuthenticationService.IssuedTokens> handle(Command<AuthenticationService.IssuedTokens> input) {
         RefreshCommand command = (RefreshCommand) input;
         return authentication.refresh(command.token());
     }

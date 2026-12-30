@@ -26,5 +26,6 @@ public class UserR2dbcEntity {
     @Version
     Long version;
 
-    protected UserR2dbcEntity() { }
+    protected UserR2dbcEntity() {
+    }
 }

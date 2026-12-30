@@ -9,11 +9,16 @@ import reactor.core.publisher.Mono;
 @RestController
 public final class ListUserSessionsEndpoint {
     private final AuthenticationQueryDispatcher operations;
+
     public ListUserSessionsEndpoint(AuthenticationQueryDispatcher operations) {
         this.operations = operations;
     }
+
     @GetMapping("/api/authentication/users/{userId}/sessions")
-    public Mono<ResponseEntity<java.util.List<AuthenticationService.SessionView>>> execute(@PathVariable java.util.UUID userId, @AuthenticationPrincipal AuthenticationToken token) {
-        return operations.handle(new ListUserSessionsQuery(token, userId)).map(list -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(list));
+    public Mono<ResponseEntity<java.util.List<AuthenticationService.SessionView>>> execute(
+        @PathVariable java.util.UUID userId,
+        @AuthenticationPrincipal AuthenticationToken token) {
+        return operations.handle(new ListUserSessionsQuery(token, userId))
+            .map(list -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(list));
     }
 }

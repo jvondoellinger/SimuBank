@@ -133,8 +133,7 @@ class UserTest {
         assertThrows(InvalidUserStateException.class, () -> user.deactivate());
         assertThrows(InvalidUserStateException.class, () -> user.block());
         assertThrows(InvalidUserStateException.class, () -> user.unblock());
-        assertThrows(InvalidUserStateException.class,
-                () -> user.updateEmail(new Email("updated@example.com")));
+        assertThrows(InvalidUserStateException.class, () -> user.updateEmail(new Email("updated@example.com")));
         assertThrows(InvalidUserStateException.class, () -> user.scheduleDeletion());
         assertEquals(scheduledAt, user.getDeletionScheduledAt().orElseThrow());
     }
@@ -177,8 +176,7 @@ class UserTest {
         clock.setInstant(requestedAgainAt);
         user.scheduleDeletion();
 
-        assertEquals(requestedAgainAt.plus(Duration.ofDays(30)),
-                user.getDeletionScheduledAt().orElseThrow());
+        assertEquals(requestedAgainAt.plus(Duration.ofDays(30)), user.getDeletionScheduledAt().orElseThrow());
     }
 
     @Test
@@ -186,8 +184,7 @@ class UserTest {
         User user = newUser();
         Email originalEmail = user.getEmail();
 
-        assertThrows(InvalidUserDataException.class,
-                () -> user.updateEmail(null));
+        assertThrows(InvalidUserDataException.class, () -> user.updateEmail(null));
 
         assertEquals(originalEmail, user.getEmail());
         assertEquals("Test User", user.getDisplayName());
@@ -209,11 +206,10 @@ class UserTest {
     @Test
     void registrationRejectsMissingIdentityAndInvalidDisplayName() {
         assertThrows(InvalidUserDataException.class,
-                () -> User.register(null, new Email("user@example.com"), "Test User"));
+            () -> User.register(null, new Email("user@example.com"), "Test User"));
+        assertThrows(InvalidUserDataException.class, () -> User.register(UUID.randomUUID(), null, "Test User"));
         assertThrows(InvalidUserDataException.class,
-                () -> User.register(UUID.randomUUID(), null, "Test User"));
-        assertThrows(InvalidUserDataException.class,
-                () -> User.register(UUID.randomUUID(), new Email("user@example.com"), " "));
+            () -> User.register(UUID.randomUUID(), new Email("user@example.com"), " "));
     }
 
     private User newUser() {
@@ -223,7 +219,8 @@ class UserTest {
     private User userInStatus(UserStatus status) {
         User user = newUser();
         switch (status) {
-            case PENDING -> { }
+            case PENDING -> {
+            }
             case ACTIVE -> user.activate();
             case BLOCKED -> user.block();
             case INACTIVE -> user.deactivate();

@@ -19,5 +19,6 @@ public class EmailVerificationR2dbcEntity {
     @Version
     Long version;
 
-    protected EmailVerificationR2dbcEntity() { }
+    protected EmailVerificationR2dbcEntity() {
+    }
 }

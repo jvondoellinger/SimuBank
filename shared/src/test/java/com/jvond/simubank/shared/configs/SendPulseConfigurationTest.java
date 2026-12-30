@@ -9,12 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SendPulseConfigurationTest {
     private final ApplicationContextRunner context = new ApplicationContextRunner()
-            .withUserConfiguration(SendPulseConfiguration.class)
-            .withPropertyValues("shared.email.sendpulse.username=test-private-user",
-                    "shared.email.sendpulse.password=test-private-password",
-                    "shared.email.sendpulse.sender=sender@example.invalid");
+        .withUserConfiguration(SendPulseConfiguration.class)
+        .withPropertyValues("shared.email.sendpulse.username=test-private-user",
+            "shared.email.sendpulse.password=test-private-password",
+            "shared.email.sendpulse.sender=sender@example.invalid");
 
-    @Test void bindsTypedSettingsAndRequiresVerifiedStartTlsAndFiniteSocketTimeouts() {
+    @Test
+    void bindsTypedSettingsAndRequiresVerifiedStartTlsAndFiniteSocketTimeouts() {
         context.run(application -> {
             assertThat(application).hasNotFailed().hasSingleBean(SendPulseProperties.class);
             var settings = application.getBean(SendPulseProperties.class);
@@ -33,36 +34,48 @@ class SendPulseConfigurationTest {
         });
     }
 
-    @Test void supportsImplicitTlsWithoutStartTlsDowngrade() {
+    @Test
+    void supportsImplicitTlsWithoutStartTlsDowngrade() {
         context.withPropertyValues("shared.email.sendpulse.security=TLS", "shared.email.sendpulse.port=465")
-                .run(application -> {
-                    assertThat(application).hasNotFailed();
-                    var smtp = application.getBean(JavaMailSenderImpl.class).getJavaMailProperties();
-                    assertThat(smtp.getProperty("mail.smtp.ssl.enable")).isEqualTo("true");
-                    assertThat(smtp.getProperty("mail.smtp.starttls.enable")).isEqualTo("false");
-                });
+            .run(application -> {
+                assertThat(application).hasNotFailed();
+                var smtp = application.getBean(JavaMailSenderImpl.class).getJavaMailProperties();
+                assertThat(smtp.getProperty("mail.smtp.ssl.enable")).isEqualTo("true");
+                assertThat(smtp.getProperty("mail.smtp.starttls.enable")).isEqualTo("false");
+            });
     }
 
-    @Test void rejectsMissingCredentialsWithoutEchoingConfiguredSecrets() {
+    @Test
+    void rejectsMissingCredentialsWithoutEchoingConfiguredSecrets() {
         new ApplicationContextRunner().withUserConfiguration(SendPulseConfiguration.class)
-                .withPropertyValues("shared.email.sendpulse.username=test-private-user",
-                        "shared.email.sendpulse.sender=sender@example.invalid")
-                .run(application -> {
-                    assertThat(application).hasFailed();
-                    for (Throwable failure = application.getStartupFailure(); failure != null; failure = failure.getCause()) {
-                        assertThat(failure.getMessage()).doesNotContain("test-private-user", "sender@example.invalid");
-                    }
-                });
+            .withPropertyValues("shared.email.sendpulse.username=test-private-user",
+                "shared.email.sendpulse.sender=sender@example.invalid")
+            .run(application -> {
+                assertThat(application).hasFailed();
+                for (Throwable failure = application.getStartupFailure(); failure != null; failure = failure
+                    .getCause()) {
+                    assertThat(failure.getMessage()).doesNotContain("test-private-user", "sender@example.invalid");
+                }
+            });
     }
 
-    @Test void rejectsRemotePlaintextInvalidSettingsAndHeaderInjection() {
-        assertThrows(IllegalArgumentException.class, () -> settings("remote.example.invalid", "sender@example.invalid", SendPulseProperties.Security.NONE, Duration.ofSeconds(5)));
-        assertThrows(IllegalArgumentException.class, () -> settings("127.0.0.1", "sender@example.invalid\r\nBcc: hidden@example.invalid", SendPulseProperties.Security.NONE, Duration.ofSeconds(5)));
-        assertThrows(IllegalArgumentException.class, () -> settings("127.0.0.1", "sender@example.invalid", SendPulseProperties.Security.NONE, Duration.ZERO));
+    @Test
+    void rejectsRemotePlaintextInvalidSettingsAndHeaderInjection() {
+        assertThrows(IllegalArgumentException.class, () -> settings("remote.example.invalid",
+            "sender@example.invalid", SendPulseProperties.Security.NONE, Duration.ofSeconds(5)));
+        assertThrows(IllegalArgumentException.class,
+            () -> settings("127.0.0.1", "sender@example.invalid\r\nBcc: hidden@example.invalid",
+                SendPulseProperties.Security.NONE, Duration.ofSeconds(5)));
+        assertThrows(IllegalArgumentException.class, () -> settings("127.0.0.1", "sender@example.invalid",
+            SendPulseProperties.Security.NONE, Duration.ZERO));
     }
 
-    private SendPulseProperties settings(String host, String sender, SendPulseProperties.Security security, Duration timeout) {
-        return new SendPulseProperties(host, 587, "test-user", "test-password", sender, security,
-                timeout, Duration.ofSeconds(15), 1, 8);
+    private SendPulseProperties settings(
+        String host,
+        String sender,
+        SendPulseProperties.Security security,
+        Duration timeout) {
+        return new SendPulseProperties(host, 587, "test-user", "test-password", sender, security, timeout,
+            Duration.ofSeconds(15), 1, 8);
     }
 }

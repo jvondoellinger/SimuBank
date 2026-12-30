@@ -29,8 +29,9 @@ public record Money(long minorUnits, Currency currency) {
         if (fractionDigits < 0) {
             throw new IllegalArgumentException("Currency requires a defined minor unit.");
         }
-        return new Money(amount.movePointRight(fractionDigits)
-                .setScale(0, RoundingMode.UNNECESSARY).longValueExact(), currency);
+        return new Money(
+            amount.movePointRight(fractionDigits).setScale(0, RoundingMode.UNNECESSARY).longValueExact(),
+            currency);
     }
 
     public BigDecimal majorUnits() {

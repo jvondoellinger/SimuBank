@@ -8,10 +8,14 @@ import reactor.core.publisher.Mono;
 @RestController
 public final class RequestDeletionCancellationEndpoint {
     private final UserCommandDispatcher commands;
-    public RequestDeletionCancellationEndpoint(UserCommandDispatcher commands) { this.commands = commands; }
+
+    public RequestDeletionCancellationEndpoint(UserCommandDispatcher commands) {
+        this.commands = commands;
+    }
+
     @PostMapping("/api/users/deletion/cancellation")
     public Mono<ResponseEntity<Void>> execute(@Valid @RequestBody RequestDeletionCancellationRequest request) {
         return commands.handle(RequestDeletionCancellationMapper.toCommand(request))
-                .thenReturn(ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build());
+            .thenReturn(ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build());
     }
 }

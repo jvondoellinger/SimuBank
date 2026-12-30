@@ -35,12 +35,13 @@ class UserR2dbcMapperTest {
     void timestampPrecisionKeepsTheFullDelayRelativeToTheStoredRequest() {
         Instant requested = Instant.parse("2026-01-01T00:00:00.123456789Z");
         User user = User.restore(new UserState(UUID.randomUUID(), new Email("user@example.com"), "Test User",
-                UserStatus.DELETION_SCHEDULED, requested, requested, null, requested,
-                requested.plus(User.DELETION_DELAY), null, UserStatus.PENDING, 0L, null, null));
+            UserStatus.DELETION_SCHEDULED, requested, requested, null, requested,
+            requested.plus(User.DELETION_DELAY), null, UserStatus.PENDING, 0L, null, null));
 
         UserR2dbcEntity entity = UserR2dbcMapper.toEntity(user);
         assertEquals(requested.truncatedTo(ChronoUnit.MICROS), entity.deletionRequestedAt);
-        assertEquals(requested.plus(User.DELETION_DELAY).truncatedTo(ChronoUnit.MICROS), entity.deletionScheduledAt);
+        assertEquals(requested.plus(User.DELETION_DELAY).truncatedTo(ChronoUnit.MICROS),
+            entity.deletionScheduledAt);
         assertEquals(0, entity.deletionRequestedAt.getNano() % 1000);
         assertEquals(entity.deletionRequestedAt.plus(User.DELETION_DELAY), entity.deletionScheduledAt);
         assertEquals(requested.truncatedTo(ChronoUnit.MICROS), entity.createdAt);

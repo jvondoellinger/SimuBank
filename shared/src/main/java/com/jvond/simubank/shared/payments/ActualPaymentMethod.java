@@ -3,7 +3,8 @@ package com.jvond.simubank.shared.payments;
 // Dynamic Checkout can report methods that are not available as explicit requests.
 public record ActualPaymentMethod(String value) {
     public ActualPaymentMethod {
-        if (value == null || value.isBlank() || value.length() > 32 || value.chars().anyMatch(Character::isISOControl)) {
+        if (value == null || value.isBlank() || value.length() > 32
+            || value.chars().anyMatch(Character::isISOControl)) {
             throw new IllegalArgumentException("INVALID_ACTUAL_PAYMENT_METHOD");
         }
     }

@@ -33,35 +33,43 @@ import java.util.regex.Pattern;
 @Component
 public final class Argon2idPasswordHasher implements PasswordHasher {
     public static final String SCHEME = "{argon2id-hmac-sha256-v1}";
-    private static final Pattern PHC = Pattern.compile("\\$argon2id\\$v=19\\$m=([1-9][0-9]{0,5}),t=([1-9][0-9]?),p=([1-9])\\$([A-Za-z0-9+/]{22,86})\\$([A-Za-z0-9+/]{43,86})");
+    private static final Pattern PHC = Pattern.compile(
+        "\\$argon2id\\$v=19\\$m=([1-9][0-9]{0,5}),t=([1-9][0-9]?),p=([1-9])\\$([A-Za-z0-9+/]{22,86})\\$([A-Za-z0-9+/]{43,86})");
     private static final Logger LOG = LoggerFactory.getLogger(Argon2idPasswordHasher.class);
     private final PasswordHashingProperties properties;
     private final Argon2PasswordEncoder encoder;
     private final byte[] pepper;
     private final Scheduler scheduler;
 
-    public Argon2idPasswordHasher(PasswordHashingProperties properties,
-                                 @Qualifier("passwordHashingScheduler") Scheduler scheduler) {
+    public Argon2idPasswordHasher(
+        PasswordHashingProperties properties,
+        @Qualifier("passwordHashingScheduler") Scheduler scheduler) {
         this.properties = properties;
         this.scheduler = scheduler;
         this.pepper = Base64.getDecoder().decode(properties.pepper());
         this.encoder = new Argon2PasswordEncoder(properties.saltLength(), properties.hashLength(),
-                properties.parallelism(), properties.memoryKiB(), properties.iterations());
+            properties.parallelism(), properties.memoryKiB(), properties.iterations());
     }
 
-    @Override public Mono<String> hash(char[] password) {
+    @Override
+    public Mono<String> hash(char[] password) {
         return execute(Operation.HASH, () -> withPepper(password, value -> SCHEME + encoder.encode(value)));
     }
 
-    @Override public Mono<Boolean> matches(char[] password, String encodedHash) {
+    @Override
+    public Mono<Boolean> matches(char[] password, String encodedHash) {
         return execute(Operation.VERIFY, () -> {
-            if (!isSupportedHash(encodedHash)) { return false; }
+            if (!isSupportedHash(encodedHash)) {
+                return false;
+            }
             return withPepper(password, value -> encoder.matches(value, encodedHash.substring(SCHEME.length())));
         });
     }
 
     private <T> T withPepper(char[] password, Function<String, T> action) {
-        if (password == null) { throw new IllegalArgumentException("Password is required."); }
+        if (password == null) {
+            throw new IllegalArgumentException("Password is required.");
+        }
         char[] copy = password.clone();
         ByteBuffer encoded = null;
         byte[] digest = null;
@@ -76,44 +84,64 @@ public final class Argon2idPasswordHasher implements PasswordHasher {
             throw new PasswordHashingException();
         } finally {
             Arrays.fill(copy, '\0');
-            if (encoded != null && encoded.hasArray()) { Arrays.fill(encoded.array(), (byte) 0); }
-            if (digest != null) { Arrays.fill(digest, (byte) 0); }
+            if (encoded != null && encoded.hasArray()) {
+                Arrays.fill(encoded.array(), (byte) 0);
+            }
+            if (digest != null) {
+                Arrays.fill(digest, (byte) 0);
+            }
         }
     }
 
     private boolean isSupportedHash(String encodedHash) {
-        if (encodedHash == null || encodedHash.length() > 512 || !encodedHash.startsWith(SCHEME)) { return false; }
+        if (encodedHash == null || encodedHash.length() > 512 || !encodedHash.startsWith(SCHEME)) {
+            return false;
+        }
         var match = PHC.matcher(encodedHash.substring(SCHEME.length()));
-        if (!match.matches()) { return false; }
+        if (!match.matches()) {
+            return false;
+        }
         int memory = Integer.parseInt(match.group(1));
         int iterations = Integer.parseInt(match.group(2));
         int parallelism = Integer.parseInt(match.group(3));
         if (memory < 8 * parallelism || memory > properties.verificationMaxMemoryKiB()
-                || iterations > properties.verificationMaxIterations() || parallelism > properties.verificationMaxParallelism()) { return false; }
+            || iterations > properties.verificationMaxIterations()
+            || parallelism > properties.verificationMaxParallelism()) {
+            return false;
+        }
         try {
             int saltLength = Base64.getDecoder().decode(match.group(4)).length;
             int hashLength = Base64.getDecoder().decode(match.group(5)).length;
             return saltLength >= 16 && saltLength <= 64 && hashLength >= 32 && hashLength <= 64;
-        } catch (IllegalArgumentException error) { return false; }
+        } catch (IllegalArgumentException error) {
+            return false;
+        }
     }
 
-    private enum Operation { HASH, VERIFY }
+    private enum Operation {
+        HASH, VERIFY
+    }
 
     private <T> Mono<T> execute(Operation operation, Supplier<T> action) {
         return OperationTelemetry.measure("password", operation.name(), () -> Mono.defer(() -> {
             UUID operationId = UUID.randomUUID();
             LOG.info("Password hashing operation={} operationId={} outcome=started", operation, operationId);
-            return Mono.fromCallable(action::get).subscribeOn(scheduler)
-                    .doOnSuccess(value -> LOG.info("Password hashing operation={} operationId={} outcome={}", operation,
-                            operationId, Boolean.FALSE.equals(value) ? "not_matched" : "completed"))
-                    .onErrorMap(error -> {
-                        LOG.error("Password hashing operation={} operationId={} outcome=failed errorType={}", operation, operationId, error.getClass().getName());
-                        return new PasswordHashingException();
-                    }).doFinally(signal -> {
-                        if (signal == SignalType.CANCEL) {
-                            LOG.warn("Password hashing operation={} operationId={} outcome=cancelled detail=In-flight_hashing_may_still_complete", operation, operationId);
-                        }
-                    });
+            return Mono.fromCallable(action::get)
+                .subscribeOn(scheduler)
+                .doOnSuccess(value -> LOG.info("Password hashing operation={} operationId={} outcome={}",
+                    operation, operationId, Boolean.FALSE.equals(value) ? "not_matched" : "completed"))
+                .onErrorMap(error -> {
+                    LOG.error("Password hashing operation={} operationId={} outcome=failed errorType={}",
+                        operation, operationId, error.getClass().getName());
+                    return new PasswordHashingException();
+                })
+                .doFinally(signal -> {
+                    if (signal == SignalType.CANCEL) {
+                        LOG.warn(
+                            "Password hashing operation={} operationId={} outcome=cancelled detail=In-flight_hashing_may_still_complete",
+                            operation, operationId);
+                    }
+                });
         }));
     }
 }

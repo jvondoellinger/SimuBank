@@ -4,9 +4,16 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-public record AuthenticationToken(UUID userId, UUID sessionId, long sessionNumber, UUID tokenId,
-                                  TokenKind kind, long accountVersion, Instant issuedAt, Instant expiresAt,
-                                  Instant sessionExpiresAt) {
+public record AuthenticationToken(
+    UUID userId,
+    UUID sessionId,
+    long sessionNumber,
+    UUID tokenId,
+    TokenKind kind,
+    long accountVersion,
+    Instant issuedAt,
+    Instant expiresAt,
+    Instant sessionExpiresAt) {
     public AuthenticationToken {
         Objects.requireNonNull(userId);
         Objects.requireNonNull(sessionId);
@@ -16,10 +23,13 @@ public record AuthenticationToken(UUID userId, UUID sessionId, long sessionNumbe
         Objects.requireNonNull(expiresAt);
         Objects.requireNonNull(sessionExpiresAt);
         if (sessionNumber < 1 || accountVersion < 0 || !expiresAt.isAfter(issuedAt)
-                || expiresAt.isAfter(sessionExpiresAt)) {
+            || expiresAt.isAfter(sessionExpiresAt)) {
             throw new IllegalArgumentException("Invalid token claims.");
         }
     }
 
-    @Override public String toString() { return "AuthenticationToken[redacted]"; }
+    @Override
+    public String toString() {
+        return "AuthenticationToken[redacted]";
+    }
 }

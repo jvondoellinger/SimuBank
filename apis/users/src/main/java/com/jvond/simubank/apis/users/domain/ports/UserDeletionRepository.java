@@ -10,5 +10,6 @@ import reactor.core.publisher.Mono;
  */
 public interface UserDeletionRepository {
     Flux<User> findDueForDeletion(int limit);
+
     Mono<Boolean> deleteIfDue(User candidate);
 }

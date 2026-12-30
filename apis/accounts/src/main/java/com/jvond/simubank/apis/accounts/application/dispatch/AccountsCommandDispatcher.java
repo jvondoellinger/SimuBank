@@ -19,22 +19,25 @@ import java.util.Map;
 @Component
 public final class AccountsCommandDispatcher {
     private final Map<Class<?>, CommandHandler<?>> handlers;
-    public AccountsCommandDispatcher(TransferHandler handler0,
-            CreateScheduleHandler handler1,
-            CancelScheduleHandler handler2, ProcessScheduledPaymentsHandler handler3) {
+
+    public AccountsCommandDispatcher(
+        TransferHandler handler0,
+        CreateScheduleHandler handler1,
+        CancelScheduleHandler handler2,
+        ProcessScheduledPaymentsHandler handler3) {
         handlers = Map.ofEntries(Map.entry(TransferCommand.class, handler0),
-                Map.entry(CreateScheduleCommand.class, handler1),
-                Map.entry(CancelScheduleCommand.class, handler2),
-                Map.entry(ProcessScheduledPaymentsCommand.class, handler3));
+            Map.entry(CreateScheduleCommand.class, handler1), Map.entry(CancelScheduleCommand.class, handler2),
+            Map.entry(ProcessScheduledPaymentsCommand.class, handler3));
     }
+
     @SuppressWarnings("unchecked")
     public <T> Mono<T> handle(Command<T> message) {
         return Mono.defer(() -> {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new CommandExecutionException("No registered command handler."));
             }
-            return OperationTelemetry.measure("accounts",
-                    message.getClass().getSimpleName(), () -> ((CommandHandler<T>) handlers.get(message.getClass())).handle(message));
+            return OperationTelemetry.measure("accounts", message.getClass().getSimpleName(),
+                () -> ((CommandHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

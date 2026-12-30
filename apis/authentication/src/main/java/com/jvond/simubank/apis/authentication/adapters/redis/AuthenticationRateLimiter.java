@@ -15,15 +15,23 @@ public final class AuthenticationRateLimiter {
     private final ReactiveStringRedisTemplate redis;
     private final AuthenticationCookieProperties settings;
     private final DefaultRedisScript<Long> script = new DefaultRedisScript<>(
-            "local count=redis.call('INCR',KEYS[1]); if count==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return count", Long.class);
+        "local count=redis.call('INCR',KEYS[1]); if count==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return count",
+        Long.class);
+
     public AuthenticationRateLimiter(ReactiveStringRedisTemplate redis, AuthenticationCookieProperties settings) {
-        this.redis = redis; this.settings = settings;
+        this.redis = redis;
+        this.settings = settings;
     }
+
     public Mono<Void> check(String bucket, String address) {
-        return OperationTelemetry.measure("redis", "rate-limit", () -> redis.execute(script, List.of("simubank:auth:rate:" + bucket + ":" + address),
-                List.of(Long.toString(settings.rateWindow().toSeconds()))).single()
+        return OperationTelemetry.measure("redis", "rate-limit",
+            () -> redis
+                .execute(script, List.of("simubank:auth:rate:" + bucket + ":" + address),
+                    List.of(Long.toString(settings.rateWindow().toSeconds())))
+                .single()
                 .onErrorMap(error -> new AuthenticationException(AUTHENTICATION_UNAVAILABLE))
                 .flatMap(count -> count > settings.maxRequests()
-                        ? Mono.error(new AuthenticationException(TOO_MANY_ATTEMPTS)) : Mono.empty()));
+                    ? Mono.error(new AuthenticationException(TOO_MANY_ATTEMPTS))
+                    : Mono.empty()));
     }
 }

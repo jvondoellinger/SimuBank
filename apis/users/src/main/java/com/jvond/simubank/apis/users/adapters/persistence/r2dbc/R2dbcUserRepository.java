@@ -11,8 +11,11 @@ import java.util.UUID;
 
 public interface R2dbcUserRepository extends R2dbcRepository<UserR2dbcEntity, UUID> {
     Mono<UserR2dbcEntity> findByEmail(String email);
+
     Mono<Boolean> existsByEmail(String email);
+
     Flux<UserR2dbcEntity> findByStatus(UserStatus status);
+
     Flux<UserR2dbcEntity> findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus status, Instant cutoff);
 
     @Query("SELECT * FROM simubank.users ORDER BY created_at, id LIMIT :limit OFFSET :offset")
@@ -22,7 +25,7 @@ public interface R2dbcUserRepository extends R2dbcRepository<UserR2dbcEntity, UU
     Flux<UserR2dbcEntity> findPageByStatus(String status, int limit, long offset);
 
     @Query("SELECT * FROM simubank.users WHERE status = 'DELETION_SCHEDULED' AND deletion_scheduled_at <= :cutoff "
-            + "ORDER BY deletion_scheduled_at, id LIMIT :limit")
+        + "ORDER BY deletion_scheduled_at, id LIMIT :limit")
     Flux<UserR2dbcEntity> findDueBatch(Instant cutoff, int limit);
 
     @Query("SELECT * FROM simubank.users WHERE id = :id FOR UPDATE")
@@ -33,6 +36,6 @@ public interface R2dbcUserRepository extends R2dbcRepository<UserR2dbcEntity, UU
 
     @Modifying
     @Query("DELETE FROM simubank.users WHERE id = :id AND version = :version "
-            + "AND status = 'DELETION_SCHEDULED' AND deletion_scheduled_at <= :cutoff")
+        + "AND status = 'DELETION_SCHEDULED' AND deletion_scheduled_at <= :cutoff")
     Mono<Integer> deleteIfDue(UUID id, Long version, Instant cutoff);
 }

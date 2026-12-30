@@ -20,36 +20,43 @@ public class R2dbcDeletionCancellationAdapter implements DeletionCancellationRep
     private final R2dbcDeletionCancellationRepository recoveries;
     private final TransactionalOperator transactions;
 
-    public R2dbcDeletionCancellationAdapter(R2dbcUserRepository users, R2dbcDeletionCancellationRepository recoveries,
-                                        TransactionalOperator transactions) {
+    public R2dbcDeletionCancellationAdapter(
+        R2dbcUserRepository users,
+        R2dbcDeletionCancellationRepository recoveries,
+        TransactionalOperator transactions) {
         this.users = users;
         this.recoveries = recoveries;
         this.transactions = transactions;
     }
 
     @Override
-    public <T> Mono<T> withLockedAccount(Email email, BiFunction<User, Optional<PasswordRecovery>, Mono<T>> operation) {
-        return PersistenceOperations.mono(LOG, PersistenceOperation.RECOVERY_ACCOUNT_LOCK,
-                        () -> users.lockByEmail(email.value()).map(UserR2dbcMapper::toDomain))
-                .flatMap(user -> PersistenceOperations.mono(LOG, PersistenceOperation.RECOVERY_READ,
-                                () -> recoveries.findById(user.getId()).map(DeletionCancellationR2dbcMapper::toDomain))
-                        .map(Optional::of).defaultIfEmpty(Optional.empty())
-                        .flatMap(recovery -> operation.apply(user, recovery)))
-                .as(transactions::transactional);
+    public <T> Mono<T> withLockedAccount(
+        Email email,
+        BiFunction<User, Optional<PasswordRecovery>, Mono<T>> operation) {
+        return PersistenceOperations
+            .mono(LOG, PersistenceOperation.RECOVERY_ACCOUNT_LOCK,
+                () -> users.lockByEmail(email.value()).map(UserR2dbcMapper::toDomain))
+            .flatMap(user -> PersistenceOperations
+                .mono(LOG, PersistenceOperation.RECOVERY_READ,
+                    () -> recoveries.findById(user.getId()).map(DeletionCancellationR2dbcMapper::toDomain))
+                .map(Optional::of)
+                .defaultIfEmpty(Optional.empty())
+                .flatMap(recovery -> operation.apply(user, recovery)))
+            .as(transactions::transactional);
     }
 
     @Override
     public Mono<PasswordRecovery> save(PasswordRecovery recovery) {
         return PersistenceOperations.mono(LOG, PersistenceOperation.RECOVERY_SAVE,
-                () -> recoveries.save(DeletionCancellationR2dbcMapper.toEntity(recovery))
-                        .map(DeletionCancellationR2dbcMapper::toDomain));
+            () -> recoveries.save(DeletionCancellationR2dbcMapper.toEntity(recovery))
+                .map(DeletionCancellationR2dbcMapper::toDomain));
     }
 
     @Override
     public Mono<User> complete(User user, PasswordRecovery recovery) {
         return PersistenceOperations.mono(LOG, PersistenceOperation.RECOVERY_COMPLETE,
-                () -> users.save(UserR2dbcMapper.toEntity(user))
-                        .flatMap(saved -> recoveries.save(DeletionCancellationR2dbcMapper.toEntity(recovery))
-                                .thenReturn(UserR2dbcMapper.toDomain(saved))));
+            () -> users.save(UserR2dbcMapper.toEntity(user))
+                .flatMap(saved -> recoveries.save(DeletionCancellationR2dbcMapper.toEntity(recovery))
+                    .thenReturn(UserR2dbcMapper.toDomain(saved))));
     }
 }

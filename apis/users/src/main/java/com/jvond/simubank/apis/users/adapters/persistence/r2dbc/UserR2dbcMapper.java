@@ -34,9 +34,9 @@ public final class UserR2dbcMapper {
 
     public static User toDomain(UserR2dbcEntity entity) {
         return User.restore(new UserState(entity.id, new Email(entity.email), entity.displayName, entity.status,
-                entity.createdAt, entity.updatedAt, entity.deactivatedAt, entity.deletionRequestedAt,
-                entity.deletionScheduledAt, entity.statusBeforeBlocking, entity.statusBeforeDeletion, entity.version,
-                entity.passwordHash == null ? null : new PasswordHash(entity.passwordHash), entity.passwordUpdatedAt));
+            entity.createdAt, entity.updatedAt, entity.deactivatedAt, entity.deletionRequestedAt,
+            entity.deletionScheduledAt, entity.statusBeforeBlocking, entity.statusBeforeDeletion, entity.version,
+            entity.passwordHash == null ? null : new PasswordHash(entity.passwordHash), entity.passwordUpdatedAt));
     }
 
     private static Instant micros(Instant value) {

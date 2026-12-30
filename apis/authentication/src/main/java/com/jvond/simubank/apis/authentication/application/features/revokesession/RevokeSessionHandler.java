@@ -8,9 +8,15 @@ import reactor.core.publisher.Mono;
 @Component
 public final class RevokeSessionHandler implements CommandHandler<Boolean> {
     private final AuthenticationService authentication;
-    public RevokeSessionHandler(AuthenticationService authentication) { this.authentication = authentication; }
-    @Override public Mono<Boolean> handle(Command<Boolean> input) {
+
+    public RevokeSessionHandler(AuthenticationService authentication) {
+        this.authentication = authentication;
+    }
+
+    @Override
+    public Mono<Boolean> handle(Command<Boolean> input) {
         RevokeSessionCommand command = (RevokeSessionCommand) input;
-        return authentication.revoke(command.token(), command.sessionId()).thenReturn(command.token().sessionId().equals(command.sessionId()));
+        return authentication.revoke(command.token(), command.sessionId())
+            .thenReturn(command.token().sessionId().equals(command.sessionId()));
     }
 }

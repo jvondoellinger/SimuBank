@@ -19,7 +19,10 @@ public final class RequestPasswordRecoveryHandler implements CommandHandler<Void
     private final VerificationCodes codes;
     private final UserEmailSender mail;
 
-    public RequestPasswordRecoveryHandler(PasswordRecoveryRepository recovery, VerificationCodes codes, UserEmailSender mail) {
+    public RequestPasswordRecoveryHandler(
+        PasswordRecoveryRepository recovery,
+        VerificationCodes codes,
+        UserEmailSender mail) {
         this.recovery = recovery;
         this.codes = codes;
         this.mail = mail;
@@ -49,15 +52,20 @@ public final class RequestPasswordRecoveryHandler implements CommandHandler<Void
                     return Mono.empty();
                 }
                 return recovery.save(challenge).thenReturn(new Delivery(user.getEmail(), code));
-            }).flatMap(delivery -> mail.sendPasswordRecovery(delivery.email(), delivery.code())
+            })
+                .flatMap(delivery -> mail.sendPasswordRecovery(delivery.email(), delivery.code())
                     .onErrorResume(EmailDeliveryException.class, error -> {
                         LOG.warn("Password recovery email outcome=delivery_failed");
                         return Mono.empty();
-                    })).then();
+                    }))
+                .then();
         });
     }
 
     private record Delivery(Email email, String code) {
-        @Override public String toString() { return "Delivery[redacted]"; }
+        @Override
+        public String toString() {
+            return "Delivery[redacted]";
+        }
     }
 }

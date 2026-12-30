@@ -7,14 +7,17 @@ import java.util.Currency;
 import java.util.UUID;
 
 public record ListSchedulesResponse(
-        UUID id,
-        PaymentMethod method,
-        UUID destinationAccount,
-        long amount,
-        String description,
-        Instant dueAt,
-        ScheduledPayment.Status status,
-        String failureCode,
-        Currency currency) {
-    @Override public String toString() { return "ListSchedulesResponse[redacted]"; }
+    UUID id,
+    PaymentMethod method,
+    UUID destinationAccount,
+    long amount,
+    String description,
+    Instant dueAt,
+    ScheduledPayment.Status status,
+    String failureCode,
+    Currency currency) {
+    @Override
+    public String toString() {
+        return "ListSchedulesResponse[redacted]";
+    }
 }

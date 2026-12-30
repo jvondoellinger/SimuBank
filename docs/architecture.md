@@ -19,6 +19,19 @@ Esta arquitetura evolui em etapas. O módulo de usuários utiliza PostgreSQL com
 
 Comandos representam intenções de alteração; queries representam consultas sem alteração do estado de negócio. Ambos têm contratos e handlers próprios. Essa separação não exige, nesta etapa, bancos diferentes para leitura e escrita.
 
+## Formatação Java
+
+O perfil [SimuBank](../.mvn/java-formatter.xml) do Eclipse JDT usa quatro espaços e uma largura de referência de 115 colunas. Em declarações longas, cada parâmetro ocupa uma linha. Em cadeias reativas longas, cada operador após a primeira chamada começa em uma nova linha. Literais, como consultas SQL, podem ultrapassar essa largura.
+
+Na raiz do repositório, com JDK 21, execute o primeiro comando para formatar o código de produção e os testes de todos os módulos. O segundo verifica a formatação sem reescrever os arquivos e pode ser executado isoladamente.
+
+```powershell
+.\mvnw.cmd formatter:format
+.\mvnw.cmd formatter:validate
+```
+
+No Linux e no macOS, use `./mvnw` no lugar de `.\mvnw.cmd`. Para limitar a operação a um módulo, use, por exemplo, `./mvnw -pl apis/payments formatter:format`.
+
 ## Organização proposta
 
 O build é organizado em um POM agregador na raiz, um módulo Maven `shared` para contratos comuns, os módulos de negócio `apis/users` e `apis/authentication`, e a aplicação Spring Boot em `application`. A aplicação depende dos três módulos. Cada módulo de negócio depende apenas de shared entre os módulos do SimuBank, e shared não possui dependências internas.

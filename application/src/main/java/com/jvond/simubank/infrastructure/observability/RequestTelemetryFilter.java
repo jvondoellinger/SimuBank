@@ -19,7 +19,8 @@ import java.util.concurrent.TimeUnit;
 final class RequestTelemetryFilter implements WebFilter {
     private static final Logger LOG = LoggerFactory.getLogger(RequestTelemetryFilter.class);
 
-    @Override public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         return Mono.defer(() -> {
             String id = UUID.randomUUID().toString();
             long start = System.nanoTime();
@@ -28,8 +29,9 @@ final class RequestTelemetryFilter implements WebFilter {
                 Object pattern = exchange.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
                 var status = exchange.getResponse().getStatusCode();
                 LOG.info("HTTP requestId={} method={} route={} status={} durationMs={}", id,
-                        exchange.getRequest().getMethod(), pattern == null ? "unmapped" : pattern,
-                        status == null ? 200 : status.value(), TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+                    exchange.getRequest().getMethod(), pattern == null ? "unmapped" : pattern,
+                    status == null ? 200 : status.value(),
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
                 return Mono.empty();
             });
             return chain.filter(exchange).contextWrite(context -> context.put(OperationTelemetry.REQUEST_ID, id));

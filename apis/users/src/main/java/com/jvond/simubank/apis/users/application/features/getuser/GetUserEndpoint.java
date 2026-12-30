@@ -12,11 +12,17 @@ import java.util.UUID;
 public final class GetUserEndpoint {
     private final UserQueryDispatcher queries;
     private final UserAuthorization authorization;
-    public GetUserEndpoint(UserQueryDispatcher queries, UserAuthorization authorization) { this.queries = queries; this.authorization = authorization; }
+
+    public GetUserEndpoint(UserQueryDispatcher queries, UserAuthorization authorization) {
+        this.queries = queries;
+        this.authorization = authorization;
+    }
+
     @GetMapping("/api/users/by-id")
-    public Mono<ResponseEntity<GetUserResponse>> execute(@RequestParam(name="id") UUID userId) {
-        return authorization.requireOwner(userId).then(queries.handle(GetUserMapper.toQuery(new GetUserRequest(userId))))
-                .map(value -> ResponseEntity.ok(GetUserMapper.toResponse(value)))
-                .defaultIfEmpty(ResponseEntity.notFound().build());
+    public Mono<ResponseEntity<GetUserResponse>> execute(@RequestParam(name = "id") UUID userId) {
+        return authorization.requireOwner(userId)
+            .then(queries.handle(GetUserMapper.toQuery(new GetUserRequest(userId))))
+            .map(value -> ResponseEntity.ok(GetUserMapper.toResponse(value)))
+            .defaultIfEmpty(ResponseEntity.notFound().build());
     }
 }

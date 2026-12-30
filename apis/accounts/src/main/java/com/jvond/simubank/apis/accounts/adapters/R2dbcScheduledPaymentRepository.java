@@ -17,9 +17,10 @@ final class R2dbcScheduledPaymentRepository implements ScheduledPaymentRepositor
 
     @Override
     public Mono<Boolean> insert(ScheduledPayment payment) {
-        return data.schedule(payment.id(), payment.userId(), payment.method().name(), payment.destinationAccount(),
-                        payment.amount(), payment.description(), payment.dueAt(), payment.status().name())
-                .map(count -> count == 1);
+        return data
+            .schedule(payment.id(), payment.userId(), payment.method().name(), payment.destinationAccount(),
+                payment.amount(), payment.description(), payment.dueAt(), payment.status().name())
+            .map(count -> count == 1);
     }
 
     @Override
@@ -48,7 +49,12 @@ final class R2dbcScheduledPaymentRepository implements ScheduledPaymentRepositor
     }
 
     @Override
-    public Mono<Void> complete(UUID userId, UUID id, ScheduledPayment.Status status, String failureCode, long version) {
+    public Mono<Void> complete(
+        UUID userId,
+        UUID id,
+        ScheduledPayment.Status status,
+        String failureCode,
+        long version) {
         return data.complete(userId, id, status.name(), failureCode, version);
     }
 

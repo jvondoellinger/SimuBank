@@ -3,4 +3,5 @@ package com.jvond.simubank.apis.accounts.application.features.processscheduledpa
 import com.jvond.simubank.shared.commands.Command;
 import com.jvond.simubank.shared.jobs.JobQueue;
 
-public record ProcessScheduledPaymentsCommand() implements Command<JobQueue.DrainResult> { }
+public record ProcessScheduledPaymentsCommand() implements Command<JobQueue.DrainResult> {
+}

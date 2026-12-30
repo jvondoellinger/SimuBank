@@ -13,6 +13,8 @@ import java.util.function.BiFunction;
  */
 public interface PasswordRecoveryRepository {
     <T> Mono<T> withLockedAccount(Email email, BiFunction<User, Optional<PasswordRecovery>, Mono<T>> operation);
+
     Mono<PasswordRecovery> save(PasswordRecovery recovery);
+
     Mono<User> complete(User user, PasswordRecovery recovery);
 }

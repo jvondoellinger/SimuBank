@@ -23,16 +23,34 @@ interface StatementDataRepository extends Repository<StatementRow, UUID> {
             refunded_amount=EXCLUDED.refunded_amount,version=EXCLUDED.version,updated_at=EXCLUDED.updated_at
             WHERE statement_entries.version<EXCLUDED.version
             """)
-    Mono<Void> project(UUID user, UUID id, String category, String method, String actual, String direction,
-            long amount, long refunded, String status, String description, long version, Instant created, Instant updated);
+    Mono<Void> project(
+        UUID user,
+        UUID id,
+        String category,
+        String method,
+        String actual,
+        String direction,
+        long amount,
+        long refunded,
+        String status,
+        String description,
+        long version,
+        Instant created,
+        Instant updated);
 
     @Modifying
     @Query("""
             INSERT INTO simubank.statement_status_history(user_id,reference_id,category,version,status,refunded_amount,occurred_at)
             VALUES(:user,:reference,:category,:version,:status,:refunded,:occurred) ON CONFLICT DO NOTHING
             """)
-    Mono<Void> appendHistory(UUID user, UUID reference, String category, long version, String status,
-            long refunded, Instant occurred);
+    Mono<Void> appendHistory(
+        UUID user,
+        UUID reference,
+        String category,
+        long version,
+        String status,
+        long refunded,
+        Instant occurred);
 
     @Query("""
             SELECT * FROM simubank.statement_entries WHERE user_id=:user ORDER BY created_at DESC,reference_id,category

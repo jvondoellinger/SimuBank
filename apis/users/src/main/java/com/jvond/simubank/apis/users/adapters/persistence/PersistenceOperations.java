@@ -13,15 +13,16 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 final class PersistenceOperations {
-    private PersistenceOperations() { }
+    private PersistenceOperations() {
+    }
 
     static <T> Mono<T> mono(Logger log, PersistenceOperation operation, Supplier<Mono<T>> action) {
         return Mono.defer(() -> {
             var attempt = new Attempt(log, operation);
             return Mono.defer(action)
-                    .doOnSuccess(value -> attempt.complete(value == null || Boolean.FALSE.equals(value) ? 0 : 1))
-                    .onErrorMap(attempt::failed)
-                    .doFinally(attempt::finished);
+                .doOnSuccess(value -> attempt.complete(value == null || Boolean.FALSE.equals(value) ? 0 : 1))
+                .onErrorMap(attempt::failed)
+                .doFinally(attempt::finished);
         });
     }
 
@@ -29,10 +30,11 @@ final class PersistenceOperations {
         return Flux.defer(() -> {
             var attempt = new Attempt(log, operation);
             var count = new AtomicLong();
-            return Flux.defer(action).doOnNext(value -> count.incrementAndGet())
-                    .doOnComplete(() -> attempt.complete(count.get()))
-                    .onErrorMap(attempt::failed)
-                    .doFinally(attempt::finished);
+            return Flux.defer(action)
+                .doOnNext(value -> count.incrementAndGet())
+                .doOnComplete(() -> attempt.complete(count.get()))
+                .onErrorMap(attempt::failed)
+                .doFinally(attempt::finished);
         });
     }
 
@@ -50,26 +52,31 @@ final class PersistenceOperations {
 
         void complete(long count) {
             log.info("User persistence operation={} operationId={} outcome={} resultCount={} durationMs={}",
-                    operation, id, count == 0 ? "not_found" : "completed", count, elapsed());
+                operation, id, count == 0 ? "not_found" : "completed", count, elapsed());
         }
 
         Throwable failed(Throwable error) {
             if (error instanceof ImmediateUserDeletionException) {
-                log.warn("User persistence operation={} operationId={} outcome=rejected durationMs={}", operation, id, elapsed());
+                log.warn("User persistence operation={} operationId={} outcome=rejected durationMs={}", operation,
+                    id, elapsed());
                 return error;
             }
             log.error("User persistence operation={} operationId={} outcome=failed errorType={} durationMs={}",
-                    operation, id, error.getClass().getName(), elapsed());
-            return operation.isWrite() ? new RepositoryWriteException("Could not persist user data.", error)
-                    : new RepositoryReadException("Could not read user data.", error);
+                operation, id, error.getClass().getName(), elapsed());
+            return operation.isWrite()
+                ? new RepositoryWriteException("Could not persist user data.", error)
+                : new RepositoryReadException("Could not read user data.", error);
         }
 
         void finished(SignalType signal) {
             if (signal == SignalType.CANCEL) {
-                log.warn("User persistence operation={} operationId={} outcome=cancelled durationMs={}", operation, id, elapsed());
+                log.warn("User persistence operation={} operationId={} outcome=cancelled durationMs={}", operation,
+                    id, elapsed());
             }
         }
 
-        long elapsed() { return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started); }
+        long elapsed() {
+            return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+        }
     }
 }

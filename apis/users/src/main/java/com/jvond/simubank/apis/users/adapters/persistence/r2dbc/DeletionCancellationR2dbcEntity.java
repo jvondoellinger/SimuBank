@@ -8,7 +8,8 @@ import java.util.UUID;
 
 @Table(name = "user_deletion_cancellations", schema = "simubank")
 public class DeletionCancellationR2dbcEntity {
-    @Id UUID userId;
+    @Id
+    UUID userId;
     String email;
     Long userVersion;
     String digest;
@@ -18,7 +19,9 @@ public class DeletionCancellationR2dbcEntity {
     Instant requestedAt;
     Instant expiresAt;
     Instant consumedAt;
-    @Version Long version;
+    @Version
+    Long version;
 
-    protected DeletionCancellationR2dbcEntity() { }
+    protected DeletionCancellationR2dbcEntity() {
+    }
 }

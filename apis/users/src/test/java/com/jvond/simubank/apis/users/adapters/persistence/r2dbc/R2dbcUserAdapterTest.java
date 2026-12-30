@@ -80,11 +80,10 @@ class R2dbcUserAdapterTest {
         verifyNoInteractions(r2dbc);
         assertTrue(appender.events.isEmpty());
 
-        StepVerifier.create(result.subscribeOn(Schedulers.parallel()))
-                .assertNext(saved -> {
-                    assertEquals(user.getId(), saved.getId());
-                    assertEquals(0L, saved.snapshot().version());
-                }).verifyComplete();
+        StepVerifier.create(result.subscribeOn(Schedulers.parallel())).assertNext(saved -> {
+            assertEquals(user.getId(), saved.getId());
+            assertEquals(0L, saved.snapshot().version());
+        }).verifyComplete();
 
         assertTrue(thread.get().startsWith("parallel-"));
         assertEquals(2, appender.events.size());
@@ -92,8 +91,10 @@ class R2dbcUserAdapterTest {
         assertLog(Level.INFO, "outcome=completed");
         assertFalse(messages().contains(user.getEmail().value()));
         assertFalse(messages().contains(user.getDisplayName()));
-        String firstId = appender.events.getFirst().getMessage().getFormattedMessage().split("operationId=")[1].split(" ")[0];
-        assertTrue(appender.events.getLast().getMessage().getFormattedMessage().contains("operationId=" + firstId));
+        String firstId = appender.events.getFirst().getMessage().getFormattedMessage().split("operationId=")[1]
+            .split(" ")[0];
+        assertTrue(
+            appender.events.getLast().getMessage().getFormattedMessage().contains("operationId=" + firstId));
     }
 
     @Test
@@ -101,11 +102,10 @@ class R2dbcUserAdapterTest {
         RuntimeException failure = new DataIntegrityViolationException("Duplicate entry 'private@example.com'");
         when(r2dbc.save(any())).thenThrow(failure);
 
-        StepVerifier.create(adapter.save(user()))
-                .expectErrorSatisfies(error -> {
-                    assertInstanceOf(RepositoryWriteException.class, error);
-                    assertSame(failure, error.getCause());
-                }).verify();
+        StepVerifier.create(adapter.save(user())).expectErrorSatisfies(error -> {
+            assertInstanceOf(RepositoryWriteException.class, error);
+            assertSame(failure, error.getCause());
+        }).verify();
 
         assertLog(Level.ERROR, "outcome=failed");
         assertFalse(messages().contains("private@example.com"));
@@ -127,8 +127,10 @@ class R2dbcUserAdapterTest {
         StepVerifier.create(adapter.existsById(id)).expectNext(false).verifyComplete();
         StepVerifier.create(adapter.existsByEmail(email)).expectNext(false).verifyComplete();
 
-        assertEquals(4, appender.events.stream().filter(event -> event.getMessage().getFormattedMessage()
-                .contains("outcome=not_found")).count());
+        assertEquals(4,
+            appender.events.stream()
+                .filter(event -> event.getMessage().getFormattedMessage().contains("outcome=not_found"))
+                .count());
         assertTrue(appender.events.stream().noneMatch(event -> event.getLevel() == Level.ERROR));
     }
 
@@ -138,14 +140,14 @@ class R2dbcUserAdapterTest {
         when(r2dbc.findAll()).thenReturn(reactor.core.publisher.Flux.empty());
         when(r2dbc.findByStatus(UserStatus.ACTIVE)).thenReturn(reactor.core.publisher.Flux.empty());
         when(r2dbc.findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus.DELETION_SCHEDULED,
-                cutoff.truncatedTo(ChronoUnit.MICROS))).thenReturn(reactor.core.publisher.Flux.empty());
+            cutoff.truncatedTo(ChronoUnit.MICROS))).thenReturn(reactor.core.publisher.Flux.empty());
 
         StepVerifier.create(adapter.findAll()).verifyComplete();
         StepVerifier.create(adapter.findByStatus(UserStatus.ACTIVE)).verifyComplete();
         StepVerifier.create(adapter.findDueForDeletion(cutoff)).verifyComplete();
 
-        verify(r2dbc).findByStatusAndDeletionScheduledAtLessThanEqual(
-                UserStatus.DELETION_SCHEDULED, cutoff.truncatedTo(ChronoUnit.MICROS));
+        verify(r2dbc).findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus.DELETION_SCHEDULED,
+            cutoff.truncatedTo(ChronoUnit.MICROS));
         assertTrue(appender.events.stream().noneMatch(event -> event.getLevel() == Level.ERROR));
     }
 
@@ -160,7 +162,9 @@ class R2dbcUserAdapterTest {
         when(r2dbc.existsById(user.getId())).thenReturn(Mono.just(true));
         when(r2dbc.existsByEmail(user.getEmail().value())).thenReturn(Mono.just(true));
 
-        StepVerifier.create(adapter.findById(user.getId())).assertNext(found -> assertEquals(user.getId(), found.getId())).verifyComplete();
+        StepVerifier.create(adapter.findById(user.getId()))
+            .assertNext(found -> assertEquals(user.getId(), found.getId()))
+            .verifyComplete();
         StepVerifier.create(adapter.findByEmail(user.getEmail())).expectNextCount(1).verifyComplete();
         StepVerifier.create(adapter.findAll()).expectNextCount(1).verifyComplete();
         StepVerifier.create(adapter.findByStatus(UserStatus.PENDING)).expectNextCount(1).verifyComplete();
@@ -176,13 +180,35 @@ class R2dbcUserAdapterTest {
         Email email = new Email("user@example.com");
         Instant cutoff = Instant.now().truncatedTo(ChronoUnit.MICROS);
         Mono<?> result = switch (operation) {
-            case BY_ID -> { when(r2dbc.findById(id)).thenThrow(failure); yield adapter.findById(id); }
-            case BY_EMAIL -> { when(r2dbc.findByEmail(email.value())).thenThrow(failure); yield adapter.findByEmail(email); }
-            case ALL -> { when(r2dbc.findAll()).thenThrow(failure); yield adapter.findAll().collectList(); }
-            case BY_STATUS -> { when(r2dbc.findByStatus(UserStatus.ACTIVE)).thenThrow(failure); yield adapter.findByStatus(UserStatus.ACTIVE).collectList(); }
-            case DUE -> { when(r2dbc.findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus.DELETION_SCHEDULED, cutoff)).thenThrow(failure); yield adapter.findDueForDeletion(cutoff).collectList(); }
-            case EXISTS_ID -> { when(r2dbc.existsById(id)).thenThrow(failure); yield adapter.existsById(id); }
-            case EXISTS_EMAIL -> { when(r2dbc.existsByEmail(email.value())).thenThrow(failure); yield adapter.existsByEmail(email); }
+            case BY_ID -> {
+                when(r2dbc.findById(id)).thenThrow(failure);
+                yield adapter.findById(id);
+            }
+            case BY_EMAIL -> {
+                when(r2dbc.findByEmail(email.value())).thenThrow(failure);
+                yield adapter.findByEmail(email);
+            }
+            case ALL -> {
+                when(r2dbc.findAll()).thenThrow(failure);
+                yield adapter.findAll().collectList();
+            }
+            case BY_STATUS -> {
+                when(r2dbc.findByStatus(UserStatus.ACTIVE)).thenThrow(failure);
+                yield adapter.findByStatus(UserStatus.ACTIVE).collectList();
+            }
+            case DUE -> {
+                when(r2dbc.findByStatusAndDeletionScheduledAtLessThanEqual(UserStatus.DELETION_SCHEDULED, cutoff))
+                    .thenThrow(failure);
+                yield adapter.findDueForDeletion(cutoff).collectList();
+            }
+            case EXISTS_ID -> {
+                when(r2dbc.existsById(id)).thenThrow(failure);
+                yield adapter.existsById(id);
+            }
+            case EXISTS_EMAIL -> {
+                when(r2dbc.existsByEmail(email.value())).thenThrow(failure);
+                yield adapter.existsByEmail(email);
+            }
         };
 
         StepVerifier.create(result).expectErrorSatisfies(error -> {
@@ -196,7 +222,8 @@ class R2dbcUserAdapterTest {
     @Test
     void immediateDeletionIsRejectedAndNeverCallsR2dbc() {
         StepVerifier.create(adapter.deleteById(UUID.randomUUID()))
-                .expectError(ImmediateUserDeletionException.class).verify();
+            .expectError(ImmediateUserDeletionException.class)
+            .verify();
 
         verifyNoInteractions(r2dbc);
         assertLog(Level.WARN, "outcome=rejected");
@@ -215,21 +242,27 @@ class R2dbcUserAdapterTest {
 
     @Test
     void streamingReadsHonorDemandAndDoNotBufferTheWholeResult() {
-        var entity=UserR2dbcMapper.toEntity(user());
-        var emitted=new java.util.concurrent.atomic.AtomicInteger();
-        when(r2dbc.findAll()).thenReturn(reactor.core.publisher.Flux.just(entity,entity)
-                .doOnNext(value -> emitted.incrementAndGet()));
-        StepVerifier.create(adapter.findAll(),0)
-                .then(() -> assertEquals(0,emitted.get()))
-                .thenRequest(1).expectNextCount(1)
-                .then(() -> assertEquals(1,emitted.get()))
-                .thenRequest(1).expectNextCount(1).verifyComplete();
-        assertLog(Level.INFO,"resultCount=2");
+        var entity = UserR2dbcMapper.toEntity(user());
+        var emitted = new java.util.concurrent.atomic.AtomicInteger();
+        when(r2dbc.findAll()).thenReturn(
+            reactor.core.publisher.Flux.just(entity, entity).doOnNext(value -> emitted.incrementAndGet()));
+        StepVerifier.create(adapter.findAll(), 0)
+            .then(() -> assertEquals(0, emitted.get()))
+            .thenRequest(1)
+            .expectNextCount(1)
+            .then(() -> assertEquals(1, emitted.get()))
+            .thenRequest(1)
+            .expectNextCount(1)
+            .verifyComplete();
+        assertLog(Level.INFO, "resultCount=2");
     }
 
     private void assertLog(Level level, String text) {
-        assertTrue(appender.events.stream().anyMatch(event -> event.getLevel() == level
-                && event.getMessage().getFormattedMessage().contains(text)), messages());
+        assertTrue(
+            appender.events.stream()
+                .anyMatch(
+                    event -> event.getLevel() == level && event.getMessage().getFormattedMessage().contains(text)),
+            messages());
     }
 
     private String messages() {
@@ -240,7 +273,9 @@ class R2dbcUserAdapterTest {
         return User.register(UUID.randomUUID(), new Email("private@example.com"), "Private User");
     }
 
-    private enum ReadOperation { BY_ID, BY_EMAIL, ALL, BY_STATUS, DUE, EXISTS_ID, EXISTS_EMAIL }
+    private enum ReadOperation {
+        BY_ID, BY_EMAIL, ALL, BY_STATUS, DUE, EXISTS_ID, EXISTS_EMAIL
+    }
 
     private static final class CapturingAppender extends AbstractAppender {
         private final List<LogEvent> events = new CopyOnWriteArrayList<>();

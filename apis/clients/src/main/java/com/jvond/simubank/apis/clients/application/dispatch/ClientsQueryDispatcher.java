@@ -13,17 +13,19 @@ import java.util.Map;
 @Component
 public final class ClientsQueryDispatcher {
     private final Map<Class<?>, QueryHandler<?>> handlers;
+
     public ClientsQueryDispatcher(GetClientHandler handler0) {
         handlers = Map.ofEntries(Map.entry(GetClientQuery.class, handler0));
     }
+
     @SuppressWarnings("unchecked")
     public <T> Mono<T> handle(Query<T> message) {
         return Mono.defer(() -> {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new QueryExecutionException("No registered query handler."));
             }
-            return OperationTelemetry.measure("clients",
-                    message.getClass().getSimpleName(), () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
+            return OperationTelemetry.measure("clients", message.getClass().getSimpleName(),
+                () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

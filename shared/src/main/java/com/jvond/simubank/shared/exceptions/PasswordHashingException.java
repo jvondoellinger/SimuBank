@@ -6,5 +6,8 @@ package com.jvond.simubank.shared.exceptions;
  */
 public final class PasswordHashingException extends RuntimeException {
     private static final long serialVersionUID = 1L;
-    public PasswordHashingException() { super("Could not process the password hash."); }
+
+    public PasswordHashingException() {
+        super("Could not process the password hash.");
+    }
 }

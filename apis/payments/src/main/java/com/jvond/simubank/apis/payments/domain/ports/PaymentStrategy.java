@@ -12,11 +12,11 @@ public interface PaymentStrategy {
     Mono<ProviderResult> start(PaymentIntent intent);
 
     record ProviderResult(
-            Payment.Status status,
-            String intentId,
-            String sessionId,
-            String actionUrl,
-            String errorCode) {
+        Payment.Status status,
+        String intentId,
+        String sessionId,
+        String actionUrl,
+        String errorCode) {
         @Override
         public String toString() {
             return "ProviderResult[status=" + status + "]";

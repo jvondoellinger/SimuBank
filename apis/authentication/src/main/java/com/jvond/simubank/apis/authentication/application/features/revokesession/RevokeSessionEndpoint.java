@@ -13,12 +13,21 @@ import reactor.core.publisher.Mono;
 public final class RevokeSessionEndpoint {
     private final AuthenticationCommandDispatcher commands;
     private final AuthenticationHttp http;
+
     public RevokeSessionEndpoint(AuthenticationCommandDispatcher commands, AuthenticationHttp http) {
         this.commands = commands;
         this.http = http;
     }
+
     @DeleteMapping("/api/authentication/sessions/{id}")
-    public Mono<ResponseEntity<Void>> execute(@PathVariable java.util.UUID id, @AuthenticationPrincipal AuthenticationToken token, ServerWebExchange exchange) {
-        return commands.handle(new RevokeSessionCommand(token, id)).map(current -> { if (current) http.clear(exchange); return ResponseEntity.noContent().<Void>build(); });
+    public Mono<ResponseEntity<Void>> execute(
+        @PathVariable java.util.UUID id,
+        @AuthenticationPrincipal AuthenticationToken token,
+        ServerWebExchange exchange) {
+        return commands.handle(new RevokeSessionCommand(token, id)).map(current -> {
+            if (current)
+                http.clear(exchange);
+            return ResponseEntity.noContent().<Void>build();
+        });
     }
 }

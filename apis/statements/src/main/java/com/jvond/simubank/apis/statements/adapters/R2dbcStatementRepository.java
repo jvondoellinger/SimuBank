@@ -19,11 +19,13 @@ final class R2dbcStatementRepository implements StatementRepository {
 
     @Override
     public Mono<Void> project(StatementEntry entry) {
-        return data.project(entry.userId(), entry.referenceId(), entry.category().name(), entry.method().name(), ActualPaymentMethod.codeOf(entry.actualMethod()),
-                        entry.direction().name(), entry.amount(), entry.refundedAmount(), entry.status().name(), entry.description(),
-                        entry.version(), entry.createdAt(), entry.updatedAt())
-                .then(data.appendHistory(entry.userId(), entry.referenceId(), entry.category().name(), entry.version(),
-                        entry.status().name(), entry.refundedAmount(), entry.updatedAt()));
+        return data
+            .project(entry.userId(), entry.referenceId(), entry.category().name(), entry.method().name(),
+                ActualPaymentMethod.codeOf(entry.actualMethod()), entry.direction().name(), entry.amount(),
+                entry.refundedAmount(), entry.status().name(), entry.description(), entry.version(),
+                entry.createdAt(), entry.updatedAt())
+            .then(data.appendHistory(entry.userId(), entry.referenceId(), entry.category().name(), entry.version(),
+                entry.status().name(), entry.refundedAmount(), entry.updatedAt()));
     }
 
     @Override

@@ -10,8 +10,13 @@ import org.springframework.stereotype.Component;
 @Component
 public final class GetPaymentHandler implements QueryHandler<Payment> {
     private final PaymentService service;
-    public GetPaymentHandler(PaymentService service) { this.service = service; }
-    @Override public Mono<Payment> handle(Query<Payment> input) {
+
+    public GetPaymentHandler(PaymentService service) {
+        this.service = service;
+    }
+
+    @Override
+    public Mono<Payment> handle(Query<Payment> input) {
         GetPaymentQuery operation = (GetPaymentQuery) input;
         return service.get(operation.userId(), operation.id());
     }

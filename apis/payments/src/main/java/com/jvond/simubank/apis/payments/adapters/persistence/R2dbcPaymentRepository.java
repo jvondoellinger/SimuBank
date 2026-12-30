@@ -23,9 +23,10 @@ final class R2dbcPaymentRepository implements PaymentRepository {
 
     @Override
     public Mono<Boolean> insert(Payment payment) {
-        return data.create(payment.id(), payment.userId(), payment.method().name(), payment.direction().name(),
-                        payment.amount(), payment.description(), payment.status().name(), payment.createdAt())
-                .map(count -> count == 1);
+        return data
+            .create(payment.id(), payment.userId(), payment.method().name(), payment.direction().name(),
+                payment.amount(), payment.description(), payment.status().name(), payment.createdAt())
+            .map(count -> count == 1);
     }
 
     @Override
@@ -45,12 +46,11 @@ final class R2dbcPaymentRepository implements PaymentRepository {
 
     @Override
     public Mono<Boolean> selectCardOutcome(UUID userId, boolean randomized) {
-        return cards.initialize(userId).then(cards.lock(userId))
-                .flatMap(card -> {
-                    Boolean next = card.nextSuccess();
-                    boolean selected = next == null ? randomized : next;
-                    return cards.setNext(userId, next == null ? !selected : null).thenReturn(selected);
-                });
+        return cards.initialize(userId).then(cards.lock(userId)).flatMap(card -> {
+            Boolean next = card.nextSuccess();
+            boolean selected = next == null ? randomized : next;
+            return cards.setNext(userId, next == null ? !selected : null).thenReturn(selected);
+        });
     }
 
     @Override
@@ -62,16 +62,23 @@ final class R2dbcPaymentRepository implements PaymentRepository {
     public Mono<Claim> claim(Duration lease) {
         UUID token = UUID.randomUUID();
         return data.claim(token, Instant.now().plus(lease))
-                .map(row -> new Claim(row.toDomain(), token, row.attempts()));
+            .map(row -> new Claim(row.toDomain(), token, row.attempts()));
     }
 
     @Override
-    public Mono<Payment> update(Payment payment, Payment.Status status, ActualPaymentMethod actualMethod, String intent,
-            String session, String action, long refunded) {
-        return data.changeStatus(payment.id(), payment.version(), status.name(), ActualPaymentMethod.codeOf(actualMethod), intent, session,
-                        action, refunded)
-                .map(PaymentRow::toDomain)
-                .switchIfEmpty(Mono.error(new IllegalStateException("PAYMENT_VERSION_CONFLICT")));
+    public Mono<Payment> update(
+        Payment payment,
+        Payment.Status status,
+        ActualPaymentMethod actualMethod,
+        String intent,
+        String session,
+        String action,
+        long refunded) {
+        return data
+            .changeStatus(payment.id(), payment.version(), status.name(), ActualPaymentMethod.codeOf(actualMethod),
+                intent, session, action, refunded)
+            .map(PaymentRow::toDomain)
+            .switchIfEmpty(Mono.error(new IllegalStateException("PAYMENT_VERSION_CONFLICT")));
     }
 
     @Override

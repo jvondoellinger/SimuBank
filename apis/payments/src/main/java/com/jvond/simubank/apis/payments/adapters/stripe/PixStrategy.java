@@ -12,9 +12,7 @@ final class PixStrategy implements PaymentStrategy {
     private final StripeCheckout checkout;
     private final boolean allowed;
 
-    PixStrategy(
-            StripeCheckout checkout,
-            @Value("${banking.payments.methods.pix:true}") boolean allowed) {
+    PixStrategy(StripeCheckout checkout, @Value("${banking.payments.methods.pix:true}") boolean allowed) {
         this.checkout = checkout;
         this.allowed = allowed;
     }

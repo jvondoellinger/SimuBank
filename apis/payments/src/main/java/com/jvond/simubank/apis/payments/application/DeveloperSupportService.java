@@ -9,13 +9,17 @@ import java.net.URI;
 public final class DeveloperSupportService {
     private final URI link;
 
-    DeveloperSupportService(@Value("${banking.support.enabled:false}") boolean enabled,
-                            @Value("${banking.support.payment-link:}") String configured) {
+    DeveloperSupportService(
+        @Value("${banking.support.enabled:false}") boolean enabled,
+        @Value("${banking.support.payment-link:}") String configured) {
         this.link = enabled ? URI.create(configured) : null;
         if (link != null && (!"https".equals(link.getScheme()) || !"buy.stripe.com".equals(link.getHost())
-                || link.getUserInfo() != null || link.getPath().startsWith("/test_"))) {
+            || link.getUserInfo() != null || link.getPath().startsWith("/test_"))) {
             throw new IllegalArgumentException("INVALID_DEVELOPER_PAYMENT_LINK");
         }
     }
-    public Mono<URI> link() { return Mono.justOrEmpty(link); }
+
+    public Mono<URI> link() {
+        return Mono.justOrEmpty(link);
+    }
 }

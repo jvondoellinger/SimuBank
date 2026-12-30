@@ -9,8 +9,13 @@ import org.springframework.stereotype.Component;
 @Component
 public final class CancelScheduleHandler implements CommandHandler<Void> {
     private final ScheduledPaymentService service;
-    public CancelScheduleHandler(ScheduledPaymentService service) { this.service = service; }
-    @Override public Mono<Void> handle(Command<Void> input) {
+
+    public CancelScheduleHandler(ScheduledPaymentService service) {
+        this.service = service;
+    }
+
+    @Override
+    public Mono<Void> handle(Command<Void> input) {
         CancelScheduleCommand operation = (CancelScheduleCommand) input;
         return service.cancel(operation.userId(), operation.id());
     }

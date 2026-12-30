@@ -33,8 +33,14 @@ interface ChangeDataRepository extends R2dbcRepository<ChangeRow, UUID> {
             ON CONFLICT(client_id) DO UPDATE SET request_id=EXCLUDED.request_id,contact_version=EXCLUDED.contact_version,
             proposed=EXCLUDED.proposed,created_at=EXCLUDED.created_at,expires_at=EXCLUDED.expires_at,attempts=0
             """)
-    Mono<Void> replace(UUID request, UUID client, UUID user, long version, String proposed, Instant created,
-            Instant expires);
+    Mono<Void> replace(
+        UUID request,
+        UUID client,
+        UUID user,
+        long version,
+        String proposed,
+        Instant created,
+        Instant expires);
 
     @Query("""
             SELECT *,proposed::text AS proposal FROM simubank.client_changes WHERE request_id=:request

@@ -27,9 +27,12 @@ public class SendPulseConfiguration {
         sender.setDefaultEncoding(StandardCharsets.UTF_8.name());
         var properties = sender.getJavaMailProperties();
         properties.setProperty("mail.smtp.auth", "true");
-        properties.setProperty("mail.smtp.starttls.enable", String.valueOf(settings.security() == SendPulseProperties.Security.STARTTLS));
-        properties.setProperty("mail.smtp.starttls.required", String.valueOf(settings.security() == SendPulseProperties.Security.STARTTLS));
-        properties.setProperty("mail.smtp.ssl.enable", String.valueOf(settings.security() == SendPulseProperties.Security.TLS));
+        properties.setProperty("mail.smtp.starttls.enable",
+            String.valueOf(settings.security() == SendPulseProperties.Security.STARTTLS));
+        properties.setProperty("mail.smtp.starttls.required",
+            String.valueOf(settings.security() == SendPulseProperties.Security.STARTTLS));
+        properties.setProperty("mail.smtp.ssl.enable",
+            String.valueOf(settings.security() == SendPulseProperties.Security.TLS));
         properties.setProperty("mail.smtp.ssl.checkserveridentity", "true");
         properties.setProperty("mail.smtp.ssl.protocols", "TLSv1.2 TLSv1.3");
         String timeout = String.valueOf(settings.socketTimeout().toMillis());

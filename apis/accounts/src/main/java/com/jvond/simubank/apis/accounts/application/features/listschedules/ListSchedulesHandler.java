@@ -11,8 +11,13 @@ import org.springframework.stereotype.Component;
 @Component
 public final class ListSchedulesHandler implements QueryHandler<List<ScheduledPayment>> {
     private final ScheduledPaymentService service;
-    public ListSchedulesHandler(ScheduledPaymentService service) { this.service = service; }
-    @Override public Mono<List<ScheduledPayment>> handle(Query<List<ScheduledPayment>> input) {
+
+    public ListSchedulesHandler(ScheduledPaymentService service) {
+        this.service = service;
+    }
+
+    @Override
+    public Mono<List<ScheduledPayment>> handle(Query<List<ScheduledPayment>> input) {
         ListSchedulesQuery operation = (ListSchedulesQuery) input;
         return service.list(operation.userId(), operation.page(), operation.size());
     }

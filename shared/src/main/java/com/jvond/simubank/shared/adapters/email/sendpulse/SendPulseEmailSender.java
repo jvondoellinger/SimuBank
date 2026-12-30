@@ -31,8 +31,10 @@ public final class SendPulseEmailSender implements EmailSender {
     private final JavaMailSender sender;
     private final Scheduler scheduler;
 
-    public SendPulseEmailSender(SendPulseProperties settings, @Qualifier("sendPulseMailSender") JavaMailSender sender,
-                                @Qualifier("sendPulseMailScheduler") Scheduler scheduler) {
+    public SendPulseEmailSender(
+        SendPulseProperties settings,
+        @Qualifier("sendPulseMailSender") JavaMailSender sender,
+        @Qualifier("sendPulseMailScheduler") Scheduler scheduler) {
         this.settings = settings;
         this.sender = sender;
         this.scheduler = scheduler;
@@ -60,18 +62,24 @@ public final class SendPulseEmailSender implements EmailSender {
                     smtpErrorType.set(error.getClass().getName());
                     throw new EmailDeliveryException(null);
                 }
-            }).subscribeOn(scheduler).timeout(settings.deliveryTimeout())
-                    .doOnSuccess(ignored -> LOG.info("Email delivery provider=SendPulse operationId={} outcome=accepted", operationId))
-                    .onErrorMap(error -> {
-                        LOG.error("Email delivery provider=SendPulse operationId={} outcome=failed errorType={}",
-                                operationId, smtpErrorType.get() == null ? error.getClass().getName() : smtpErrorType.get());
-                        return new EmailDeliveryException(null);
-                    })
-                    .doFinally(signal -> {
-                        if (signal == SignalType.CANCEL) {
-                            LOG.warn("Email delivery provider=SendPulse operationId={} outcome=cancelled detail=SMTP_may_still_accept_message", operationId);
-                        }
-                    });
+            })
+                .subscribeOn(scheduler)
+                .timeout(settings.deliveryTimeout())
+                .doOnSuccess(ignored -> LOG
+                    .info("Email delivery provider=SendPulse operationId={} outcome=accepted", operationId))
+                .onErrorMap(error -> {
+                    LOG.error("Email delivery provider=SendPulse operationId={} outcome=failed errorType={}",
+                        operationId,
+                        smtpErrorType.get() == null ? error.getClass().getName() : smtpErrorType.get());
+                    return new EmailDeliveryException(null);
+                })
+                .doFinally(signal -> {
+                    if (signal == SignalType.CANCEL) {
+                        LOG.warn(
+                            "Email delivery provider=SendPulse operationId={} outcome=cancelled detail=SMTP_may_still_accept_message",
+                            operationId);
+                    }
+                });
         }));
     }
 }

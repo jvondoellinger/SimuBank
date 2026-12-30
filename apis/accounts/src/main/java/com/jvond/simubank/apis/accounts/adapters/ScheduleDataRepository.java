@@ -17,8 +17,15 @@ interface ScheduleDataRepository extends R2dbcRepository<ScheduleRow, UUID> {
             INSERT INTO simubank.scheduled_payments(id,user_id,method,destination_account,amount,description,due_at,status)
             VALUES(:id,:user,:method,:destination,:amount,:description,:due,:status) ON CONFLICT(id) DO NOTHING
             """)
-    Mono<Integer> schedule(UUID id, UUID user, String method, UUID destination, long amount,
-            String description, Instant due, String status);
+    Mono<Integer> schedule(
+        UUID id,
+        UUID user,
+        String method,
+        UUID destination,
+        long amount,
+        String description,
+        Instant due,
+        String status);
 
     @Query("""
             SELECT * FROM simubank.scheduled_payments WHERE user_id=:user ORDER BY created_at DESC,id

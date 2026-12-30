@@ -25,14 +25,13 @@ class StripePaymentProviderTest {
     @CsvSource({"succeeded,REFUNDED", "pending,REFUND_PENDING", "failed,REVIEW_REQUIRED"})
     void refundsOnlyTheRemainingAmountWithASeparateIdempotencyKey(String status, Status expected) {
         var id = UUID.randomUUID();
-        var payment = new Payment(
-                id, UUID.randomUUID(), Payment.Method.CARD, Payment.Direction.PURCHASE,
-                800, "Example", Status.REFUND_PENDING, true, ActualPaymentMethod.of(PaymentMethod.CREDIT_CARD), "pi_test",
-                null, null, 100, 2, Instant.now(), Instant.now());
+        var payment = new Payment(id, UUID.randomUUID(), Payment.Method.CARD, Payment.Direction.PURCHASE, 800,
+            "Example", Status.REFUND_PENDING, true, ActualPaymentMethod.of(PaymentMethod.CREDIT_CARD), "pi_test",
+            null, null, 100, 2, Instant.now(), Instant.now());
         var result = mapper.createObjectNode().put("status", status);
-        when(gateway.post(eq("/refunds"), eq("refund-" + id), argThat(form ->
-                "700".equals(form.getFirst("amount")) && "pi_test".equals(form.getFirst("payment_intent")))))
-                .thenReturn(Mono.just(result));
+        when(gateway.post(eq("/refunds"), eq("refund-" + id), argThat(
+            form -> "700".equals(form.getFirst("amount")) && "pi_test".equals(form.getFirst("payment_intent")))))
+            .thenReturn(Mono.just(result));
 
         var refund = provider.refund(payment).block();
         assertEquals(expected, refund.status());
@@ -55,11 +54,10 @@ class StripePaymentProviderTest {
     void cleanupOnlyExpiresOpenSessionsAndSkipsSettledIntents() {
         var event = UUID.randomUUID();
         when(gateway.configured()).thenReturn(true);
-        when(gateway.get(any())).thenReturn(
-                Mono.just(mapper.readTree("{\"status\":\"open\"}")),
-                Mono.just(mapper.readTree("{\"status\":\"succeeded\"}")));
+        when(gateway.get(any())).thenReturn(Mono.just(mapper.readTree("{\"status\":\"open\"}")),
+            Mono.just(mapper.readTree("{\"status\":\"succeeded\"}")));
         when(gateway.post(eq("/checkout/sessions/cs_test_1/expire"), eq("erase-" + event), any()))
-                .thenReturn(Mono.just(mapper.readTree("{\"livemode\":false}")));
+            .thenReturn(Mono.just(mapper.readTree("{\"livemode\":false}")));
 
         provider.closeUnfinished(null, "cs_test_1", event).block();
         provider.closeUnfinished("pi_test", null, event).block();

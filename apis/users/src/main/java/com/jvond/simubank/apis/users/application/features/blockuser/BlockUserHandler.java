@@ -10,12 +10,19 @@ import reactor.core.publisher.Mono;
 @Component
 public final class BlockUserHandler implements CommandHandler<User> {
     private final UserRepository users;
-    public BlockUserHandler(UserRepository users) { this.users = users; }
+
+    public BlockUserHandler(UserRepository users) {
+        this.users = users;
+    }
+
     @Override
     public Mono<User> handle(Command<User> input) {
         return Mono.defer(() -> {
             BlockUserCommand command = (BlockUserCommand) input;
-            return users.findById(command.userId()).flatMap(user -> { user.block(); return users.save(user); });
+            return users.findById(command.userId()).flatMap(user -> {
+                user.block();
+                return users.save(user);
+            });
         });
     }
 }

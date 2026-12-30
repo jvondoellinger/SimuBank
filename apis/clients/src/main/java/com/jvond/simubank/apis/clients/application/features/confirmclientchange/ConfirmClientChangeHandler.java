@@ -9,8 +9,13 @@ import org.springframework.stereotype.Component;
 @Component
 public final class ConfirmClientChangeHandler implements CommandHandler<Void> {
     private final ClientChangeService service;
-    public ConfirmClientChangeHandler(ClientChangeService service) { this.service = service; }
-    @Override public Mono<Void> handle(Command<Void> input) {
+
+    public ConfirmClientChangeHandler(ClientChangeService service) {
+        this.service = service;
+    }
+
+    @Override
+    public Mono<Void> handle(Command<Void> input) {
         ConfirmClientChangeCommand operation = (ConfirmClientChangeCommand) input;
         return service.confirm(operation.userId(), operation.requestId(), operation.code());
     }

@@ -6,7 +6,8 @@ import com.jvond.simubank.apis.users.domain.valueobjects.Email;
 import java.time.temporal.ChronoUnit;
 
 public final class PasswordRecoveryR2dbcMapper {
-    private PasswordRecoveryR2dbcMapper() { }
+    private PasswordRecoveryR2dbcMapper() {
+    }
 
     public static PasswordRecoveryR2dbcEntity toEntity(PasswordRecovery recovery) {
         var state = recovery.snapshot();
@@ -27,7 +28,7 @@ public final class PasswordRecoveryR2dbcMapper {
 
     public static PasswordRecovery toDomain(PasswordRecoveryR2dbcEntity entity) {
         return PasswordRecovery.restore(new PasswordRecoveryState(entity.userId, new Email(entity.email),
-                entity.userVersion, entity.digest, entity.windowStartedAt, entity.requests, entity.failedAttempts,
-                entity.requestedAt, entity.expiresAt, entity.consumedAt, entity.version));
+            entity.userVersion, entity.digest, entity.windowStartedAt, entity.requests, entity.failedAttempts,
+            entity.requestedAt, entity.expiresAt, entity.consumedAt, entity.version));
     }
 }

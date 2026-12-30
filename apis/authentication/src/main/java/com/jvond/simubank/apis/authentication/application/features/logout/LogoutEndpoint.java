@@ -13,12 +13,19 @@ import reactor.core.publisher.Mono;
 public final class LogoutEndpoint {
     private final AuthenticationCommandDispatcher commands;
     private final AuthenticationHttp http;
+
     public LogoutEndpoint(AuthenticationCommandDispatcher commands, AuthenticationHttp http) {
         this.commands = commands;
         this.http = http;
     }
+
     @PostMapping("/api/authentication/logout")
-    public Mono<ResponseEntity<Void>> execute(@AuthenticationPrincipal AuthenticationToken token, ServerWebExchange exchange) {
-        return commands.handle(new LogoutCommand(token)).then(Mono.fromSupplier(() -> { http.clear(exchange); return ResponseEntity.noContent().<Void>build(); }));
+    public Mono<ResponseEntity<Void>> execute(
+        @AuthenticationPrincipal AuthenticationToken token,
+        ServerWebExchange exchange) {
+        return commands.handle(new LogoutCommand(token)).then(Mono.fromSupplier(() -> {
+            http.clear(exchange);
+            return ResponseEntity.noContent().<Void>build();
+        }));
     }
 }

@@ -10,9 +10,15 @@ import com.jvond.simubank.apis.users.domain.exceptions.InvalidUserDataException;
  */
 public record PasswordHash(String value) {
     public PasswordHash {
-        if (value == null || value.isBlank() || value.length() > 512 || value.chars().anyMatch(c -> c < 33 || c > 126)) {
-            throw new InvalidUserDataException("An encoded password hash of at most 512 printable ASCII characters is required.");
+        if (value == null || value.isBlank() || value.length() > 512
+            || value.chars().anyMatch(c -> c < 33 || c > 126)) {
+            throw new InvalidUserDataException(
+                "An encoded password hash of at most 512 printable ASCII characters is required.");
         }
     }
-    @Override public String toString() { return "PasswordHash[redacted]"; }
+
+    @Override
+    public String toString() {
+        return "PasswordHash[redacted]";
+    }
 }

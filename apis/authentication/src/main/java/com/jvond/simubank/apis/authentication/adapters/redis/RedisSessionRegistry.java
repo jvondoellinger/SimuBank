@@ -33,12 +33,12 @@ public final class RedisSessionRegistry implements SessionRegistry {
 
     public Mono<Session> open(Session candidate) {
         return execute(candidate.userId(), "open", Map.of("session", candidate, "limit", properties.maxActive()))
-                .map(result -> json.treeToValue(result.get("session"), Session.class));
+            .map(result -> json.treeToValue(result.get("session"), Session.class));
     }
 
     public Mono<Session> rotate(AuthenticationToken previous, Session replacement) {
         return execute(previous.userId(), "rotate", Map.of("token", claims(previous), "session", replacement))
-                .map(result -> json.treeToValue(result.get("session"), Session.class));
+            .map(result -> json.treeToValue(result.get("session"), Session.class));
     }
 
     public Mono<Void> validate(AuthenticationToken token) {
@@ -49,7 +49,9 @@ public final class RedisSessionRegistry implements SessionRegistry {
         return execute(userId, "revoke", Map.of("sessionId", sessionId.toString())).then();
     }
 
-    public Mono<Void> erase(UUID userId) { return execute(userId,"erase",Map.of()).then(); }
+    public Mono<Void> erase(UUID userId) {
+        return execute(userId, "erase", Map.of()).then();
+    }
 
     public Mono<List<Session>> list(UUID userId) {
         return execute(userId, "list", Map.of()).map(result -> {
@@ -60,21 +62,26 @@ public final class RedisSessionRegistry implements SessionRegistry {
     }
 
     private Map<String, Object> claims(AuthenticationToken token) {
-        return Map.of("sessionId", token.sessionId(), "tokenId", token.tokenId(),
-                "sessionNumber", token.sessionNumber(), "accountVersion", token.accountVersion(), "kind", token.kind().name());
+        return Map.of("sessionId", token.sessionId(), "tokenId", token.tokenId(), "sessionNumber",
+            token.sessionNumber(), "accountVersion", token.accountVersion(), "kind", token.kind().name());
     }
 
     private Mono<JsonNode> execute(UUID userId, String operation, Map<String, ?> arguments) {
         return OperationTelemetry.measure("redis", operation, () -> Mono.defer(() -> {
             String prefix = "simubank:auth:{" + userId + "}:";
-            return redis.execute(script, List.of(prefix + "sessions", prefix + "blacklist"),
-                            List.of(operation, Long.toString(Instant.now().getEpochSecond()), json.writeValueAsString(arguments)))
-                    .single().map(json::readTree).flatMap(result -> {
-                        String status = result.get("status").asText();
-                        if ("OK".equals(status)) return Mono.just(result);
-                        return Mono.error(new AuthenticationException(AuthenticationException.Reason.valueOf(status)));
-                    });
-        }).onErrorMap(error -> !(error instanceof AuthenticationException),
+            return redis
+                .execute(script, List.of(prefix + "sessions", prefix + "blacklist"), List.of(operation,
+                    Long.toString(Instant.now().getEpochSecond()), json.writeValueAsString(arguments)))
+                .single()
+                .map(json::readTree)
+                .flatMap(result -> {
+                    String status = result.get("status").asText();
+                    if ("OK".equals(status))
+                        return Mono.just(result);
+                    return Mono.error(new AuthenticationException(AuthenticationException.Reason.valueOf(status)));
+                });
+        })
+            .onErrorMap(error -> !(error instanceof AuthenticationException),
                 error -> new AuthenticationException(AUTHENTICATION_UNAVAILABLE)));
     }
 }

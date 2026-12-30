@@ -31,9 +31,9 @@ class EmailTest {
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {" ", "user", "user@", "@example.com", "user@example",
-            "user name@example.com", "user@@example.com", "user@.example.com",
-            "user@example..com", ".user@example.com", "user..name@example.com", "user@-example.com"})
+    @ValueSource(strings = {" ", "user", "user@", "@example.com", "user@example", "user name@example.com",
+            "user@@example.com", "user@.example.com", "user@example..com", ".user@example.com",
+            "user..name@example.com", "user@-example.com"})
     void invalidEmailAddressesAreRejected(String value) {
         assertThrows(InvalidUserDataException.class, () -> new Email(value));
     }

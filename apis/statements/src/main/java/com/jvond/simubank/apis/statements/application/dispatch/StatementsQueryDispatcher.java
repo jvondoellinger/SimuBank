@@ -15,19 +15,20 @@ import java.util.Map;
 @Component
 public final class StatementsQueryDispatcher {
     private final Map<Class<?>, QueryHandler<?>> handlers;
-    public StatementsQueryDispatcher(ListStatementsHandler handler0,
-            GetStatementHistoryHandler handler1) {
+
+    public StatementsQueryDispatcher(ListStatementsHandler handler0, GetStatementHistoryHandler handler1) {
         handlers = Map.ofEntries(Map.entry(ListStatementsQuery.class, handler0),
-                Map.entry(GetStatementHistoryQuery.class, handler1));
+            Map.entry(GetStatementHistoryQuery.class, handler1));
     }
+
     @SuppressWarnings("unchecked")
     public <T> Mono<T> handle(Query<T> message) {
         return Mono.defer(() -> {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new QueryExecutionException("No registered query handler."));
             }
-            return OperationTelemetry.measure("statements",
-                    message.getClass().getSimpleName(), () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
+            return OperationTelemetry.measure("statements", message.getClass().getSimpleName(),
+                () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

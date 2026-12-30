@@ -15,7 +15,10 @@ final class R2dbcAccountRepository implements AccountRepository {
     private final TransferDataRepository transfers;
     private final R2dbcEntityTemplate template;
 
-    R2dbcAccountRepository(AccountDataRepository data, TransferDataRepository transfers, R2dbcEntityTemplate template) {
+    R2dbcAccountRepository(
+        AccountDataRepository data,
+        TransferDataRepository transfers,
+        R2dbcEntityTemplate template) {
         this.template = template;
         this.data = data;
         this.transfers = transfers;
@@ -47,14 +50,19 @@ final class R2dbcAccountRepository implements AccountRepository {
     }
 
     @Override
-    public Mono<Void> writeEntry(BankAccount before, BankAccount after, UUID reference, Operation operation, long amount) {
-        return data.updateBalance(after.id(), after.balance(), after.reserved())
-                .flatMap(count -> {
-                    if (count != 1) return Mono.error(new IllegalStateException("ACCOUNT_NOT_FOUND"));
-                    return data.appendEntry(after.id(), reference, operation.name(), amount,
-                            Math.subtractExact(after.balance(), before.balance()),
-                            Math.subtractExact(after.reserved(), before.reserved()));
-                });
+    public Mono<Void> writeEntry(
+        BankAccount before,
+        BankAccount after,
+        UUID reference,
+        Operation operation,
+        long amount) {
+        return data.updateBalance(after.id(), after.balance(), after.reserved()).flatMap(count -> {
+            if (count != 1)
+                return Mono.error(new IllegalStateException("ACCOUNT_NOT_FOUND"));
+            return data.appendEntry(after.id(), reference, operation.name(), amount,
+                Math.subtractExact(after.balance(), before.balance()),
+                Math.subtractExact(after.reserved(), before.reserved()));
+        });
     }
 
     @Override
@@ -64,12 +72,13 @@ final class R2dbcAccountRepository implements AccountRepository {
 
     @Override
     public Mono<Void> recordTransfer(Transfer transfer) {
-        return template.insert(new TransferRow(transfer.id(), transfer.sourceAccount(), transfer.destinationAccount(),
-                transfer.amount())).then();
+        return template.insert(new TransferRow(transfer.id(), transfer.sourceAccount(),
+            transfer.destinationAccount(), transfer.amount())).then();
     }
 
     @Override
     public Mono<Void> remove(UUID userId) {
-        return data.deleteByUserId(userId).then(transfers.deleteBySourceAccountIsNullAndDestinationAccountIsNull());
+        return data.deleteByUserId(userId)
+            .then(transfers.deleteBySourceAccountIsNullAndDestinationAccountIsNull());
     }
 }

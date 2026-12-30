@@ -9,14 +9,23 @@ import static com.jvond.simubank.apis.authentication.domain.exceptions.Authentic
 @Component
 public final class AuthenticationAdministrators {
     private final Set<UUID> ids;
-    public AuthenticationAdministrators(@Value("${authentication.http.administrator-ids:}") String administratorIds) {
+
+    public AuthenticationAdministrators(
+        @Value("${authentication.http.administrator-ids:}") String administratorIds) {
         Set<UUID> parsed = new HashSet<>();
-        for (String id : administratorIds.split(",")) if (!id.isBlank()) parsed.add(UUID.fromString(id.strip()));
+        for (String id : administratorIds.split(","))
+            if (!id.isBlank())
+                parsed.add(UUID.fromString(id.strip()));
         ids = Set.copyOf(parsed);
     }
-    public boolean contains(UUID userId) { return ids.contains(userId); }
+
+    public boolean contains(UUID userId) {
+        return ids.contains(userId);
+    }
+
     public AuthenticationToken require(AuthenticationToken token) {
-        if (!contains(token.userId())) throw new AuthenticationException(ACCESS_DENIED);
+        if (!contains(token.userId()))
+            throw new AuthenticationException(ACCESS_DENIED);
         return token;
     }
 }

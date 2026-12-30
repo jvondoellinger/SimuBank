@@ -11,5 +11,8 @@ record AccountRow(@Id UUID id, UUID userId, long balance, long reserved) {
         return new BankAccount(id, userId, balance, reserved);
     }
 
-    @Override public String toString() { return "AccountRow[redacted]"; }
+    @Override
+    public String toString() {
+        return "AccountRow[redacted]";
+    }
 }

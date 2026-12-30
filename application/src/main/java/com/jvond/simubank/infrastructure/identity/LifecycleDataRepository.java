@@ -14,9 +14,9 @@ final class LifecycleDataRepository {
 
     Mono<Void> lock(long key) {
         return database.sql("SELECT pg_advisory_xact_lock(:key)")
-                .bind("key", key)
-                .map((row, metadata) -> true)
-                .one()
-                .then();
+            .bind("key", key)
+            .map((row, metadata) -> true)
+            .one()
+            .then();
     }
 }

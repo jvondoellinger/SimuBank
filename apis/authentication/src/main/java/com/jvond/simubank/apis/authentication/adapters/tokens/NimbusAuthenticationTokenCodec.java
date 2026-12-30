@@ -29,21 +29,28 @@ public final class NimbusAuthenticationTokenCodec implements AuthenticationToken
         this.clock = clock;
     }
 
-    @Override public String encode(AuthenticationToken token) {
+    @Override
+    public String encode(AuthenticationToken token) {
         Keys keys = keys();
         try {
-            JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                    .issuer(properties.issuer()).audience(properties.audience()).subject(token.userId().toString())
-                    .jwtID(token.tokenId().toString()).issueTime(Date.from(token.issuedAt()))
-                    .expirationTime(Date.from(token.expiresAt()))
-                    .claim("sid", token.sessionId().toString()).claim("session_number", token.sessionNumber())
-                    .claim("kind", token.kind().name()).claim("account_version", token.accountVersion())
-                    .claim("session_exp", token.sessionExpiresAt().getEpochSecond()).build();
-            SignedJWT signed = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.HS256)
-                    .type(JOSEObjectType.JWT).build(), claims);
+            JWTClaimsSet claims = new JWTClaimsSet.Builder().issuer(properties.issuer())
+                .audience(properties.audience())
+                .subject(token.userId().toString())
+                .jwtID(token.tokenId().toString())
+                .issueTime(Date.from(token.issuedAt()))
+                .expirationTime(Date.from(token.expiresAt()))
+                .claim("sid", token.sessionId().toString())
+                .claim("session_number", token.sessionNumber())
+                .claim("kind", token.kind().name())
+                .claim("account_version", token.accountVersion())
+                .claim("session_exp", token.sessionExpiresAt().getEpochSecond())
+                .build();
+            SignedJWT signed = new SignedJWT(
+                new JWSHeader.Builder(JWSAlgorithm.HS256).type(JOSEObjectType.JWT).build(), claims);
             signed.sign(new MACSigner(keys.signing()));
-            JWEObject encrypted = new JWEObject(new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A256GCM)
-                    .contentType("JWT").build(), new Payload(signed));
+            JWEObject encrypted = new JWEObject(
+                new JWEHeader.Builder(JWEAlgorithm.DIR, EncryptionMethod.A256GCM).contentType("JWT").build(),
+                new Payload(signed));
             encrypted.encrypt(new DirectEncrypter(keys.encryption()));
             return encrypted.serialize();
         } catch (JOSEException error) {
@@ -51,7 +58,8 @@ public final class NimbusAuthenticationTokenCodec implements AuthenticationToken
         }
     }
 
-    @Override public AuthenticationToken decode(String encoded, TokenKind expectedKind) {
+    @Override
+    public AuthenticationToken decode(String encoded, TokenKind expectedKind) {
         if (encoded == null || encoded.isBlank() || encoded.length() > 8192) {
             throw new AuthenticationException(INVALID_TOKEN);
         }
@@ -59,29 +67,36 @@ public final class NimbusAuthenticationTokenCodec implements AuthenticationToken
         try {
             JWEObject encrypted = JWEObject.parse(encoded);
             JWEHeader header = encrypted.getHeader();
-            if (!JWEAlgorithm.DIR.equals(header.getAlgorithm()) || !EncryptionMethod.A256GCM.equals(header.getEncryptionMethod())
-                    || !"JWT".equals(header.getContentType()) || header.getCompressionAlgorithm() != null) {
+            if (!JWEAlgorithm.DIR.equals(header.getAlgorithm())
+                || !EncryptionMethod.A256GCM.equals(header.getEncryptionMethod())
+                || !"JWT".equals(header.getContentType()) || header.getCompressionAlgorithm() != null) {
                 throw new AuthenticationException(INVALID_TOKEN);
             }
             encrypted.decrypt(new DirectDecrypter(keys.encryption()));
             SignedJWT signed = encrypted.getPayload().toSignedJWT();
             if (signed == null || !JWSAlgorithm.HS256.equals(signed.getHeader().getAlgorithm())
-                    || !JOSEObjectType.JWT.equals(signed.getHeader().getType()) || !signed.verify(new MACVerifier(keys.signing()))) {
+                || !JOSEObjectType.JWT.equals(signed.getHeader().getType())
+                || !signed.verify(new MACVerifier(keys.signing()))) {
                 throw new AuthenticationException(INVALID_TOKEN);
             }
             JWTClaimsSet claims = signed.getJWTClaimsSet();
-            if (!properties.issuer().equals(claims.getIssuer()) || !List.of(properties.audience()).equals(claims.getAudience())
-                    || !expectedKind.name().equals(claims.getStringClaim("kind"))) {
+            if (!properties.issuer().equals(claims.getIssuer())
+                || !List.of(properties.audience()).equals(claims.getAudience())
+                || !expectedKind.name().equals(claims.getStringClaim("kind"))) {
                 throw new AuthenticationException(INVALID_TOKEN);
             }
             AuthenticationToken token = new AuthenticationToken(UUID.fromString(claims.getSubject()),
-                    UUID.fromString(claims.getStringClaim("sid")), claims.getLongClaim("session_number"),
-                    UUID.fromString(claims.getJWTID()), expectedKind, claims.getLongClaim("account_version"),
-                    claims.getIssueTime().toInstant(), claims.getExpirationTime().toInstant(),
-                    Instant.ofEpochSecond(claims.getLongClaim("session_exp")));
+                UUID.fromString(claims.getStringClaim("sid")), claims.getLongClaim("session_number"),
+                UUID.fromString(claims.getJWTID()), expectedKind, claims.getLongClaim("account_version"),
+                claims.getIssueTime().toInstant(), claims.getExpirationTime().toInstant(),
+                Instant.ofEpochSecond(claims.getLongClaim("session_exp")));
             Instant now = clock.instant();
-            if (token.issuedAt().isAfter(now)) { throw new AuthenticationException(INVALID_TOKEN); }
-            if (!now.isBefore(token.expiresAt())) { throw new AuthenticationException(EXPIRED_TOKEN); }
+            if (token.issuedAt().isAfter(now)) {
+                throw new AuthenticationException(INVALID_TOKEN);
+            }
+            if (!now.isBefore(token.expiresAt())) {
+                throw new AuthenticationException(EXPIRED_TOKEN);
+            }
             return token;
         } catch (ParseException | JOSEException | IllegalArgumentException | NullPointerException error) {
             throw new AuthenticationException(INVALID_TOKEN);
@@ -101,5 +116,6 @@ public final class NimbusAuthenticationTokenCodec implements AuthenticationToken
         }
     }
 
-    private record Keys(byte[] signing, byte[] encryption) { }
+    private record Keys(byte[] signing, byte[] encryption) {
+    }
 }

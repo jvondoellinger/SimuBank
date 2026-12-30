@@ -30,10 +30,11 @@ public final class StripePaymentProvider implements PaymentProvider {
         if (!gateway.configured() || intentId == null || !intentId.startsWith("pi_")) {
             return Mono.error(new IllegalStateException("STRIPE_INTENT_REQUIRED"));
         }
-        return gateway.get(builder -> builder.path("/payment_intents/{id}")
-                        .queryParam("expand[]", "latest_charge")
-                        .build(intentId))
-                .map(json -> actualMethod(json.path("latest_charge").path("payment_method_details")));
+        return gateway
+            .get(builder -> builder.path("/payment_intents/{id}")
+                .queryParam("expand[]", "latest_charge")
+                .build(intentId))
+            .map(json -> actualMethod(json.path("latest_charge").path("payment_method_details")));
     }
 
     private ActualPaymentMethod actualMethod(JsonNode details) {
@@ -62,31 +63,28 @@ public final class StripePaymentProvider implements PaymentProvider {
         }
         if (sessionId != null && sessionId.startsWith("cs_test_")) {
             return gateway.get(builder -> builder.path("/checkout/sessions/{id}").build(sessionId))
-                    .filter(session -> "open".equals(text(session, "status")))
-                    .flatMap(session -> close("/checkout/sessions/" + sessionId + "/expire",
-                            eventId, "STRIPE_CHECKOUT_EXPIRY_FAILED"));
+                .filter(session -> "open".equals(text(session, "status")))
+                .flatMap(session -> close("/checkout/sessions/" + sessionId + "/expire", eventId,
+                    "STRIPE_CHECKOUT_EXPIRY_FAILED"));
         }
         if (intentId != null && intentId.startsWith("pi_")) {
-            return gateway.get(builder -> builder.path("/payment_intents/{id}").build(intentId))
-                    .filter(intent -> {
-                        String status = text(intent, "status");
-                        return !"succeeded".equals(status) && !"canceled".equals(status);
-                    })
-                    .flatMap(intent -> close("/payment_intents/" + intentId + "/cancel",
-                            eventId, "STRIPE_INTENT_CANCELLATION_PENDING"));
+            return gateway.get(builder -> builder.path("/payment_intents/{id}").build(intentId)).filter(intent -> {
+                String status = text(intent, "status");
+                return !"succeeded".equals(status) && !"canceled".equals(status);
+            })
+                .flatMap(intent -> close("/payment_intents/" + intentId + "/cancel", eventId,
+                    "STRIPE_INTENT_CANCELLATION_PENDING"));
         }
         return Mono.empty();
     }
 
     private Mono<Void> close(String path, UUID eventId, String failure) {
-        return gateway.post(path, "erase-" + eventId, new LinkedMultiValueMap<>())
-                .doOnNext(result -> {
-                    if (result.has("error")) {
-                        throw new IllegalStateException(failure);
-                    }
-                    requireSandbox(result);
-                })
-                .then();
+        return gateway.post(path, "erase-" + eventId, new LinkedMultiValueMap<>()).doOnNext(result -> {
+            if (result.has("error")) {
+                throw new IllegalStateException(failure);
+            }
+            requireSandbox(result);
+        }).then();
     }
 
     @Override
@@ -94,15 +92,14 @@ public final class StripePaymentProvider implements PaymentProvider {
         var form = new LinkedMultiValueMap<String, String>();
         form.add("payment_intent", payment.intentId());
         form.add("amount", Long.toString(payment.amount() - payment.refundedAmount()));
-        return gateway.post("/refunds", "refund-" + payment.id(), form)
-                .map(result -> {
-                    String code = text(result.path("error"), "code");
-                    Status target = result.has("error") ? Status.REVIEW_REQUIRED : switch (text(result, "status")) {
-                        case "succeeded" -> Status.REFUNDED;
-                        case "pending" -> Status.REFUND_PENDING;
-                        case null, default -> Status.REVIEW_REQUIRED;
-                    };
-                    return new ProviderResult(target, payment.intentId(), payment.sessionId(), null, code);
-                });
+        return gateway.post("/refunds", "refund-" + payment.id(), form).map(result -> {
+            String code = text(result.path("error"), "code");
+            Status target = result.has("error") ? Status.REVIEW_REQUIRED : switch (text(result, "status")) {
+                case "succeeded" -> Status.REFUNDED;
+                case "pending" -> Status.REFUND_PENDING;
+                case null, default -> Status.REVIEW_REQUIRED;
+            };
+            return new ProviderResult(target, payment.intentId(), payment.sessionId(), null, code);
+        });
     }
 }

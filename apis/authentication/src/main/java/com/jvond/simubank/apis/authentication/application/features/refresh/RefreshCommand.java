@@ -4,5 +4,8 @@ import com.jvond.simubank.apis.authentication.domain.valueobjects.Authentication
 import com.jvond.simubank.shared.commands.Command;
 
 public record RefreshCommand(AuthenticationToken token) implements Command<AuthenticationService.IssuedTokens> {
-    @Override public String toString() { return "RefreshCommand[redacted]"; }
+    @Override
+    public String toString() {
+        return "RefreshCommand[redacted]";
+    }
 }

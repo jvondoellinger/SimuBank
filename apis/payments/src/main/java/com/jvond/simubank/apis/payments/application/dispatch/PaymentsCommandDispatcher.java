@@ -17,21 +17,24 @@ import java.util.Map;
 @Component
 public final class PaymentsCommandDispatcher {
     private final Map<Class<?>, CommandHandler<?>> handlers;
-    public PaymentsCommandDispatcher(CreatePaymentHandler handler0,
-            RefundPaymentHandler handler1,
-            ProcessStripeWebhookHandler handler2) {
+
+    public PaymentsCommandDispatcher(
+        CreatePaymentHandler handler0,
+        RefundPaymentHandler handler1,
+        ProcessStripeWebhookHandler handler2) {
         handlers = Map.ofEntries(Map.entry(CreatePaymentCommand.class, handler0),
-                Map.entry(RefundPaymentCommand.class, handler1),
-                Map.entry(ProcessStripeWebhookCommand.class, handler2));
+            Map.entry(RefundPaymentCommand.class, handler1),
+            Map.entry(ProcessStripeWebhookCommand.class, handler2));
     }
+
     @SuppressWarnings("unchecked")
     public <T> Mono<T> handle(Command<T> message) {
         return Mono.defer(() -> {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new CommandExecutionException("No registered command handler."));
             }
-            return OperationTelemetry.measure("payments",
-                    message.getClass().getSimpleName(), () -> ((CommandHandler<T>) handlers.get(message.getClass())).handle(message));
+            return OperationTelemetry.measure("payments", message.getClass().getSimpleName(),
+                () -> ((CommandHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

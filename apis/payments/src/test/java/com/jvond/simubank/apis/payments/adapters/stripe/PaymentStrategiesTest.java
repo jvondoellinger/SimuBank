@@ -32,17 +32,14 @@ import tools.jackson.databind.json.JsonMapper;
 @ExtendWith(MockitoExtension.class)
 class PaymentStrategiesTest {
     private final StripeSandboxGateway gateway = mock(StripeSandboxGateway.class);
-    private final StripeCheckout checkout = new StripeCheckout(gateway, "https://example.com/ok", "https://example.com/cancel");
+    private final StripeCheckout checkout = new StripeCheckout(gateway, "https://example.com/ok",
+        "https://example.com/cancel");
     private final StripeCard card = new StripeCard(gateway, "pm_card_declined");
-    private final List<PaymentStrategy> implementations = List.of(
-            new CardStrategy(card, true, "pm_card_visa"),
-            new CreditCardStrategy(card, true, "pm_card_credit"),
-            new DebitCardStrategy(card, true, "pm_card_debit"),
-            new ApplePayStrategy(checkout, true),
-            new GooglePayStrategy(checkout, true),
-            new DynamicCheckoutStrategy(checkout, true),
-            new BoletoStrategy(checkout, true),
-            new PixStrategy(checkout, true));
+    private final List<PaymentStrategy> implementations = List.of(new CardStrategy(card, true, "pm_card_visa"),
+        new CreditCardStrategy(card, true, "pm_card_credit"), new DebitCardStrategy(card, true, "pm_card_debit"),
+        new ApplePayStrategy(checkout, true), new GooglePayStrategy(checkout, true),
+        new DynamicCheckoutStrategy(checkout, true), new BoletoStrategy(checkout, true),
+        new PixStrategy(checkout, true));
     private final PaymentStrategies strategies = new PaymentStrategies(implementations);
     private final UUID id = UUID.randomUUID();
     private final Money amount = Money.brl(456);
@@ -70,7 +67,8 @@ class PaymentStrategiesTest {
         var duplicates = new ArrayList<>(implementations);
         duplicates.add(implementations.getFirst());
         assertThrows(IllegalStateException.class, () -> new PaymentStrategies(duplicates));
-        assertThrows(IllegalStateException.class, () -> new PaymentStrategies(implementations.subList(1, implementations.size())));
+        assertThrows(IllegalStateException.class,
+            () -> new PaymentStrategies(implementations.subList(1, implementations.size())));
     }
 
     @Test
@@ -82,12 +80,11 @@ class PaymentStrategiesTest {
     }
 
     static Stream<Arguments> checkoutCases() {
-        return Stream.of(
-                Arguments.of(Method.PIX, List.of("card", "boleto")),
-                Arguments.of(Method.BOLETO, List.of("card", "pix")),
-                Arguments.of(Method.APPLE_PAY, List.of("pix", "boleto")),
-                Arguments.of(Method.GOOGLE_PAY, List.of("pix", "boleto")),
-                Arguments.of(Method.DYNAMIC_CHECKOUT, List.of("card")));
+        return Stream.of(Arguments.of(Method.PIX, List.of("card", "boleto")),
+            Arguments.of(Method.BOLETO, List.of("card", "pix")),
+            Arguments.of(Method.APPLE_PAY, List.of("pix", "boleto")),
+            Arguments.of(Method.GOOGLE_PAY, List.of("pix", "boleto")),
+            Arguments.of(Method.DYNAMIC_CHECKOUT, List.of("card")));
     }
 
     @ParameterizedTest
@@ -111,10 +108,8 @@ class PaymentStrategiesTest {
     }
 
     static Stream<Arguments> cardCases() {
-        return Stream.of(
-                Arguments.of(Method.CARD, "pm_card_visa"),
-                Arguments.of(Method.CREDIT_CARD, "pm_card_credit"),
-                Arguments.of(Method.DEBIT_CARD, "pm_card_debit"));
+        return Stream.of(Arguments.of(Method.CARD, "pm_card_visa"),
+            Arguments.of(Method.CREDIT_CARD, "pm_card_credit"), Arguments.of(Method.DEBIT_CARD, "pm_card_debit"));
     }
 
     @ParameterizedTest
@@ -163,8 +158,8 @@ class PaymentStrategiesTest {
                 """);
         when(gateway.post(anyString(), anyString(), any())).thenReturn(Mono.just(live));
         assertThrows(IllegalStateException.class,
-                () -> strategies.start(new PaymentIntent(id, Method.PIX, amount, null)).block());
+            () -> strategies.start(new PaymentIntent(id, Method.PIX, amount, null)).block());
         assertThrows(IllegalStateException.class,
-                () -> strategies.start(new PaymentIntent(id, Method.CARD, amount, false)).block());
+            () -> strategies.start(new PaymentIntent(id, Method.CARD, amount, false)).block());
     }
 }

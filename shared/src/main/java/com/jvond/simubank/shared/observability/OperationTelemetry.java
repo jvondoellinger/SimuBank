@@ -18,32 +18,45 @@ public final class OperationTelemetry {
     public static final String REQUEST_ID = "simubank.request-id";
     private static final Logger LOG = LoggerFactory.getLogger(OperationTelemetry.class);
 
-    private OperationTelemetry() { }
+    private OperationTelemetry() {
+    }
 
     public static <T> Mono<T> measure(String component, String operation, Supplier<Mono<T>> action) {
         return Mono.deferContextual(context -> {
             String requestId = context.getOrDefault(REQUEST_ID, UUID.randomUUID().toString());
             long start = System.nanoTime();
             AtomicReference<String> errorType = new AtomicReference<>("none");
-            return Mono.defer(action).doOnError(error -> errorType.set(error.getClass().getSimpleName())).doFinally(signal -> {
-                String outcome = signal == SignalType.ON_ERROR ? "error" : signal == SignalType.CANCEL ? "cancelled" : "success";
-                long elapsed = System.nanoTime() - start;
-                record(component, operation, outcome, elapsed, requestId, errorType.get());
-            });
+            return Mono.defer(action)
+                .doOnError(error -> errorType.set(error.getClass().getSimpleName()))
+                .doFinally(signal -> {
+                    String outcome = signal == SignalType.ON_ERROR
+                        ? "error"
+                        : signal == SignalType.CANCEL ? "cancelled" : "success";
+                    long elapsed = System.nanoTime() - start;
+                    record(component, operation, outcome, elapsed, requestId, errorType.get());
+                });
         });
     }
 
-    public static void record(String component, String operation, String outcome, long elapsed, String reference, String errorType) {
-        Metrics.timer("simubank.operation.duration", "component", component, "operation", operation, "outcome", outcome)
-                .record(elapsed, TimeUnit.NANOSECONDS);
+    public static void record(
+        String component,
+        String operation,
+        String outcome,
+        long elapsed,
+        String reference,
+        String errorType) {
+        Metrics
+            .timer("simubank.operation.duration", "component", component, "operation", operation, "outcome",
+                outcome)
+            .record(elapsed, TimeUnit.NANOSECONDS);
         NewRelic.recordResponseTimeMetric("Custom/SimuBank/" + component + "/" + operation + "/" + outcome,
-                Duration.ofNanos(elapsed).toMillis());
+            Duration.ofNanos(elapsed).toMillis());
         if ("error".equals(outcome)) {
             LOG.warn("Operation component={} operation={} requestId={} outcome={} durationMs={} errorType={}",
-                    component, operation, reference, outcome, Duration.ofNanos(elapsed).toMillis(), errorType);
+                component, operation, reference, outcome, Duration.ofNanos(elapsed).toMillis(), errorType);
         } else {
-            LOG.info("Operation component={} operation={} requestId={} outcome={} durationMs={}",
-                    component, operation, reference, outcome, Duration.ofNanos(elapsed).toMillis());
+            LOG.info("Operation component={} operation={} requestId={} outcome={} durationMs={}", component,
+                operation, reference, outcome, Duration.ofNanos(elapsed).toMillis());
         }
     }
 }

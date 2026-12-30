@@ -8,8 +8,14 @@ import reactor.core.publisher.Mono;
 @Component
 public final class ListSessionsHandler implements QueryHandler<java.util.List<AuthenticationService.SessionView>> {
     private final AuthenticationService authentication;
-    public ListSessionsHandler(AuthenticationService authentication) { this.authentication = authentication; }
-    @Override public Mono<java.util.List<AuthenticationService.SessionView>> handle(Query<java.util.List<AuthenticationService.SessionView>> input) {
+
+    public ListSessionsHandler(AuthenticationService authentication) {
+        this.authentication = authentication;
+    }
+
+    @Override
+    public Mono<java.util.List<AuthenticationService.SessionView>> handle(
+        Query<java.util.List<AuthenticationService.SessionView>> input) {
         ListSessionsQuery command = (ListSessionsQuery) input;
         return authentication.list(command.token());
     }

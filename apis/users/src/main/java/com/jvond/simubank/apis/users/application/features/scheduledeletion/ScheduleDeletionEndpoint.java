@@ -12,12 +12,19 @@ import jakarta.validation.Valid;
 public final class ScheduleDeletionEndpoint {
     private final UserCommandDispatcher commands;
     private final UserAuthorization authorization;
-    public ScheduleDeletionEndpoint(UserCommandDispatcher commands, UserAuthorization authorization) { this.commands = commands; this.authorization = authorization; }
+
+    public ScheduleDeletionEndpoint(UserCommandDispatcher commands, UserAuthorization authorization) {
+        this.commands = commands;
+        this.authorization = authorization;
+    }
+
     @PostMapping("/api/users/deletion")
-    public Mono<ResponseEntity<ScheduleDeletionResponse>> execute(@Valid @RequestBody Mono<ScheduleDeletionRequest> request) {
-        return request.flatMap(value -> authorization.requireOwner(value.userId())
+    public Mono<ResponseEntity<ScheduleDeletionResponse>> execute(
+        @Valid @RequestBody Mono<ScheduleDeletionRequest> request) {
+        return request
+            .flatMap(value -> authorization.requireOwner(value.userId())
                 .then(commands.handle(ScheduleDeletionMapper.toCommand(value))))
-                .map(user -> ResponseEntity.accepted().body(ScheduleDeletionMapper.toResponse(user)))
-                .defaultIfEmpty(ResponseEntity.notFound().build());
+            .map(user -> ResponseEntity.accepted().body(ScheduleDeletionMapper.toResponse(user)))
+            .defaultIfEmpty(ResponseEntity.notFound().build());
     }
 }

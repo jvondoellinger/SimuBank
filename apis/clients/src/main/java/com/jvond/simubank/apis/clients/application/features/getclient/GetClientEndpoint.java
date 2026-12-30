@@ -10,14 +10,19 @@ import org.springframework.web.bind.annotation.*;
 public final class GetClientEndpoint {
     private final ClientsQueryDispatcher dispatcher;
     private final CurrentActor actors;
+
     public GetClientEndpoint(ClientsQueryDispatcher dispatcher, CurrentActor actors) {
         this.dispatcher = dispatcher;
         this.actors = actors;
     }
+
     @GetMapping("/api/clients/me")
     public Mono<ResponseEntity<GetClientResponse>> execute() {
-        return actors.current().flatMap(actor -> dispatcher.handle(GetClientMapper.toQuery(actor.userId())))
-                .map(value -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(GetClientMapper.toResponse(value)))
-                .defaultIfEmpty(ResponseEntity.notFound().build());
+        return actors.current()
+            .flatMap(actor -> dispatcher.handle(GetClientMapper.toQuery(actor.userId())))
+            .map(value -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(GetClientMapper.toResponse(value)))
+            .defaultIfEmpty(ResponseEntity.notFound().build());
     }
 }

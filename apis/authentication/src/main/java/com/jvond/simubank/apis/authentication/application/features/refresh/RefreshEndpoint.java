@@ -13,12 +13,16 @@ import reactor.core.publisher.Mono;
 public final class RefreshEndpoint {
     private final AuthenticationCommandDispatcher commands;
     private final AuthenticationHttp http;
+
     public RefreshEndpoint(AuthenticationCommandDispatcher commands, AuthenticationHttp http) {
         this.commands = commands;
         this.http = http;
     }
+
     @PostMapping("/api/authentication/refresh")
-    public Mono<ResponseEntity<AuthenticationHttp.TokenTiming>> execute(@AuthenticationPrincipal AuthenticationToken token, ServerWebExchange exchange) {
+    public Mono<ResponseEntity<AuthenticationHttp.TokenTiming>> execute(
+        @AuthenticationPrincipal AuthenticationToken token,
+        ServerWebExchange exchange) {
         return commands.handle(new RefreshCommand(token)).map(issued -> http.response(exchange, issued));
     }
 }

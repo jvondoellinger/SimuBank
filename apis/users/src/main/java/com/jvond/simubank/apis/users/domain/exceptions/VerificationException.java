@@ -9,7 +9,11 @@ public class VerificationException extends RuntimeException {
         this.reason = reason;
     }
 
-    public Reason getReason() { return reason; }
+    public Reason getReason() {
+        return reason;
+    }
 
-    public enum Reason { INVALID_CODE, EXPIRED, ALREADY_USED, TOO_MANY_ATTEMPTS, RATE_LIMITED, EMAIL_CHANGED }
+    public enum Reason {
+        INVALID_CODE, EXPIRED, ALREADY_USED, TOO_MANY_ATTEMPTS, RATE_LIMITED, EMAIL_CHANGED
+    }
 }

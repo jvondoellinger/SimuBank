@@ -19,6 +19,19 @@ This architecture evolves in stages. The users module uses PostgreSQL with Sprin
 
 Commands represent changes; queries represent reads without changing business state. Both have their own contracts and handlers. This separation does not require separate read and write databases at this stage.
 
+## Java formatting
+
+The Eclipse JDT [SimuBank profile](../../.mvn/java-formatter.xml) uses four spaces and a target width of 115 columns. Long declarations place each parameter on its own line. In long reactive chains, each operator after the first call starts on a new line. Literals such as SQL queries may exceed the target width.
+
+From the repository root with JDK 21, run the first command to format production and test code across all modules. The second checks formatting without rewriting files and can run independently.
+
+```powershell
+.\mvnw.cmd formatter:format
+.\mvnw.cmd formatter:validate
+```
+
+On Linux and macOS, use `./mvnw` in place of `.\mvnw.cmd`. To target one module, use a command such as `./mvnw -pl apis/payments formatter:format`.
+
 ## Proposed organization
 
 The build consists of a root aggregator POM, the Maven `shared` module for common contracts, the `apis/users` and `apis/authentication` business modules, and the Spring Boot application in `application`. The application depends on all three modules. Each business module depends only on shared among SimuBank modules, and shared has no internal dependencies.

@@ -13,8 +13,8 @@ final class ApplePayStrategy implements PaymentStrategy {
     private final boolean allowed;
 
     ApplePayStrategy(
-            StripeCheckout checkout,
-            @Value("${banking.payments.methods.apple-pay:true}") boolean allowed) {
+        StripeCheckout checkout,
+        @Value("${banking.payments.methods.apple-pay:true}") boolean allowed) {
         this.checkout = checkout;
         this.allowed = allowed;
     }

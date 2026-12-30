@@ -10,12 +10,21 @@ import java.util.UUID;
 public final class ChangeUserPasswordEndpoint {
     private final UserCommandDispatcher commands;
     private final UserAuthorization authorization;
-    public ChangeUserPasswordEndpoint(UserCommandDispatcher commands, UserAuthorization authorization) { this.commands = commands; this.authorization = authorization; }
+
+    public ChangeUserPasswordEndpoint(UserCommandDispatcher commands, UserAuthorization authorization) {
+        this.commands = commands;
+        this.authorization = authorization;
+    }
+
     @PutMapping("/api/users/password")
-    public Mono<ResponseEntity<ChangeUserPasswordResponse>> execute(@Valid @RequestBody Mono<ChangeUserPasswordRequest> request) {
-        return request.flatMap(value -> authorization.requireOwner(value.userId())
+    public Mono<ResponseEntity<ChangeUserPasswordResponse>> execute(
+        @Valid @RequestBody Mono<ChangeUserPasswordRequest> request) {
+        return request
+            .flatMap(value -> authorization.requireOwner(value.userId())
                 .then(commands.handle(ChangeUserPasswordMapper.toCommand(value))))
-                .map(user -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ChangeUserPasswordMapper.toResponse(user)))
-                .defaultIfEmpty(ResponseEntity.notFound().build());
+            .map(user -> ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ChangeUserPasswordMapper.toResponse(user)))
+            .defaultIfEmpty(ResponseEntity.notFound().build());
     }
 }

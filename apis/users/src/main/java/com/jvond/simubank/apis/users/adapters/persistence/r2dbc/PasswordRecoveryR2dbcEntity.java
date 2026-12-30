@@ -8,7 +8,8 @@ import java.util.UUID;
 
 @Table(name = "user_password_recoveries", schema = "simubank")
 public class PasswordRecoveryR2dbcEntity {
-    @Id UUID userId;
+    @Id
+    UUID userId;
     String email;
     Long userVersion;
     String digest;
@@ -18,7 +19,9 @@ public class PasswordRecoveryR2dbcEntity {
     Instant requestedAt;
     Instant expiresAt;
     Instant consumedAt;
-    @Version Long version;
+    @Version
+    Long version;
 
-    protected PasswordRecoveryR2dbcEntity() { }
+    protected PasswordRecoveryR2dbcEntity() {
+    }
 }

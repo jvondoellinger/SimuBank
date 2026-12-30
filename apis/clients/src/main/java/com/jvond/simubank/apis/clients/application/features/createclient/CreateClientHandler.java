@@ -10,9 +10,15 @@ import org.springframework.stereotype.Component;
 @Component
 public final class CreateClientHandler implements CommandHandler<Client> {
     private final ClientService service;
-    public CreateClientHandler(ClientService service) { this.service = service; }
-    @Override public Mono<Client> handle(Command<Client> input) {
+
+    public CreateClientHandler(ClientService service) {
+        this.service = service;
+    }
+
+    @Override
+    public Mono<Client> handle(Command<Client> input) {
         CreateClientCommand operation = (CreateClientCommand) input;
-        return service.create(operation.userId(), operation.cpf(), operation.fullName(), operation.birthDate(), operation.address());
+        return service.create(operation.userId(), operation.cpf(), operation.fullName(), operation.birthDate(),
+            operation.address());
     }
 }

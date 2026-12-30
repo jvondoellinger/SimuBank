@@ -17,11 +17,10 @@ final class R2dbcUserLifecycleLock implements UserLifecycleLock {
     @Override
     public Mono<Void> acquire(UUID userId) {
         long key = userId.getMostSignificantBits() ^ userId.getLeastSignificantBits();
-        return TransactionSynchronizationManager.forCurrentTransaction()
-                .flatMap(tx -> {
-                    if (!tx.isActualTransactionActive())
-                        return Mono.error(new IllegalStateException("USER_LIFECYCLE_LOCK_REQUIRES_TRANSACTION"));
-                    return data.lock(key);
-                });
+        return TransactionSynchronizationManager.forCurrentTransaction().flatMap(tx -> {
+            if (!tx.isActualTransactionActive())
+                return Mono.error(new IllegalStateException("USER_LIFECYCLE_LOCK_REQUIRES_TRANSACTION"));
+            return data.lock(key);
+        });
     }
 }

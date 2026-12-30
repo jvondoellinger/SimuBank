@@ -17,21 +17,23 @@ import java.util.Map;
 @Component
 public final class PaymentsQueryDispatcher {
     private final Map<Class<?>, QueryHandler<?>> handlers;
-    public PaymentsQueryDispatcher(GetPaymentMethodsHandler handler0,
-            GetPaymentHandler handler1,
-            GetDeveloperSupportHandler handler2) {
+
+    public PaymentsQueryDispatcher(
+        GetPaymentMethodsHandler handler0,
+        GetPaymentHandler handler1,
+        GetDeveloperSupportHandler handler2) {
         handlers = Map.ofEntries(Map.entry(GetPaymentMethodsQuery.class, handler0),
-                Map.entry(GetPaymentQuery.class, handler1),
-                Map.entry(GetDeveloperSupportQuery.class, handler2));
+            Map.entry(GetPaymentQuery.class, handler1), Map.entry(GetDeveloperSupportQuery.class, handler2));
     }
+
     @SuppressWarnings("unchecked")
     public <T> Mono<T> handle(Query<T> message) {
         return Mono.defer(() -> {
             if (message == null || !handlers.containsKey(message.getClass())) {
                 return Mono.error(new QueryExecutionException("No registered query handler."));
             }
-            return OperationTelemetry.measure("payments",
-                    message.getClass().getSimpleName(), () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
+            return OperationTelemetry.measure("payments", message.getClass().getSimpleName(),
+                () -> ((QueryHandler<T>) handlers.get(message.getClass())).handle(message));
         });
     }
 }

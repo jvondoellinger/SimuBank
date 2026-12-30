@@ -19,11 +19,11 @@ class DomainArchitectureTest {
     @Test
     void everyProductionDomainOnlyUsesAllowedDependencies() {
         JavaClasses production = new ClassFileImporter()
-                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-                .importPackages("com.jvond.simubank");
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.jvond.simubank");
 
         assertTrue(production.stream().anyMatch(type -> type.getPackageName().contains(".domain")),
-                "The architecture scan must include production domain classes.");
+            "The architecture scan must include production domain classes.");
         DOMAIN_DEPENDENCIES.check(production);
     }
 
@@ -38,16 +38,13 @@ class DomainArchitectureTest {
         JavaClasses imported = new ClassFileImporter().importClasses(fixture);
 
         assertTrue(DOMAIN_DEPENDENCIES.evaluate(imported).hasViolation(),
-                () -> "The rule must reject " + fixture.getName());
+            () -> "The rule must reject " + fixture.getName());
     }
 
     private static Stream<Class<?>> forbiddenDependencies() {
-        return Stream.of(ForbiddenDependencies.Field.class,
-                ForbiddenDependencies.MethodCall.class,
-                ForbiddenDependencies.GenericType.class,
-                ForbiddenDependencies.Inheritance.class,
-                ForbiddenDependencies.FrameworkAnnotation.class,
-                ForbiddenDependencies.ThrownException.class,
-                ForbiddenDependencies.OtherDomain.class);
+        return Stream.of(ForbiddenDependencies.Field.class, ForbiddenDependencies.MethodCall.class,
+            ForbiddenDependencies.GenericType.class, ForbiddenDependencies.Inheritance.class,
+            ForbiddenDependencies.FrameworkAnnotation.class, ForbiddenDependencies.ThrownException.class,
+            ForbiddenDependencies.OtherDomain.class);
     }
 }

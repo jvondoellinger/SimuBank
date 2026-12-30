@@ -43,5 +43,11 @@ interface AccountDataRepository extends R2dbcRepository<AccountRow, UUID> {
             INSERT INTO simubank.account_entries(account_id,reference_id,operation,amount,balance_delta,reserved_delta)
             VALUES(:account,:reference,:operation,:amount,:balance,:reserved)
             """)
-    Mono<Void> appendEntry(UUID account, UUID reference, String operation, long amount, long balance, long reserved);
+    Mono<Void> appendEntry(
+        UUID account,
+        UUID reference,
+        String operation,
+        long amount,
+        long balance,
+        long reserved);
 }

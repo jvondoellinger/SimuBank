@@ -11,8 +11,13 @@ import org.springframework.stereotype.Component;
 @Component
 public final class GetPaymentMethodsHandler implements QueryHandler<Map<Payment.Method, Boolean>> {
     private final PaymentService service;
-    public GetPaymentMethodsHandler(PaymentService service) { this.service = service; }
-    @Override public Mono<Map<Payment.Method, Boolean>> handle(Query<Map<Payment.Method, Boolean>> input) {
+
+    public GetPaymentMethodsHandler(PaymentService service) {
+        this.service = service;
+    }
+
+    @Override
+    public Mono<Map<Payment.Method, Boolean>> handle(Query<Map<Payment.Method, Boolean>> input) {
         GetPaymentMethodsQuery operation = (GetPaymentMethodsQuery) input;
         return Mono.fromSupplier(service::methods);
     }

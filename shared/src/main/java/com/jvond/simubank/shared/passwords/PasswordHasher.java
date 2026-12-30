@@ -10,5 +10,6 @@ import reactor.core.publisher.Mono;
  */
 public interface PasswordHasher {
     Mono<String> hash(char[] password);
+
     Mono<Boolean> matches(char[] password, String encodedHash);
 }

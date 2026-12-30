@@ -24,8 +24,15 @@ interface ClientDataRepository extends R2dbcRepository<ClientRow, UUID> {
             AND complement=:complement AND neighborhood=:neighborhood AND city=:city AND state=:state
             AND verified_at>=:cutoff
             """)
-    Mono<UUID> validatedAddress(String cep, String street, String number, String complement, String neighborhood,
-            String city, String state, Instant cutoff);
+    Mono<UUID> validatedAddress(
+        String cep,
+        String street,
+        String number,
+        String complement,
+        String neighborhood,
+        String city,
+        String state,
+        Instant cutoff);
 
     @Query("""
             INSERT INTO simubank.client_addresses(id,postal_code,street,house_number,complement,neighborhood,city,state,verified_at)
@@ -34,8 +41,16 @@ interface ClientDataRepository extends R2dbcRepository<ClientRow, UUID> {
             DO UPDATE SET verified_at=GREATEST(client_addresses.verified_at,EXCLUDED.verified_at)
             RETURNING id
             """)
-    Mono<UUID> saveAddress(UUID id, String cep, String street, String number, String complement,
-            String neighborhood, String city, String state, Instant verified);
+    Mono<UUID> saveAddress(
+        UUID id,
+        String cep,
+        String street,
+        String number,
+        String complement,
+        String neighborhood,
+        String city,
+        String state,
+        Instant verified);
 
     @Query("SELECT address_id FROM simubank.clients WHERE id=:id FOR UPDATE")
     Mono<UUID> lockAddress(UUID id);

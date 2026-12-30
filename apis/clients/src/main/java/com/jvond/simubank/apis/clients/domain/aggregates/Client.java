@@ -14,7 +14,8 @@ public record Client(UUID id, UUID userId, Cpf cpf, String fullName, LocalDate b
         Objects.requireNonNull(birthDate);
         Objects.requireNonNull(address);
         if (fullName == null || fullName.isBlank() || fullName.strip().length() > 160
-                || fullName.chars().anyMatch(Character::isISOControl)) throw new IllegalArgumentException("INVALID_FULL_NAME");
+            || fullName.chars().anyMatch(Character::isISOControl))
+            throw new IllegalArgumentException("INVALID_FULL_NAME");
         fullName = fullName.strip();
     }
 
@@ -24,5 +25,8 @@ public record Client(UUID id, UUID userId, Cpf cpf, String fullName, LocalDate b
         }
     }
 
-    @Override public String toString() { return "Client[id=" + id + "]"; }
+    @Override
+    public String toString() {
+        return "Client[id=" + id + "]";
+    }
 }

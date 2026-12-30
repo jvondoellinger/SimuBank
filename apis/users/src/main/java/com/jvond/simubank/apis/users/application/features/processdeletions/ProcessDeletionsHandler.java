@@ -24,8 +24,13 @@ public final class ProcessDeletionsHandler implements CommandHandler<ProcessDele
     private final UserLifecycleLock lifecycle;
     private final JobQueue jobs;
 
-    public ProcessDeletionsHandler(UserDeletionRepository deletions, UserRepository users, DomainEvents events,
-                                   TransactionalOperator transactions, UserLifecycleLock lifecycle, JobQueue jobs) {
+    public ProcessDeletionsHandler(
+        UserDeletionRepository deletions,
+        UserRepository users,
+        DomainEvents events,
+        TransactionalOperator transactions,
+        UserLifecycleLock lifecycle,
+        JobQueue jobs) {
         this.deletions = deletions;
         this.users = users;
         this.events = events;
@@ -33,23 +38,33 @@ public final class ProcessDeletionsHandler implements CommandHandler<ProcessDele
         this.lifecycle = lifecycle;
         this.jobs = jobs;
     }
-    @Bean static EventType userDeletedEventType() { return new EventType("user.deleted.v1", UserDeleted.class); }
 
-    @Override public Mono<ProcessDeletionsResult> handle(Command<ProcessDeletionsResult> input) {
+    @Bean
+    static EventType userDeletedEventType() {
+        return new EventType("user.deleted.v1", UserDeleted.class);
+    }
+
+    @Override
+    public Mono<ProcessDeletionsResult> handle(Command<ProcessDeletionsResult> input) {
         return Mono.defer(() -> {
             int limit = ((ProcessDeletionsCommand) input).batchSize();
-            if (limit < 1 || limit > 500) return Mono.error(new InvalidUserDataException("Batch size must be between 1 and 500."));
-            return jobs.drain(JobQueue.Kind.USER_DELETION, limit,
+            if (limit < 1 || limit > 500)
+                return Mono.error(new InvalidUserDataException("Batch size must be between 1 and 500."));
+            return jobs
+                .drain(JobQueue.Kind.USER_DELETION, limit,
                     size -> deletions.findDueForDeletion(size).map(User::getId), this::delete)
-                    .map(result -> new ProcessDeletionsResult(result.scanned(), result.completed(), result.skipped(),
-                            result.failed(), result.morePending()));
+                .map(result -> new ProcessDeletionsResult(result.scanned(), result.completed(), result.skipped(),
+                    result.failed(), result.morePending()));
         });
     }
 
     private Mono<Boolean> delete(UUID userId) {
-        return transactions.transactional(lifecycle.acquire(userId).then(users.findById(userId))
-                .flatMap(deletions::deleteIfDue)
-                .flatMap(deleted -> deleted ? events.publish(new UserDeleted(UUID.randomUUID(), Instant.now(), userId)).thenReturn(true) : Mono.just(false))
-                .defaultIfEmpty(false));
+        return transactions.transactional(lifecycle.acquire(userId)
+            .then(users.findById(userId))
+            .flatMap(deletions::deleteIfDue)
+            .flatMap(deleted -> deleted
+                ? events.publish(new UserDeleted(UUID.randomUUID(), Instant.now(), userId)).thenReturn(true)
+                : Mono.just(false))
+            .defaultIfEmpty(false));
     }
 }

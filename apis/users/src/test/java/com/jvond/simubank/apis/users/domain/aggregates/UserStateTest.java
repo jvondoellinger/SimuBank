@@ -19,14 +19,14 @@ class UserStateTest {
 
     @Test
     void restoredDeletionCannotBeScheduledBeforeTheFullDelay() {
-        assertThrows(InvalidUserDataException.class, () -> state(UserStatus.DELETION_SCHEDULED,
-                CREATED, CREATED.plus(User.DELETION_DELAY).minusNanos(1), null, UserStatus.ACTIVE));
+        assertThrows(InvalidUserDataException.class, () -> state(UserStatus.DELETION_SCHEDULED, CREATED,
+            CREATED.plus(User.DELETION_DELAY).minusNanos(1), null, UserStatus.ACTIVE));
     }
 
     @Test
     void unrelatedDeletionDataCannotBeAttachedToAnActiveUser() {
-        assertThrows(InvalidUserDataException.class, () -> state(UserStatus.ACTIVE,
-                CREATED, CREATED.plus(User.DELETION_DELAY), null, UserStatus.PENDING));
+        assertThrows(InvalidUserDataException.class,
+            () -> state(UserStatus.ACTIVE, CREATED, CREATED.plus(User.DELETION_DELAY), null, UserStatus.PENDING));
     }
 
     @Test
@@ -37,7 +37,7 @@ class UserStateTest {
     @Test
     void restorationDoesNotResetDatesOrStatus() {
         UserState state = state(UserStatus.DELETION_SCHEDULED, CREATED, CREATED.plus(User.DELETION_DELAY),
-                UserStatus.PENDING, UserStatus.BLOCKED);
+            UserStatus.PENDING, UserStatus.BLOCKED);
         User restored = User.restore(state);
         assertEquals(state, restored.snapshot());
         assertFalse(restored.canAccess());
@@ -47,9 +47,13 @@ class UserStateTest {
         assertEquals(UserStatus.PENDING, restored.getStatus());
     }
 
-    private UserState state(UserStatus status, Instant requested, Instant scheduled,
-                            UserStatus beforeBlocking, UserStatus beforeDeletion) {
-        return new UserState(UUID.randomUUID(), new Email("user@example.com"), "Test User", status,
-                CREATED, CREATED, null, requested, scheduled, beforeBlocking, beforeDeletion, 0L, null, null);
+    private UserState state(
+        UserStatus status,
+        Instant requested,
+        Instant scheduled,
+        UserStatus beforeBlocking,
+        UserStatus beforeDeletion) {
+        return new UserState(UUID.randomUUID(), new Email("user@example.com"), "Test User", status, CREATED,
+            CREATED, null, requested, scheduled, beforeBlocking, beforeDeletion, 0L, null, null);
     }
 }

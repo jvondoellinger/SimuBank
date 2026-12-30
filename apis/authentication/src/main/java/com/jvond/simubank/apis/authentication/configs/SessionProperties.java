@@ -5,10 +5,13 @@ import org.springframework.context.annotation.Configuration;
 
 @ConfigurationProperties("authentication.sessions")
 public record SessionProperties(int maxActive) {
+
     public SessionProperties {
-        if (maxActive < 1 || maxActive > 100) throw new IllegalArgumentException("Invalid active session limit.");
+        if (maxActive < 1 || maxActive > 100)
+            throw new IllegalArgumentException("Invalid active session limit.");
     }
     @Configuration
     @EnableConfigurationProperties(SessionProperties.class)
-    static class Registration {}
+    static class Registration {
+    }
 }

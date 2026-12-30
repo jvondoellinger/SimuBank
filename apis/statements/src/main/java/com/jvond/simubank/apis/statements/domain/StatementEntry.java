@@ -8,23 +8,22 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record StatementEntry(
-        UUID userId,
-        UUID referenceId,
-        Category category,
-        PaymentMethod method,
-        ActualPaymentMethod actualMethod,
-        PaymentDirection direction,
-        long amount,
-        long refundedAmount,
-        PaymentStatus status,
-        String description,
-        long version,
-        Instant createdAt,
-        Instant updatedAt) {
+    UUID userId,
+    UUID referenceId,
+    Category category,
+    PaymentMethod method,
+    ActualPaymentMethod actualMethod,
+    PaymentDirection direction,
+    long amount,
+    long refundedAmount,
+    PaymentStatus status,
+    String description,
+    long version,
+    Instant createdAt,
+    Instant updatedAt) {
 
     public enum Category {
-        PAYMENT,
-        TRANSFER
+        PAYMENT, TRANSFER
     }
 
     @Override

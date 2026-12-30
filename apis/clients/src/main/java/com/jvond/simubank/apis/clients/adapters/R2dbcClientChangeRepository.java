@@ -20,23 +20,28 @@ final class R2dbcClientChangeRepository implements ClientChangeRepository {
     }
 
     @Override
-    public Mono<Boolean> acquireRequest(UUID clientId, Instant now, Duration window, int maxRequests,
-            Duration minimumInterval) {
-        return data.acquire(clientId, now, now.minus(window), maxRequests, now.minus(minimumInterval)).hasElement();
+    public Mono<Boolean> acquireRequest(
+        UUID clientId,
+        Instant now,
+        Duration window,
+        int maxRequests,
+        Duration minimumInterval) {
+        return data.acquire(clientId, now, now.minus(window), maxRequests, now.minus(minimumInterval))
+            .hasElement();
     }
 
     @Override
     public Mono<Void> replace(Pending pending) {
         return data.replace(pending.requestId(), pending.clientId(), pending.userId(), pending.contactVersion(),
-                json.writeValueAsString(pending.proposed()), pending.createdAt(), pending.expiresAt());
+            json.writeValueAsString(pending.proposed()), pending.createdAt(), pending.expiresAt());
     }
 
     @Override
     public Mono<Pending> lock(UUID userId, UUID requestId) {
         return data.lock(requestId, userId)
-                .map(row -> new Pending(row.requestId(), row.clientId(), row.userId(), row.contactVersion(),
-                        json.readValue(row.proposal(), ClientChange.class), row.createdAt(), row.expiresAt(),
-                        row.attempts()));
+            .map(row -> new Pending(row.requestId(), row.clientId(), row.userId(), row.contactVersion(),
+                json.readValue(row.proposal(), ClientChange.class), row.createdAt(), row.expiresAt(),
+                row.attempts()));
     }
 
     @Override

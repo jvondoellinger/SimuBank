@@ -4,5 +4,8 @@ import java.util.UUID;
 import com.jvond.simubank.shared.commands.Command;
 
 public record ConfirmClientChangeCommand(UUID userId, UUID requestId, String code) implements Command<Void> {
-    @Override public String toString() { return "ConfirmClientChangeCommand[redacted]"; }
+    @Override
+    public String toString() {
+        return "ConfirmClientChangeCommand[redacted]";
+    }
 }

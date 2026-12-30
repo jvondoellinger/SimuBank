@@ -10,9 +10,11 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public final class GetPaymentMethodsEndpoint {
     private final PaymentsQueryDispatcher dispatcher;
+
     public GetPaymentMethodsEndpoint(PaymentsQueryDispatcher dispatcher) {
         this.dispatcher = dispatcher;
     }
+
     @GetMapping("/api/payments/methods")
     public Mono<ResponseEntity<Map<Payment.Method, Boolean>>> execute() {
         return dispatcher.handle(GetPaymentMethodsMapper.toQuery()).map(ResponseEntity::ok);

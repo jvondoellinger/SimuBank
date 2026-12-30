@@ -90,7 +90,8 @@ public final class User {
 
     public UserState snapshot() {
         return new UserState(id, email, displayName, status, createdAt, updatedAt, deactivatedAt,
-                deletionRequestedAt, deletionScheduledAt, statusBeforeBlocking, statusBeforeDeletion, version, passwordHash, passwordUpdatedAt);
+            deletionRequestedAt, deletionScheduledAt, statusBeforeBlocking, statusBeforeDeletion, version,
+            passwordHash, passwordUpdatedAt);
     }
 
     // Package-private clock selection keeps time-boundary tests deterministic.
@@ -105,7 +106,9 @@ public final class User {
      */
     public void createPassword(PasswordHash hash) {
         requireStatus(UserOperation.CREATE_PASSWORD);
-        if (passwordHash != null) { throw new InvalidUserStateException("A password is already configured."); }
+        if (passwordHash != null) {
+            throw new InvalidUserStateException("A password is already configured.");
+        }
         setPassword(hash);
     }
 
@@ -118,7 +121,9 @@ public final class User {
      */
     public void changePassword(PasswordHash hash) {
         requireStatus(UserOperation.CHANGE_PASSWORD);
-        if (passwordHash == null) { throw new InvalidUserStateException("Credential recovery is required before changing this password."); }
+        if (passwordHash == null) {
+            throw new InvalidUserStateException("Credential recovery is required before changing this password.");
+        }
         setPassword(hash);
     }
 
@@ -133,7 +138,9 @@ public final class User {
     }
 
     private void setPassword(PasswordHash hash) {
-        if (hash == null) { throw new InvalidUserDataException("An encoded password hash is required."); }
+        if (hash == null) {
+            throw new InvalidUserDataException("An encoded password hash is required.");
+        }
         Instant now = currentChangeTime();
         passwordHash = hash;
         passwordUpdatedAt = now;
@@ -235,7 +242,8 @@ public final class User {
 
     private void requireStatus(UserOperation operation) {
         if (!operation.isAllowedFor(status)) {
-            throw new InvalidUserStateException("Cannot perform " + operation + " for a user with status " + status + ".");
+            throw new InvalidUserStateException(
+                "Cannot perform " + operation + " for a user with status " + status + ".");
         }
     }
 
@@ -254,16 +262,47 @@ public final class User {
         return value.strip();
     }
 
-    public Optional<PasswordHash> getPasswordHash() { return Optional.ofNullable(passwordHash); }
-    public Optional<Instant> getPasswordUpdatedAt() { return Optional.ofNullable(passwordUpdatedAt); }
+    public Optional<PasswordHash> getPasswordHash() {
+        return Optional.ofNullable(passwordHash);
+    }
 
-    public UUID getId() { return id; }
-    public Email getEmail() { return email; }
-    public String getDisplayName() { return displayName; }
-    public UserStatus getStatus() { return status; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
-    public Optional<Instant> getDeactivatedAt() { return Optional.ofNullable(deactivatedAt); }
-    public Optional<Instant> getDeletionRequestedAt() { return Optional.ofNullable(deletionRequestedAt); }
-    public Optional<Instant> getDeletionScheduledAt() { return Optional.ofNullable(deletionScheduledAt); }
+    public Optional<Instant> getPasswordUpdatedAt() {
+        return Optional.ofNullable(passwordUpdatedAt);
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public Email getEmail() {
+        return email;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public UserStatus getStatus() {
+        return status;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public Optional<Instant> getDeactivatedAt() {
+        return Optional.ofNullable(deactivatedAt);
+    }
+
+    public Optional<Instant> getDeletionRequestedAt() {
+        return Optional.ofNullable(deletionRequestedAt);
+    }
+
+    public Optional<Instant> getDeletionScheduledAt() {
+        return Optional.ofNullable(deletionScheduledAt);
+    }
 }

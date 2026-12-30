@@ -11,5 +11,8 @@ record TransferRow(@Id UUID id, UUID sourceAccount, UUID destinationAccount, lon
         return new AccountRepository.Transfer(id, sourceAccount, destinationAccount, amount);
     }
 
-    @Override public String toString() { return "TransferRow[redacted]"; }
+    @Override
+    public String toString() {
+        return "TransferRow[redacted]";
+    }
 }

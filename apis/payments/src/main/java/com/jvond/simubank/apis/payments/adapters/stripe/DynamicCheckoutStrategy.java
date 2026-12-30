@@ -13,8 +13,8 @@ final class DynamicCheckoutStrategy implements PaymentStrategy {
     private final boolean allowed;
 
     DynamicCheckoutStrategy(
-            StripeCheckout checkout,
-            @Value("${banking.payments.methods.dynamic-checkout:true}") boolean allowed) {
+        StripeCheckout checkout,
+        @Value("${banking.payments.methods.dynamic-checkout:true}") boolean allowed) {
         this.checkout = checkout;
         this.allowed = allowed;
     }

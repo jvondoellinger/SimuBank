@@ -10,8 +10,13 @@ import org.springframework.stereotype.Component;
 @Component
 public final class RefundPaymentHandler implements CommandHandler<Payment> {
     private final PaymentService service;
-    public RefundPaymentHandler(PaymentService service) { this.service = service; }
-    @Override public Mono<Payment> handle(Command<Payment> input) {
+
+    public RefundPaymentHandler(PaymentService service) {
+        this.service = service;
+    }
+
+    @Override
+    public Mono<Payment> handle(Command<Payment> input) {
         RefundPaymentCommand operation = (RefundPaymentCommand) input;
         return service.requestRefund(operation.userId(), operation.id());
     }

@@ -10,9 +10,15 @@ import org.springframework.stereotype.Component;
 @Component
 public final class CreateScheduleHandler implements CommandHandler<ScheduledPayment> {
     private final ScheduledPaymentService service;
-    public CreateScheduleHandler(ScheduledPaymentService service) { this.service = service; }
-    @Override public Mono<ScheduledPayment> handle(Command<ScheduledPayment> input) {
+
+    public CreateScheduleHandler(ScheduledPaymentService service) {
+        this.service = service;
+    }
+
+    @Override
+    public Mono<ScheduledPayment> handle(Command<ScheduledPayment> input) {
         CreateScheduleCommand operation = (CreateScheduleCommand) input;
-        return service.create(operation.userId(), operation.idempotencyKey(), operation.method(), operation.destinationAccount(), operation.amount(), operation.description(), operation.dueAt());
+        return service.create(operation.userId(), operation.idempotencyKey(), operation.method(),
+            operation.destinationAccount(), operation.amount(), operation.description(), operation.dueAt());
     }
 }
