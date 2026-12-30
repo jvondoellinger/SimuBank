@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.statements.adapters;
+package com.jvond.simubank.apis.statements.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.statements.domain.StatementEntry;
 import com.jvond.simubank.apis.statements.domain.ports.StatementRepository;
@@ -8,10 +8,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Component
-final class R2dbcStatementRepository implements StatementRepository {
-    private final StatementDataRepository data;
+final class R2dbcStatementAdapter implements StatementRepository {
+    private final R2dbcStatementRepository data;
 
-    R2dbcStatementRepository(StatementDataRepository data) {
+    R2dbcStatementAdapter(R2dbcStatementRepository data) {
         this.data = data;
     }
 

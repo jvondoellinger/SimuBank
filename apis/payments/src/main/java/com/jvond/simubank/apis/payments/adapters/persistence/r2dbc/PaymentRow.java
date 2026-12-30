@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.payments.adapters.persistence;
+package com.jvond.simubank.apis.payments.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import java.time.Instant;

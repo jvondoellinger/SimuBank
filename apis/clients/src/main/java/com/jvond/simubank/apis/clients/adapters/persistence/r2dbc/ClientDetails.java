@@ -1,4 +1,4 @@
-package com.jvond.simubank.apis.clients.adapters;
+package com.jvond.simubank.apis.clients.adapters.persistence.r2dbc;
 
 import com.jvond.simubank.apis.clients.domain.aggregates.Client;
 import com.jvond.simubank.apis.clients.domain.valueobjects.Address;
