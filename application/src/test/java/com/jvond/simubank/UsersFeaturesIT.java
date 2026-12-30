@@ -1,5 +1,15 @@
 package com.jvond.simubank;
 
+import com.jvond.simubank.shared.payments.PaymentMethod;
+
+import com.jvond.simubank.shared.payments.ActualPaymentMethod;
+
+import com.jvond.simubank.apis.payments.domain.valueobjects.PaymentIntent;
+
+import com.jvond.simubank.apis.payments.adapters.stripe.StripePaymentProvider;
+
+import com.jvond.simubank.apis.payments.adapters.stripe.StripePix;
+
 import com.jvond.simubank.apis.users.domain.aggregates.*;
 import com.jvond.simubank.apis.users.domain.ports.*;
 import com.jvond.simubank.apis.users.domain.valueobjects.Email;
@@ -7,6 +17,11 @@ import com.jvond.simubank.apis.payments.domain.aggregates.Payment;
 import com.jvond.simubank.apis.payments.domain.ports.PaymentRepository;
 import org.springframework.transaction.ReactiveTransactionManager;
 import org.springframework.transaction.reactive.TransactionalOperator;
+import com.jvond.simubank.apis.payments.adapters.stripe.StripeSandboxGateway;
+import com.jvond.simubank.apis.payments.domain.ports.PaymentStrategy.ProviderResult;
+import com.jvond.simubank.apis.payments.domain.valueobjects.PixCharge;
+import reactor.core.publisher.Mono;
+import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -136,6 +151,12 @@ class UsersFeaturesIT {
 	com.jvond.simubank.shared.identity.CurrentActor currentActor;
 	@org.springframework.test.context.bean.override.mockito.MockitoBean
 	com.jvond.simubank.apis.clients.domain.ports.AddressValidator clientAddresses;
+	@org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+	StripeSandboxGateway stripeGateway;
+	@org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+	StripePaymentProvider stripeProvider;
+	@org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+	StripePix stripePix;
 	@Autowired
 	UserRepository users;
 	@Autowired
@@ -242,6 +263,294 @@ class UsersFeaturesIT {
 		assertEquals(Payment.Status.SUCCEEDED, result.status());
 		payments.deleteByUser(owner).block(Duration.ofSeconds(10));
 		assertNull(payments.get(id).block(Duration.ofSeconds(10)));
+	}
+
+	@Test
+	void peerPixCreditsOnlyTheOfflineBeneficiaryAndRejectsInvalidOrLateEvents() throws Exception {
+		UUID sender = UUID.randomUUID(), receiver = UUID.randomUUID();
+		UUID source = pixAccount(sender, "pix-sender@example.com");
+		UUID destination = pixAccount(receiver, "pix-receiver@example.com");
+		UUID other = pixAccount(UUID.randomUUID(), "pix-alternate@example.com");
+		stubPix();
+		String cookie = loginCookies("pix-sender@example.com").getFirst();
+		UUID id = UUID.randomUUID();
+		postPix(cookie, id, source).expectStatus().isBadRequest();
+		postPix(cookie, id, UUID.randomUUID()).expectStatus().isBadRequest();
+		postPix(cookie, id, destination).expectStatus().isAccepted();
+		postPix(cookie, id, destination).expectStatus().isAccepted();
+		postPix(cookie, id, other)
+			.expectStatus()
+			.isBadRequest()
+			.expectBody()
+			.jsonPath("$.code")
+			.isEqualTo("PAYMENT_IDEMPOTENCY_CONFLICT");
+		awaitPix(id, cookie);
+		pixSuccess(id, 999, "evt_wrong_" + id).expectStatus().isBadRequest();
+		assertEquals(0L, balance(receiver));
+
+		for (String event : List.of("evt_" + id, "evt_" + id, "evt_again_" + id)) {
+			pixSuccess(id, 1000, event).expectStatus().isNoContent();
+		}
+
+		assertEquals(1000L, balance(receiver));
+		assertEquals(0L, balance(sender));
+
+		for (int i = 0; i < 60; i++) {
+			long rows = database.sql("""
+				SELECT count(*) AS total
+				FROM simubank.statement_entries
+				WHERE reference_id = :id
+				    AND status = 'SUCCEEDED'
+				    AND (
+				        (user_id = :recipient AND direction = 'DEPOSIT')
+				        OR (user_id = :sender AND direction = 'EXTERNAL_OUT')
+				    )
+				""")
+				.bind("id", id)
+				.bind("recipient", receiver)
+				.bind("sender", sender)
+				.map((row, metadata) -> row.get("total", Long.class))
+				.one()
+				.block();
+
+			if (rows == 2) {
+				return;
+			}
+
+			Thread.sleep(200);
+		}
+
+		fail("Missing Pix statement entries");
+	}
+
+	@Test
+	void sharedPixSupportsCancellationExpiryAndConcurrentConfirmation() throws Exception {
+		UUID receiver = UUID.randomUUID();
+		pixAccount(receiver, "pix-owner@example.com");
+		stubPix();
+		String cookie = loginCookies("pix-owner@example.com").getFirst();
+		UUID canceled = UUID.randomUUID(), expired = UUID.randomUUID(), race = UUID.randomUUID();
+		UUID paid = UUID.randomUUID(), failed = UUID.randomUUID();
+		List<UUID> charges = List.of(
+			canceled,
+			expired,
+			race,
+			paid,
+			failed
+		);
+
+		for (UUID id : charges) {
+			postPix(cookie, id, null).expectStatus().isAccepted();
+		}
+
+		for (UUID id : charges) {
+			awaitPix(id, cookie);
+		}
+
+		pixAccount(UUID.randomUUID(), "pix-other@example.com");
+		String outsider = loginCookies("pix-other@example.com").getFirst();
+		http.get()
+			.uri("/api/payments/" + paid)
+			.cookie("__Host-simubank-access", outsider)
+			.exchange()
+			.expectStatus()
+			.isNotFound();
+		cancelPix(outsider, paid).expectStatus().isBadRequest();
+		pixEvent(
+			failed,
+			1000,
+			"evt_failure_" + failed,
+			"payment_intent.payment_failed"
+		).expectStatus().isNoContent();
+		cancelPix(cookie, canceled).expectStatus().isAccepted();
+		database.sql("""
+			UPDATE simubank.payments
+			SET pix_expires_at = now() - INTERVAL '1 minute'
+			WHERE id = :id
+			""")
+			.bind("id", expired)
+			.fetch()
+			.rowsUpdated()
+			.block();
+
+		for (UUID id : List.of(canceled, expired, failed)) {
+			pixSuccess(id, 1000, "evt_" + id).expectStatus().isNoContent();
+		}
+
+		assertEquals(0L, balance(receiver));
+		pixSuccess(paid, 1000, "evt_" + paid).expectStatus().isNoContent();
+		assertEquals(1000L, balance(receiver));
+		var cancellation = java.util.concurrent.CompletableFuture.supplyAsync(
+			() -> cancelPix(cookie, race).returnResult(Void.class).getStatus().value()
+		);
+		pixSuccess(race, 1000, "evt_" + race).expectStatus().isNoContent();
+		int status = cancellation.get(20, java.util.concurrent.TimeUnit.SECONDS);
+		assertTrue(status == 202 || status == 400);
+		assertEquals(status == 202 ? 1000L : 2000L, balance(receiver));
+	}
+
+	private UUID pixAccount(UUID user, String email) throws Exception {
+		createActiveUser(user, email);
+		UUID account = UUID.randomUUID();
+		database.sql("""
+			INSERT INTO simubank.bank_accounts (id, user_id, client_id)
+			VALUES (:id, :owner, :client)
+			""")
+			.bind("id", account)
+			.bind("owner", user)
+			.bind("client", UUID.randomUUID())
+			.fetch()
+			.rowsUpdated()
+			.block();
+		return account;
+	}
+
+	private void stubPix() {
+		when(currentActor.current()).thenAnswer(
+			invocation -> new com.jvond.simubank.apis.authentication.adapters.security.SecurityContextActor().current()
+		);
+		doReturn(true).when(stripeGateway).configured();
+		doReturn(Mono.just(ActualPaymentMethod.of(PaymentMethod.PIX))).when(stripeProvider)
+			.resolveActualMethod(startsWith("pi_peer_"));
+		doReturn(Mono.empty()).when(stripeProvider).closeUnfinished(startsWith("pi_peer_"), isNull(), any());
+		doAnswer(invocation -> {
+			PaymentIntent p = invocation.getArgument(0);
+			var pix = new PixCharge(
+				null,
+				"pix-test",
+				"https://example.com/qr.png",
+				Instant.now().plusSeconds(300)
+			);
+
+			return Mono.just(
+				new ProviderResult(
+					Payment.Status.REQUIRES_ACTION,
+					"pi_peer_" + p.id(),
+					null,
+					null,
+					null,
+					pix
+				)
+			);
+		}).when(stripePix).start(any());
+	}
+
+	private long balance(UUID user) {
+		return database.sql("""
+			SELECT balance
+			FROM simubank.bank_accounts
+			WHERE user_id = :id
+			""")
+			.bind("id", user)
+			.map((row, metadata) -> row.get("balance", Long.class))
+			.one()
+			.block();
+	}
+
+	private WebTestClient.ResponseSpec postPix(String cookie, UUID id, UUID destination) {
+		Map<String, Object> body = new HashMap<>(
+			Map.of(
+				"idempotencyKey",
+				id,
+				"amount",
+				1000
+			)
+		);
+
+		if (destination != null) {
+			body.put("destinationAccount", destination);
+		}
+
+		return http.post()
+			.uri("/api/payments/pix")
+			.cookie("__Host-simubank-access", cookie)
+			.header("Origin", "https://test.example")
+			.bodyValue(body)
+			.exchange();
+	}
+
+	private WebTestClient.ResponseSpec cancelPix(String cookie, UUID id) {
+		return http.delete()
+			.uri("/api/payments/pix/" + id)
+			.cookie("__Host-simubank-access", cookie)
+			.header("Origin", "https://test.example")
+			.exchange();
+	}
+
+	private void awaitPix(UUID id, String cookie) throws Exception {
+		for (int i = 0; i < 60; i++) {
+			String status = database.sql("""
+				SELECT status
+				FROM simubank.payments
+				WHERE id = :id
+				""")
+				.bind("id", id)
+				.map((row, metadata) -> row.get("status", String.class))
+				.one()
+				.block();
+
+			if (Payment.Status.REQUIRES_ACTION.name().equals(status)) {
+				break;
+			}
+
+			Thread.sleep(200);
+		}
+
+		http.get()
+			.uri("/api/payments/" + id)
+			.cookie("__Host-simubank-access", cookie)
+			.exchange()
+			.expectStatus()
+			.isOk()
+			.expectBody()
+			.jsonPath("$.copyPaste")
+			.isEqualTo("pix-test")
+			.jsonPath("$.qrCodeUrl")
+			.isEqualTo("https://example.com/qr.png");
+	}
+
+	private WebTestClient.ResponseSpec pixSuccess(UUID id, long amount, String eventId) throws Exception {
+		return pixEvent(
+			id,
+			amount,
+			eventId,
+			"payment_intent.succeeded"
+		);
+	}
+
+	private WebTestClient.ResponseSpec pixEvent(
+		UUID id,
+		long amount,
+		String eventId,
+		String type
+	) throws Exception {
+		String raw = """
+                {"id":"%s","type":"%s","livemode":false,"data":{"object":{
+                "id":"pi_peer_%s","amount":%d,"currency":"brl","metadata":{"simubank_payment_id":"%s"}}}}
+                """.formatted(
+			eventId,
+			type,
+			id,
+			amount,
+			id
+		);
+		long timestamp = Instant.now().getEpochSecond();
+		var mac = javax.crypto.Mac.getInstance("HmacSHA256");
+		mac.init(
+			new javax.crypto.spec.SecretKeySpec(
+				"whsec_integration_test_secret".getBytes(StandardCharsets.UTF_8),
+				"HmacSHA256"
+			)
+		);
+		String signature = "t=" + timestamp + ",v1=" + HexFormat.of()
+			.formatHex(mac.doFinal((timestamp + "." + raw).getBytes(StandardCharsets.UTF_8)));
+
+		return http.post()
+			.uri("/internal/payments/stripe/webhook")
+			.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+			.header("Stripe-Signature", signature)
+			.bodyValue(raw)
+			.exchange();
 	}
 
 	@Test

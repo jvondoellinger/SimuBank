@@ -5,6 +5,8 @@ import reactor.core.publisher.Mono;
 import java.util.UUID;
 
 public interface AccountLedger {
+	Mono<UUID> ownerOf(UUID accountId);
+
 	Mono<Boolean> hasAccount(UUID userId);
 
 	Mono<Void> apply(

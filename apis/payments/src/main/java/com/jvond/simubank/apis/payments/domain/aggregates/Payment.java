@@ -1,9 +1,10 @@
 package com.jvond.simubank.apis.payments.domain.aggregates;
 
+import com.jvond.simubank.apis.payments.domain.valueobjects.PixCharge;
 import com.jvond.simubank.shared.payments.ActualPaymentMethod;
 import java.time.Instant;
-import java.util.UUID;
 import java.util.Objects;
+import java.util.UUID;
 
 public record Payment(
 	UUID id,
@@ -21,8 +22,49 @@ public record Payment(
 	long refundedAmount,
 	long version,
 	Instant createdAt,
-	Instant updatedAt
+	Instant updatedAt,
+	PixCharge pix
 ) {
+
+	public Payment(
+		UUID id,
+		UUID userId,
+		Method method,
+		Direction direction,
+		long amount,
+		String description,
+		Status status,
+		Boolean expectedSuccess,
+		ActualPaymentMethod actualMethod,
+		String intentId,
+		String sessionId,
+		String actionUrl,
+		long refundedAmount,
+		long version,
+		Instant createdAt,
+		Instant updatedAt
+	) {
+		this(
+			id,
+			userId,
+			method,
+			direction,
+			amount,
+			description,
+			status,
+			expectedSuccess,
+			actualMethod,
+			intentId,
+			sessionId,
+			actionUrl,
+			refundedAmount,
+			version,
+			createdAt,
+			updatedAt,
+			null
+		);
+	}
+
 	public enum Method {
 		CARD, CREDIT_CARD, DEBIT_CARD, PIX, BOLETO, APPLE_PAY, GOOGLE_PAY, DYNAMIC_CHECKOUT;
 
@@ -42,6 +84,7 @@ public record Payment(
 		SUCCEEDED,
 		FAILED,
 		CANCELED,
+		EXPIRED,
 		REFUND_PENDING,
 		PARTIALLY_REFUNDED,
 		REFUNDED,
@@ -53,7 +96,15 @@ public record Payment(
 		}
 	}
 
+	public boolean hasInstructions() {
+		return pix != null && status == Status.REQUIRES_ACTION && !pix.expired(Instant.now());
+	}
+
 	public Payment {
+		if (pix != null && (method != Method.PIX || direction != Direction.DEPOSIT || userId.equals(pix.senderId()))) {
+			throw new IllegalArgumentException("INVALID_PIX_CHARGE");
+		}
+
 		Objects.requireNonNull(id);
 		Objects.requireNonNull(userId);
 		Objects.requireNonNull(method);

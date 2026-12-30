@@ -46,6 +46,11 @@ public final class AccountService implements AccountLedger {
 	}
 
 	@Override
+	public Mono<UUID> ownerOf(UUID accountId) {
+		return accounts.ownerOf(accountId);
+	}
+
+	@Override
 	public Mono<Boolean> hasAccount(UUID userId) {
 		return accounts.findByUser(userId).hasElement();
 	}

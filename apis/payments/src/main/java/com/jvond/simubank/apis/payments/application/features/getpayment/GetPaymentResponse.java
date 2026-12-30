@@ -17,7 +17,10 @@ public record GetPaymentResponse(
 	long refundedAmount,
 	Instant createdAt,
 	Instant updatedAt,
-	Currency currency
+	Currency currency,
+	String copyPaste,
+	String qrCodeUrl,
+	Instant expiresAt
 ) {
 	@Override
 	public String toString() {

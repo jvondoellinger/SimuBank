@@ -99,6 +99,15 @@ Configurações principais em `application.properties`:
 - `banking.support.*` — `DEVELOPER_SUPPORT_ENABLED` e `DEVELOPER_SUPPORT_PAYMENT_LINK`.
 - `authentication.stripe-webhook.*` — `STRIPE_WEBHOOK_CURRENT_KEY`, `STRIPE_WEBHOOK_NEXT_KEY`, `STRIPE_WEBHOOK_ALLOWED_IPS`, tolerância temporal e limite de tamanho do corpo.
 
+## Pix entre usuários no sandbox
+
+O Pix entre usuários usa um [PaymentIntent da Stripe](https://docs.stripe.com/payments/pix/accept-a-payment?payment-ui=direct-api) em BRL e dados de cobrança fictícios. Requer chave de teste, Pix habilitado e o webhook assinado descrito abaixo. A transferência interna continua usando o saldo do remetente em `POST /api/accounts/me/transfers`.
+
+1. Envie `POST /api/payments/pix` com `idempotencyKey` (UUID), `amount` (centavos), `description` opcional e `destinationAccount` (UUID da conta de outro titular). Para gerar uma cobrança própria compartilhável, omita `destinationAccount`. Reutilize a chave apenas para repetir a mesma operação.
+2. A resposta `202` identifica o pagamento. Consulte `GET /api/payments/{id}` até `REQUIRES_ACTION`. Compartilhe `qrCodeUrl` (PNG) ou `copyPaste` até `expiresAt`. Use `actionUrl` para simular o pagamento na Stripe. Apenas os participantes autenticados podem consultar ou cancelar com `DELETE /api/payments/pix/{id}` enquanto a cobrança estiver em `PENDING` ou `REQUIRES_ACTION`.
+3. Após `payment_intent.succeeded` validado, o beneficiário recebe o crédito mesmo offline. Consulte `GET /api/statements` e `GET /api/statements/{reference}/history`. O evento `PaymentStatusChanged` informa o depósito e, em envios identificados, registra `EXTERNAL_OUT` para o iniciador sem debitar seu saldo. Quem paga um código compartilhado fora da aplicação não é identificado como usuário.
+4. O backend confere a validade ao liquidar e encerra cobranças vencidas periodicamente (`banking.payments.pix.expiry-interval`, padrão de 30 s). Cancelamento e confirmação disputam o mesmo bloqueio. Uma confirmação tardia após falha, cancelamento ou expiração não gera crédito. Confira divergências no sandbox antes de qualquer conciliação manual.
+
 ## Configuração do webhook Stripe
 
 Após disponibilizar o endereço HTTPS da API, criar um endpoint de sandbox no Stripe Workbench com o caminho `/internal/payments/stripe/webhook`. Selecionar os eventos `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.processing`, `payment_intent.requires_action`, `payment_intent.canceled`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` e `refund.failed`. Salvar o segredo de assinatura em `STRIPE_WEBHOOK_CURRENT_KEY`, usando o armazenamento de segredos do ambiente de execução. A API aceita a chave próxima durante a rotação. Configurar proxies confiáveis e cabeçalho de origem de acordo com a topologia real do Render e validar a [lista oficial de IPs](https://stripe.com/files/ips/ips_webhooks.json). Executar testes de assinatura, replay idempotente e uma operação assíncrona completa após o deploy.

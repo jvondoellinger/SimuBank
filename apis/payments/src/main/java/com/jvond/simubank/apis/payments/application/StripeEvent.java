@@ -1,10 +1,10 @@
 package com.jvond.simubank.apis.payments.application;
 
+import com.jvond.simubank.apis.payments.domain.aggregates.Payment.Status;
 import java.util.Currency;
 import java.util.Locale;
-import com.jvond.simubank.apis.payments.domain.aggregates.Payment.Status;
-import tools.jackson.databind.JsonNode;
 import java.util.UUID;
+import tools.jackson.databind.JsonNode;
 
 public record StripeEvent(
 	String id,
@@ -41,6 +41,12 @@ public record StripeEvent(
 		long amount = object.path(session == null ? "amount" : "amount_total").asLong(-1);
 		String code = text(object, "currency");
 		Currency currency = code == null ? null : Currency.getInstance(code.toUpperCase(Locale.ROOT));
+
+		if ("payment_intent.succeeded".equals(type) && object.has("amount_received") && object.path("amount_received")
+			.asLong(-1) != amount) {
+			throw new IllegalArgumentException("STRIPE_AMOUNT_MISMATCH");
+		}
+
 		Status target = switch (type) {
 			case "payment_intent.succeeded", "checkout.session.async_payment_succeeded" -> Status.SUCCEEDED;
 			case "checkout.session.completed" -> "paid".equals(text(object, "payment_status"))
