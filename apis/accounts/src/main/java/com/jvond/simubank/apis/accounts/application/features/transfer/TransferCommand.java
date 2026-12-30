@@ -7,7 +7,7 @@ import com.jvond.simubank.shared.commands.Command;
 public record TransferCommand(
 	UUID userId,
 	UUID destinationAccount,
-	RecipientKey recipient,
+	RecipientKey<?> recipient,
 	UUID reference,
 	long amount
 ) implements Command<UUID> {

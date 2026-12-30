@@ -4,8 +4,8 @@ import com.jvond.simubank.apis.clients.domain.aggregates.Client;
 import com.jvond.simubank.apis.clients.domain.ports.ClientRepository;
 import com.jvond.simubank.apis.clients.domain.valueobjects.Address;
 import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
-import com.jvond.simubank.shared.identity.CpfOwnerLookup;
 import com.jvond.simubank.apis.clients.domain.valueobjects.Cpf;
+import com.jvond.simubank.shared.identity.CpfOwnerLookup;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -31,7 +31,8 @@ final class R2dbcClientAdapter implements ClientRepository, CpfOwnerLookup {
 
 	@Override
 	public Mono<Client> findByUser(UUID userId) {
-		return data.details(userId).map(ClientDetails::toDomain);
+		return data.details(userId)
+			.map(ClientDetails::toDomain);
 	}
 
 	@Override
@@ -45,7 +46,8 @@ final class R2dbcClientAdapter implements ClientRepository, CpfOwnerLookup {
 			address.city(),
 			address.state(),
 			cutoff
-		).hasElement();
+		)
+			.hasElement();
 	}
 
 	@Override
@@ -69,12 +71,14 @@ final class R2dbcClientAdapter implements ClientRepository, CpfOwnerLookup {
 			new ClientRow(
 				client.id(),
 				client.userId(),
-				client.cpf().value(),
+				client.cpf()
+					.value(),
 				client.fullName(),
 				client.birthDate(),
 				addressId
 			)
-		).then();
+		)
+			.then();
 	}
 
 	@Override
@@ -88,12 +92,14 @@ final class R2dbcClientAdapter implements ClientRepository, CpfOwnerLookup {
 					client.fullName(),
 					client.birthDate(),
 					addressId
-				).then(previous.equals(addressId) ? Mono.empty() : data.deleteUnusedAddress(previous))
+				)
+					.then(previous.equals(addressId) ? Mono.empty() : data.deleteUnusedAddress(previous))
 			);
 	}
 
 	@Override
 	public Mono<Void> deleteByUser(UUID userId) {
-		return data.remove(userId).flatMap(data::deleteUnusedAddress);
+		return data.remove(userId)
+			.flatMap(data::deleteUnusedAddress);
 	}
 }

@@ -4,7 +4,7 @@ import com.jvond.simubank.apis.accounts.domain.aggregates.BankAccount;
 import com.jvond.simubank.shared.money.Money;
 import com.jvond.simubank.shared.accounts.AccountLedger.Operation;
 import org.junit.jupiter.api.Test;
-import com.jvond.simubank.apis.accounts.domain.valueobjects.SimulatedPhone;
+import com.jvond.simubank.shared.accounts.PhoneKey;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -13,7 +13,8 @@ class BankAccountTest {
 		return new BankAccount(
 			UUID.randomUUID(),
 			UUID.randomUUID(),
-			new SimulatedPhone("00900000001"),
+			new PhoneKey("00900000001"),
+			UUID.randomUUID(),
 			0,
 			0
 		);

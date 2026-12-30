@@ -198,9 +198,17 @@ export function recipientKey(values, account) {
   } else if (type === "PHONE") {
     value = value.replace(/[() -]/g, "");
     if (!/^009\d{8}$/.test(value)) {
-      throw Error("Use o telefone simulado com DDD 00 exibido no painel do destinatário.");
+      throw Error("Use o telefone com DDD 00 exibido no painel do destinatário.");
     }
-    if (value === account.simulatedPhone) {
+    if (value === account.phone) {
+      throw Error("Escolha uma conta de outro titular.");
+    }
+  } else if (type === "RANDOM") {
+    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value)) {
+      throw Error("Confira a chave aleatória do destinatário.");
+    }
+    value = value.toLowerCase();
+    if (value === account.randomKey) {
       throw Error("Escolha uma conta de outro titular.");
     }
   } else {

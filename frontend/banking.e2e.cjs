@@ -60,7 +60,7 @@ const own = "00000000-1111-4222-8333-000000000000",
           const fixtures = {
             "/api/authentication/sessions": [{ current: true }],
             "/api/clients/me": { fullName: "Pessoa Teste" },
-            "/api/accounts/me": { id: own, simulatedPhone: "00900000001", available: 5000, balance: 5000, reserved: 0 },
+            "/api/accounts/me": { id: own, phone: "00900000001", randomKey: "fe542860-07d7-4210-99a4-c085b7feb518", available: 5000, balance: 5000, reserved: 0 },
             "/api/payments/methods": { PIX: enabled, CARD: true, BOLETO: true },
             "/api/accounts/me/scheduled-payments": [
               {
@@ -132,6 +132,9 @@ const own = "00000000-1111-4222-8333-000000000000",
           await click("[data-copy]");
           assert.equal(await page.evaluate(() => window.copied), "00900000001");
 
+          await btn("Copiar chave aleatória");
+          const myKey = await page.evaluate(() => window.copied);
+          assert.equal(myKey, "fe542860-07d7-4210-99a4-c085b7feb518");
           await btn("Agendar");
           await page.selectOption("dialog select", "INTERNAL_TRANSFER");
           await fill("destination", "935.411.347-80");
@@ -166,6 +169,17 @@ const own = "00000000-1111-4222-8333-000000000000",
           await page.waitForSelector("dialog");
           assert.deepEqual(ops.at(-1)[2].recipient, { type: "EMAIL", value: "recipient@example.com" });
           assert.equal(ops.at(-1)[2].amount, 2030);
+          await btn("Fechar");
+          await page.selectOption("[name=recipientType]", "RANDOM");
+          await fill("destination", myKey);
+          await fill("amount", "3,00");
+          await submit();
+          await page.getByText(/outro titular/).waitFor();
+          const randomKey = "2b62c535-8192-42f8-b36b-0cca6428a1c4";
+          await fill("destination", randomKey);
+          await submit();
+          await page.waitForSelector("dialog");
+          assert.deepEqual(ops.at(-1)[2].recipient, { type: "RANDOM", value: randomKey });
           await btn("Fechar");
           await click("[data-mode=transfer]");
           await page.selectOption("[name=recipientType]", "PHONE");

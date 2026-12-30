@@ -83,7 +83,9 @@ Money inputs and outputs use BRL minor units. Authenticated writes require the s
 | Developer support link | `GET /api/support/developer` |
 | Stripe events | `POST /internal/payments/stripe/webhook` |
 
-For peer Pix, immediate internal transfers and scheduled internal transfers, send a recipient such as `"recipient": {"type":"EMAIL","value":"person@example.com"}`. Use `CPF` for a registered CPF, `EMAIL` for the verified email or `PHONE` for the simulated phone returned as `simulatedPhone` by `GET /api/accounts/me`. Each account gets a unique simulated number with area code 00. It does not receive SMS. The server resolves the active beneficiary before saving the operation. Schedules retain the resolved account even when the email changes. Legacy callers may send `destinationAccount` (account UUID) instead of `recipient`. Sending both is invalid.
+For peer Pix, immediate internal transfers and scheduled internal transfers, send a recipient such as `"recipient": {"type":"EMAIL","value":"person@example.com"}`. Use `CPF` for a registered CPF, `EMAIL` for the verified email or `PHONE` for the phone returned as `phone` by `GET /api/accounts/me`. Each account gets a unique simulated number with area code 00. It does not receive SMS. The server resolves the active beneficiary before saving the operation. Schedules retain the resolved account even when the email changes. Legacy callers may send `destinationAccount` (account UUID) instead of `recipient`. Sending both is invalid.
+
+Each recipient key extends `RecipientKey<T>`. The resolver uses `instanceof` to select the lookup and rejects unknown types, invalid values, self-transfers and inactive beneficiaries. `RANDOM` takes the unique UUID from `randomKey` in `GET /api/accounts/me`. It is independent of the account ID. All key types share the same Pix flow.
 
 Payment creation, transfers and schedules require a UUID idempotency reference. Reusing it with different parameters conflicts. Scheduled internal transfers execute automatically when due. Stripe payments initiate when due, and Pix and other methods that require user action return a Checkout URL and await provider confirmation.
 

@@ -6,7 +6,10 @@ import com.jvond.simubank.shared.accounts.RecipientDirectory;
 import com.jvond.simubank.shared.accounts.RecipientKey;
 import com.jvond.simubank.shared.identity.AccountIdentityLookup;
 import com.jvond.simubank.shared.identity.CpfOwnerLookup;
-import com.jvond.simubank.apis.accounts.domain.valueobjects.SimulatedPhone;
+import com.jvond.simubank.shared.accounts.CpfKey;
+import com.jvond.simubank.shared.accounts.EmailKey;
+import com.jvond.simubank.shared.accounts.PhoneKey;
+import com.jvond.simubank.shared.accounts.RandomKey;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -28,23 +31,33 @@ public final class AccountRecipientDirectory implements RecipientDirectory {
 	}
 
 	@Override
-	public Mono<UUID> resolve(UUID sender, RecipientKey key) {
-		if (key.type() == null || key.value() == null || key.value().isBlank() || key.value().length() > 254) {
-			return Mono.error(new IllegalArgumentException("INVALID_RECIPIENT"));
-		}
-
-		String value = key.value().strip();
-		Mono<UUID> owner = switch (key.type()) {
-			case PHONE -> accounts.ownerOfPhone(new SimulatedPhone(value));
-			case CPF -> clients.ownerOfCpf(value);
-			case EMAIL -> identities.ownerOfVerifiedEmail(value);
-		};
-
-		return owner.filter(id -> !sender.equals(id))
+	public Mono<UUID> resolve(UUID sender, RecipientKey<?> key) {
+		return findOwner(key)
+			.filter(id -> !sender.equals(id))
 			.flatMap(identities::find)
 			.filter(AccountIdentityLookup.Account::active)
 			.flatMap(account -> accounts.findByUser(account.id()))
 			.map(BankAccount::id)
 			.switchIfEmpty(Mono.error(new IllegalArgumentException("INVALID_RECIPIENT")));
+	}
+
+	private Mono<UUID> findOwner(RecipientKey<?> key) {
+		if (key instanceof CpfKey cpf) {
+			return clients.ownerOfCpf(cpf.value());
+		}
+
+		if (key instanceof EmailKey email) {
+			return identities.ownerOfVerifiedEmail(email.value());
+		}
+
+		if (key instanceof PhoneKey phone) {
+			return accounts.ownerOfPhone(phone);
+		}
+
+		if (key instanceof RandomKey random) {
+			return accounts.ownerOfRandomKey(random);
+		}
+
+		return Mono.error(new IllegalArgumentException("INVALID_RECIPIENT"));
 	}
 }

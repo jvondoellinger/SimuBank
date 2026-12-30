@@ -12,7 +12,7 @@ public record CreateScheduleCommand(
 	UUID idempotencyKey,
 	PaymentMethod method,
 	UUID destinationAccount,
-	RecipientKey recipient,
+	RecipientKey<?> recipient,
 	long amount,
 	String description,
 	Instant dueAt

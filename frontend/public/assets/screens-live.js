@@ -70,19 +70,29 @@ function showAmounts(root, account, page) {
 }
 
 function accountPanel(panel, account) {
-  if (!account?.simulatedPhone) {
+  if (!account?.phone) {
     rowNotice(panel, "A conta ainda não está disponível.");
     return;
   }
-  panel.innerHTML = `<h2 class="font-headline text-title-lg">Minha conta</h2>
-    <label class="flex flex-col gap-gutter-xs font-label text-label-md">Telefone simulado para receber transferências
-      <input readonly data-copy-value class="${fieldStyle} font-mono" value="${esc(account.simulatedPhone?.replace(/^(..)(.....)(....)$/, "($1) $2-$3"))}">
+  panel.innerHTML = '<h2 class="font-headline text-title-lg">Minhas chaves</h2>';
+  const phone = account.phone.replace(/^(..)(.....)(....)$/, "($1) $2-$3");
+  for (const [label, action, display, value] of [
+    ["Telefone", "Copiar telefone", phone, account.phone],
+    ["Chave aleatória", "Copiar chave aleatória", account.randomKey, account.randomKey],
+  ]) {
+    if (!value) continue;
+    const row = document.createElement("div");
+    row.className = "flex flex-col gap-gutter-xs";
+    row.innerHTML = `<label class="flex flex-col gap-gutter-xs font-label text-label-md">${label}
+      <input readonly data-copy-value class="${fieldStyle} font-mono" value="${esc(display)}">
     </label>
     <div class="flex items-center gap-gutter-sm">
-      <button type="button" class="${secondaryStyle}" data-copy>Copiar telefone</button>
+      <button type="button" class="${secondaryStyle}" data-copy>${action}</button>
       <span data-copy-status role="status"></span>
     </div>`;
-  bindCopy(panel, account.simulatedPhone);
+    bindCopy(row, value);
+    panel.append(row);
+  }
 }
 
 const modes = {

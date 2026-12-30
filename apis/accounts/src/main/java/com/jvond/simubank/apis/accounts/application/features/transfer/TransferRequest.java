@@ -5,7 +5,7 @@ import com.jvond.simubank.shared.accounts.RecipientKey;
 
 public record TransferRequest(
 	UUID destinationAccount,
-	RecipientKey recipient,
+	RecipientKey<?> recipient,
 	UUID reference,
 	long amount
 ) {

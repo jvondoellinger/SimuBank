@@ -6,7 +6,7 @@ import com.jvond.simubank.shared.accounts.RecipientKey;
 public record CreatePixRequest(
 	UUID idempotencyKey,
 	UUID destinationAccount,
-	RecipientKey recipient,
+	RecipientKey<?> recipient,
 	long amount,
 	String description
 ) {

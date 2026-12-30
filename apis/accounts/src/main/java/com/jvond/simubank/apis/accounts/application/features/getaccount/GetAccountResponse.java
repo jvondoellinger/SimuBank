@@ -5,7 +5,8 @@ import java.util.UUID;
 
 public record GetAccountResponse(
 	UUID id,
-	String simulatedPhone,
+	String phone,
+	UUID randomKey,
 	long balance,
 	long reserved,
 	long available,

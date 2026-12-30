@@ -9,7 +9,7 @@ public record CreatePixCommand(
 	UUID userId,
 	UUID idempotencyKey,
 	UUID destinationAccount,
-	RecipientKey recipient,
+	RecipientKey<?> recipient,
 	long amount,
 	String description
 ) implements Command<Payment> {

@@ -174,7 +174,8 @@ export function recipientFields() {
       <select name="recipientType" class="${fieldStyle}">
         <option value="CPF">CPF</option>
         <option value="EMAIL">E-mail</option>
-        <option value="PHONE">Telefone simulado</option>
+        <option value="PHONE">Telefone</option>
+        <option value="RANDOM">Chave aleatória</option>
       </select>
     </label>
     ${field("Destinatário", "destination", "text", 'autocomplete="off" autocapitalize="none" spellcheck="false"')}
@@ -187,6 +188,7 @@ export function bindRecipientFields(form) {
     CPF: ["000.000.000-00", "numeric", 14],
     EMAIL: ["nome@exemplo.com", "email", 254],
     PHONE: ["(00) 90000-0000", "tel", 15],
+    RANDOM: ["Cole a chave aleatória", "text", 36],
   };
   function configure() {
     const [example, mode, length] = formats[recipientType.value];

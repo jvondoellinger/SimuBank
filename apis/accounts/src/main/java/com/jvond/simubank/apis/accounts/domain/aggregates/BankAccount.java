@@ -2,18 +2,19 @@ package com.jvond.simubank.apis.accounts.domain.aggregates;
 
 import com.jvond.simubank.shared.accounts.AccountLedger.Operation;
 import com.jvond.simubank.shared.money.Money;
-import com.jvond.simubank.apis.accounts.domain.valueobjects.SimulatedPhone;
+import com.jvond.simubank.shared.accounts.PhoneKey;
 import java.util.UUID;
 
 public record BankAccount(
 	UUID id,
 	UUID userId,
-	SimulatedPhone simulatedPhone,
+	PhoneKey phone,
+	UUID randomKey,
 	long balance,
 	long reserved
 ) {
 	public BankAccount {
-		if (id == null || userId == null || simulatedPhone == null || balance < 0 || reserved < 0
+		if (id == null || userId == null || phone == null || randomKey == null || balance < 0 || reserved < 0
 			|| reserved > balance) {
 			throw new IllegalArgumentException("INVALID_ACCOUNT_STATE");
 		}
@@ -36,7 +37,8 @@ public record BankAccount(
 				yield new BankAccount(
 					id,
 					userId,
-					simulatedPhone,
+					phone,
+					randomKey,
 					balance,
 					Math.addExact(reserved, value)
 				);
@@ -46,7 +48,8 @@ public record BankAccount(
 				yield new BankAccount(
 					id,
 					userId,
-					simulatedPhone,
+					phone,
+					randomKey,
 					balance - value,
 					reserved - value
 				);
@@ -56,7 +59,8 @@ public record BankAccount(
 				yield new BankAccount(
 					id,
 					userId,
-					simulatedPhone,
+					phone,
+					randomKey,
 					balance,
 					reserved - value
 				);
@@ -64,7 +68,8 @@ public record BankAccount(
 			case DEPOSIT, REFUND, TRANSFER_CREDIT -> new BankAccount(
 				id,
 				userId,
-				simulatedPhone,
+				phone,
+				randomKey,
 				Math.addExact(balance, value),
 				reserved
 			);
@@ -73,7 +78,8 @@ public record BankAccount(
 				yield new BankAccount(
 					id,
 					userId,
-					simulatedPhone,
+					phone,
+					randomKey,
 					balance - value,
 					reserved
 				);

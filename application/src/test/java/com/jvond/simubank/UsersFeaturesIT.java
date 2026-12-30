@@ -395,23 +395,100 @@ class UsersFeaturesIT {
 		pixAccount(sender, "phone-sender@example.com");
 		pixAccount(receiver, "phone-receiver@example.com");
 		stubPix();
-		String cookie = loginCookies("phone-sender@example.com").getFirst();
-		String receiverCookie = loginCookies("phone-receiver@example.com").getFirst();
-		String phone = simulatedPhone(receiverCookie);
+		String cookie = loginCookies("phone-sender@example.com")
+			.getFirst();
+		String receiverCookie = loginCookies("phone-receiver@example.com")
+			.getFirst();
+		String phone = accountField(receiverCookie, "phone");
 		assertTrue(phone.matches("009[0-9]{8}"));
-		for (String invalid : List.of(simulatedPhone(cookie), "11912345678", "invalid")) {
-			pixToPhone(cookie, UUID.randomUUID(), invalid).expectStatus().isBadRequest();
+		for (String invalid : List.of(accountField(cookie, "phone"), "11912345678", "invalid")) {
+			pixByKey(
+				cookie,
+				UUID.randomUUID(),
+				"PHONE",
+				invalid
+			)
+				.expectStatus()
+				.isBadRequest();
 		}
 
 		UUID id = UUID.randomUUID();
-		pixToPhone(cookie, id, phone).expectStatus().isAccepted();
+		pixByKey(
+			cookie,
+			id,
+			"PHONE",
+			phone
+		)
+			.expectStatus()
+			.isAccepted();
 		awaitPix(id, cookie);
-		pixSuccess(id, 1000, "evt_" + id).expectStatus().isNoContent();
+		pixSuccess(id, 1000, "evt_" + id)
+			.expectStatus()
+			.isNoContent();
 		assertEquals(1000L, balance(receiver));
 		assertEquals(0L, balance(sender));
 	}
 
-	private String simulatedPhone(String cookie) {
+	@Test
+	void randomPixKeyIsDistinctFromAccountIdAndRejectsOtherTypes() throws Exception {
+		UUID sender = UUID.randomUUID(), receiver = UUID.randomUUID();
+		pixAccount(sender, "key-sender@example.com");
+		UUID account = pixAccount(receiver, "key-receiver@example.com");
+		stubPix();
+		String cookie = loginCookies("key-sender@example.com")
+			.getFirst();
+		String receiverCookie = loginCookies("key-receiver@example.com")
+			.getFirst();
+		String randomKey = accountField(receiverCookie, "randomKey");
+		assertNotEquals(account.toString(), randomKey);
+
+		var incompatibleTypes = List.of(
+			"UNKNOWN",
+			"CPF",
+			"EMAIL",
+			"PHONE"
+		);
+
+		for (String type : incompatibleTypes) {
+			pixByKey(
+				cookie,
+				UUID.randomUUID(),
+				type,
+				randomKey
+			)
+				.expectStatus()
+				.isBadRequest();
+		}
+
+		for (String invalid : List.of("abc", account.toString(), accountField(cookie, "randomKey"))) {
+			pixByKey(
+				cookie,
+				UUID.randomUUID(),
+				"RANDOM",
+				invalid
+			)
+				.expectStatus()
+				.isBadRequest();
+		}
+
+		UUID id = UUID.randomUUID();
+		pixByKey(
+			cookie,
+			id,
+			"RANDOM",
+			randomKey
+		)
+			.expectStatus()
+			.isAccepted();
+		awaitPix(id, cookie);
+		pixSuccess(id, 1000, "evt_" + id)
+			.expectStatus()
+			.isNoContent();
+		assertEquals(1000L, balance(receiver));
+		assertEquals(0L, balance(sender));
+	}
+
+	private String accountField(String cookie, String field) {
 		var response = http.get()
 			.uri("/api/accounts/me")
 			.cookie("__Host-simubank-access", cookie)
@@ -424,11 +501,16 @@ class UsersFeaturesIT {
 		return tools.jackson.databind.json.JsonMapper.builder()
 			.build()
 			.readTree(response.getResponseBody())
-			.path("simulatedPhone")
+			.path(field)
 			.asText();
 	}
 
-	private WebTestClient.ResponseSpec pixToPhone(String cookie, UUID id, String phone) {
+	private WebTestClient.ResponseSpec pixByKey(
+		String cookie,
+		UUID id,
+		String type,
+		String value
+	) {
 		return http.post()
 			.uri("/api/payments/pix")
 			.cookie("__Host-simubank-access", cookie)
@@ -442,9 +524,9 @@ class UsersFeaturesIT {
 					"recipient",
 					Map.of(
 						"type",
-						"PHONE",
+						type,
 						"value",
-						phone
+						value
 					)
 				)
 			)
